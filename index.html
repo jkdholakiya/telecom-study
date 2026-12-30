@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Telecom Path</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-title" content="Telecom Path">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191b);--ground:light-dark(#e8eeee,#080e0f);--ink:light-dark(#0e1a1c,#eaf3f3);--mute:light-dark(#4d5f62,#a3b6b8);--line:light-dark(#cfdadb,#2a3a3d);--soft:light-dark(#f1f6f6,#1a2628);--hot:#1fc7b6;--link:light-dark(#00665c,#6be3d6);--ok:light-dark(#0b6b3a,#6fd79d);--bad:light-dark(#b3261e,#ff9d94)}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font:17px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+h1,h2,h3{font-family:Bahnschrift,"Avenir Next Condensed","Arial Narrow",system-ui,sans-serif;font-stretch:condensed;font-weight:700;line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:32px}h2{font-size:24px}h3{font-size:19px}h1:focus{outline:none}
+p{margin:10px 0}a{color:var(--link)}ol,ul{padding-left:22px;margin:10px 0}li{margin:7px 0}
+small,.mute{font-size:14px;color:var(--mute)}
+header{background:var(--hot);color:#0b1516;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px}
+header div,main,#tabs div{max-width:680px;margin:auto}
+header div{display:flex;gap:12px;align-items:center}header img{width:38px;height:38px}
+header b{font:700 22px/1 Bahnschrift,"Avenir Next Condensed","Arial Narrow",sans-serif;font-stretch:condensed}header span{margin-left:auto;font-size:14px;font-weight:600;text-align:right}
+.pad{padding:22px 16px 12px}.grp{padding:18px 16px 10px}
+.card{background:var(--bg);padding:18px 16px;margin-bottom:8px}
+.row{display:flex;gap:14px;align-items:center;justify-content:space-between;background:var(--bg);margin-bottom:8px;padding:16px;text-decoration:none;color:var(--ink);min-height:64px}
+.row strong{display:block;font-size:18px;line-height:1.3}.row em{font-style:normal;font-weight:700;flex:none;color:var(--link);font-size:15px}
+button,.btn{font:600 16px/1.35 "Segoe UI",system-ui,sans-serif;min-height:48px;padding:11px 18px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button:disabled{cursor:default;opacity:.45}.opts button:disabled{opacity:1}
+.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+.nav{display:flex;gap:10px;margin-top:20px}.nav>*{flex:1}
+.back{display:inline-flex;align-items:center;min-height:44px;font-weight:600;text-decoration:none}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:12px 0}.bar i{display:block;height:100%;background:var(--hot)}
+.scene{background:var(--soft);padding:14px 16px;border-radius:6px;margin:16px 0}
+.box{border-top:1px solid var(--line);padding-top:12px;margin-top:16px}.box b:first-child{display:block}
+.fail b:first-child{color:var(--bad)}
+.note{background:var(--hot);color:#0b1516;padding:14px 16px;border-radius:6px;margin-top:18px;font-weight:600}
+.pic{margin:16px 0}.pic svg{display:block;width:100%;max-width:520px;height:auto;margin:auto}
+svg text{font:600 12px "Segoe UI",system-ui,sans-serif;fill:var(--ink)}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}th,td{text-align:left;padding:8px 8px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:14px;color:var(--mute)}
+.opts button{display:flex;justify-content:flex-start;width:100%;text-align:left;margin:8px 0;font-weight:400}
+.opts .right{border:2px solid var(--ok);font-weight:700}.opts .wrong{border:2px solid var(--bad);text-decoration:line-through}
+.lab{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line);min-height:46px}.lab input{width:22px;height:22px;flex:none;accent-color:var(--link)}
+input[type=search],textarea{width:100%;font:16px/1.5 "Segoe UI",system-ui,sans-serif;padding:11px 12px;border:1px solid var(--mute);border-radius:6px;background:var(--bg);color:var(--ink)}textarea{min-height:110px;margin:8px 0;overflow-wrap:anywhere}
+dt{font-weight:700;border-top:1px solid var(--line);padding-top:11px}dd{margin:2px 0 11px}
+#tabs{position:fixed;inset:auto 0 0;z-index:3;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+#tabs div{display:flex}#tabs a{flex:1;height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;color:var(--mute);font-size:13px;font-weight:600}
+#tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#tabs a[aria-current]{color:var(--ink)}#tabs a[aria-current] svg{color:var(--link);stroke-width:2.8}
+.live{stroke-dasharray:6 5;animation:run .7s linear infinite}@keyframes run{to{stroke-dashoffset:-11}}
+@media(prefers-reduced-motion:reduce){.live{animation:none}}
+</style>
+</head>
+<body>
+<header><div><img src="icon.svg" alt=""><b>Telecom Path</b><span id="top"></span></div></header>
+<main id="app"></main>
+<nav id="tabs" aria-label="Sections"><div>
+<a href="#today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>Today</a>
+<a href="#learn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2zM12 6v14"/></svg>Learn</a>
+<a href="#flows"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h15l-4-4M21 16H6l4 4"/></svg>Flows</a>
+<a href="#practice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>Practice</a>
+<a href="#path"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h13l-3 4 3 4H5"/></svg>Path</a>
+</div></nav>
+<script src="content.js"></script>
+<script>
+const $ = s => document.querySelector(s), app = $("#app"), KEY = "telecom-path";
+const KINDS = ["read", "quiz", "flows", "broke", "lab"];
+const clean = o => { const r = {}; for (const k of KINDS) { r[k] = {}; if (o && typeof o[k] === "object" && o[k]) for (const [i, v] of Object.entries(o[k])) if (/^[a-z0-9-]{1,12}$/.test(i) && (v === 0 || v === 1)) r[k][i] = v; } return r; };
+let S; try { S = clean(JSON.parse(localStorage.getItem(KEY))); } catch { S = clean(); }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} head(); };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const nRead = i => LESSONS[i].parts.filter((_, p) => S.read[i + 1 + "-" + (p + 1)]).length;
+const lessonDone = i => nRead(i) === LESSONS[i].parts.length;
+const nRight = i => QUIZ[i].filter((_, q) => S.quiz[i + 1 + "-" + (q + 1)] === 1).length;
+const total = LESSONS.reduce((a, l) => a + l.parts.length, 0), read = () => LESSONS.reduce((a, _, i) => a + nRead(i), 0);
+const ph = l => l.ph || 1, inPh = n => LESSONS.map((l, i) => [l, i]).filter(x => ph(x[0]) === n);
+const head = () => { $("#top").textContent = read() + " of " + total + " ideas read"; };
+const bar = (a, b) => `<div class="bar" role="img" aria-label="${a} of ${b}"><i style="width:${b ? a / b * 100 : 0}%"></i></div>`;
+const row = (h, t, s, e) => `<a class="row" href="#${h}"><span><strong>${t}</strong><small>${s}</small></span><em>${e || "Open"}</em></a>`;
+
+// Pictures
+const tw = s => s.length * 6.7;
+function net(p, alt) {
+  let a = "", b = "", c = "";
+  for (const [f, t, lab] of p.l) {
+    const F = p.n[f], T = p.n[t], dx = T[0] - F[0], dy = T[1] - F[1];
+    const edge = n => { const w = tw(n[2]) / 2 + 9, k = Math.min(dx ? w / Math.abs(dx) : 9, dy ? 16 / Math.abs(dy) : 9); return k; };
+    const k1 = edge(F), k2 = edge(T);
+    a += `<line x1="${F[0] + dx * k1}" y1="${F[1] + dy * k1}" x2="${T[0] - dx * k2}" y2="${T[1] - dy * k2}" stroke="var(--mute)" stroke-width="1.6" marker-end="url(#ar)"/>`;
+    if (lab) { const x = F[0] + dx * (k1 + 1 - k2) / 2, flat = Math.abs(dy) < 5, y = F[1] + dy * (k1 + 1 - k2) / 2 - (flat ? 22 : 0), w = tw(lab) + 6;
+      c += `<rect x="${x - w / 2}" y="${y - 9}" width="${w}" height="18" fill="var(--bg)"/><text x="${x}" y="${y + 4}" text-anchor="middle" style="fill:var(--link)">${esc(lab)}</text>`; }
+  }
+  for (const [x, y, l, k] of Object.values(p.n)) { const w = tw(l) + 18;
+    b += k === "x" ? `<text x="${x}" y="${y + 4}" text-anchor="middle" style="fill:var(--mute)">${esc(l)}</text>` : `<rect x="${x - w / 2}" y="${y - 16}" width="${w}" height="32" rx="5" fill="${k === "h" ? "var(--hot)" : "var(--soft)"}" stroke="var(--mute)"/><text x="${x}" y="${y + 4}" text-anchor="middle"${k === "h" ? ' style="fill:#0b1516"' : ""}>${esc(l)}</text>`; }
+  return `<div class="pic"><svg viewBox="0 0 340 ${p.h}" role="img" aria-label="${esc(alt)}"><defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 8 4 0 8z" fill="var(--mute)"/></marker></defs>${a}${b}${c}</svg></div>`;
+}
+function seq(f, at) {
+  const W = 360, n = f.n.length, gap = W / n, X = i => gap * (i + .5), from = Math.max(0, at - 4), H = 46 + 5 * 42, cur = f.st[at];
+  let s = "";
+  f.n.forEach((l, i) => { const on = cur[0] === i || cur[1] === i; s += `<line x1="${X(i)}" y1="32" x2="${X(i)}" y2="${H}" stroke="var(--line)" stroke-width="2"/><rect x="${X(i) - gap / 2 + 2}" y="4" width="${gap - 4}" height="28" rx="5" fill="${on ? "var(--hot)" : "var(--soft)"}"/><text x="${X(i)}" y="22" text-anchor="middle" style="font-size:11.5px${on ? ";fill:#0b1516" : ""}">${esc(l)}</text>`; });
+  for (let i = from; i <= at; i++) { const [a, b, lab] = f.st[i], y = 74 + (i - from) * 42, now = i === at, col = now ? "var(--link)" : "var(--mute)", mid = (X(a) + X(b)) / 2, half = tw(lab) / 2 + 4, x = Math.min(W - half, Math.max(half, mid));
+    s += `<g opacity="${now ? 1 : .55}"><rect x="${x - half}" y="${y - 24}" width="${half * 2}" height="17" fill="var(--bg)"/><text x="${x}" y="${y - 11}" text-anchor="middle"${now ? ' style="fill:var(--link)"' : ""}>${esc(lab)}</text>`;
+    if (a === b) s += `<circle cx="${X(a)}" cy="${y}" r="6" fill="${col}"/>`;
+    else { const d = X(b) > X(a) ? 1 : -1; s += `<line x1="${X(a)}" y1="${y}" x2="${X(b) - d * 7}" y2="${y}" stroke="${col}" stroke-width="${now ? 3 : 2}"${now ? ' class="live"' : ""}/><path d="M${X(b)} ${y}l${-d * 9}-5v10z" fill="${col}"/>`; }
+    s += "</g>"; }
+  return `<div class="pic"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Step ${at + 1}: ${esc(f.n[cur[0]])} to ${esc(f.n[cur[1]])}, ${esc(cur[2])}">${s}</svg></div>`;
+}
+
+// Screens
+function nextStep() {
+  for (let i = 0; i < LESSONS.length; i++) {
+    const p = LESSONS[i].parts.findIndex((_, p) => !S.read[i + 1 + "-" + (p + 1)]);
+    if (p >= 0) return [`l-${i + 1}-${p + 1}`, LESSONS[i].parts[p].t, `Lesson ${i + 1}, idea ${p + 1} of ${LESSONS[i].parts.length}. About 5 minutes.`, nRead(i) ? "Continue" : "Start lesson " + (i + 1)];
+    if (!S.flows[LESSONS[i].flow]) return ["f-" + LESSONS[i].flow, "Play the flow: " + FLOWS[LESSONS[i].flow].t, "You've read lesson " + (i + 1) + ". Now watch it move.", "Play"];
+    if (nRight(i) < QUIZ[i].length) return ["q-" + (i + 1), "Questions for lesson " + (i + 1), "You've read it and seen it. Now check it.", "Answer"];
+  }
+  return ["break", "Break it", "All lessons so far are finished. Test yourself on failures.", "Open"];
+}
+const V = {
+  today() { const [h, t, s, b] = nextStep(), left = BREAK.length - Object.keys(S.broke).length;
+    return `<div class="card"><small>Next step</small><h1 tabindex="-1">${t}</h1><p>${s}</p><a class="btn main" href="#${h}">${b}</a>${bar(read(), total)}<small>${read()} of ${total} ideas read</small></div>` +
+      row("break", "Break it", left ? "Switch off a node and predict what happens. " + left + " left." : "All nodes tried. Go again any time.", "Play") + row("words", "Look up a word", WORDS.length + " telecom terms in plain language") + row("lab", "Lab 1: your own 5G core", LAB.filter((_, i) => S.lab[i]).length + " of " + LAB.length + " steps done"); },
+  learn() { return `<div class="pad"><h1 tabindex="-1">Learn</h1><p class="mute">Read a lesson, play its flow, then answer questions.</p></div>` + LESSONS.map((l, i) => (!i || ph(l) !== ph(LESSONS[i - 1]) ? `<h2 class="grp">Phase ${ph(l)}. ${PHASES[ph(l) - 1][0]}</h2>` : "") + row("l-" + (i + 1) + "-" + (Math.max(0, l.parts.findIndex((_, p) => !S.read[i + 1 + "-" + (p + 1)])) + 1), (i + 1) + ". " + l.t, l.s + ". " + nRead(i) + " of " + l.parts.length + " ideas read", lessonDone(i) ? "Read again" : nRead(i) ? "Continue" : "Start")).join("") + row("words", "Words", "Every term, searchable"); },
+  l(a, b) { const L = LESSONS[a - 1], P = L && L.parts[b - 1]; if (!P) return V.learn(); const last = +b === L.parts.length;
+    return `<div class="card"><a class="back" href="#learn">Back to lessons</a><p class="mute">Lesson ${a}, idea ${b} of ${L.parts.length}</p>${bar(b, L.parts.length)}<h1 tabindex="-1">${P.t}</h1><div class="scene">${P.scene}</div>${net(P.pic, "Diagram: " + P.t)}<div class="tw">${P.body}</div>` +
+      (P.fail ? `<div class="box fail"><b>If this fails</b>${P.fail}</div>` : "") + (P.arch ? `<div class="box"><b>Think like an architect</b>${P.arch}</div>` : "") + `<div class="note">${P.note}</div>
+      <div class="nav">${b > 1 ? `<a class="btn" href="#l-${a}-${b - 1}">Previous</a>` : ""}<button class="main" data-read="${a}-${b}" data-go="${last ? "done-" + a : "l-" + a + "-" + (+b + 1)}">${last ? "Finish lesson" : "Got it, next"}</button></div></div>`; },
+  done(a) { const L = LESSONS[a - 1]; if (!L) return V.learn(); const f = FLOWS[L.flow];
+    return `<div class="card"><small>Lesson ${a} finished</small><h1 tabindex="-1">What to remember</h1><ul>${L.parts.map(p => "<li>" + p.note + "</li>").join("")}</ul></div>` + row("f-" + L.flow, "Play the flow: " + f.t, f.s, "Play") + row("q-" + a, "Questions for lesson " + a, QUIZ[a - 1].length + " questions, with explanations", "Answer") + (LESSONS[a] ? row("l-" + (+a + 1) + "-1", "Lesson " + (+a + 1) + ": " + LESSONS[a].t, LESSONS[a].s) : ""); },
+  flows() { return `<div class="pad"><h1 tabindex="-1">Call flows</h1><p class="mute">Step through each message and see why it is sent.</p></div>` + Object.entries(FLOWS).map(([k, f]) => row("f-" + k, f.t, f.s + ". " + f.st.length + " steps", S.flows[k] ? "Play again" : "Play")).join("") + row("break", "Break it", "Switch off a node and predict what happens", "Play"); },
+  f(k) { if (!Object.hasOwn(FLOWS, k)) return V.flows(); const f = FLOWS[k]; let at = 0;
+    setTimeout(() => { const draw = () => { const [a, b, lab, itf, why, bad] = f.st[at], end = at === f.st.length - 1;
+        if (end && !S.flows[k]) { S.flows[k] = 1; save(); }
+        $("#sq").innerHTML = seq(f, at); $("#tx").innerHTML = `<h2>${lab}</h2><p class="mute">Step ${at + 1} of ${f.st.length}. ${a === b ? esc(f.n[a]) : esc(f.n[a]) + " to " + esc(f.n[b])}, ${itf}</p><p>${why}</p>` + (bad ? `<div class="box fail"><b>If this fails</b>${bad}</div>` : "");
+        $("#pv").disabled = !at; $("#nx").textContent = end ? "Start again" : "Next step"; };
+      $("#pv").onclick = () => { if (at) at--; draw(); }; $("#nx").onclick = () => { at = at === f.st.length - 1 ? 0 : at + 1; draw(); }; draw(); });
+    return `<div class="card"><a class="back" href="#flows">Back to flows</a><h1 tabindex="-1">${f.t}</h1><p class="mute">${f.s}</p><div id="sq"></div><div class="nav"><button id="pv">Previous</button><button id="nx" class="main">Next step</button></div><div id="tx" aria-live="polite" style="margin-top:20px"></div></div>`; },
+  break() { return `<div class="pad"><h1 tabindex="-1">Break it</h1><p class="mute">Choose a node to switch off. Predict first, then see.</p></div>` + BREAK.map((b, i) => row("b-" + (i + 1), b[0] + " goes down", b[1], S.broke[i] === 1 ? "Predicted" : S.broke[i] === 0 ? "Try again" : "Switch off")).join(""); },
+  b(i) { const b = BREAK[i - 1]; if (!b) return V.break();
+    setTimeout(() => app.querySelectorAll("[data-p]").forEach(x => x.onclick = () => { const ok = x.dataset.p === b[2]; S.broke[i - 1] = ok ? 1 : 0; save(); app.querySelectorAll("[data-p]").forEach(y => { y.disabled = true; if (y.dataset.p === b[2]) y.className = "right"; else if (y === x) y.className = "wrong"; });
+      $("#rs").innerHTML = `<h2>${ok ? "Right" : "Not quite"}</h2><div class="box"><b>Already connected</b>${b[3]}</div><div class="box"><b>Connecting now</b>${b[4]}</div><div class="box"><b>What to design</b>${b[5]}</div><div class="nav"><a class="btn main" href="#${BREAK[i] ? "b-" + (+i + 1) : "break"}">${BREAK[i] ? "Next node" : "All nodes"}</a></div>`; }));
+    return `<div class="card"><a class="back" href="#break">Back to nodes</a><small style="display:block">${b[1]}</small><h1 tabindex="-1">${b[0]} goes down at 8 pm</h1><p>What happens to customers who are <b>already connected</b>?</p><div class="opts"><button data-p="c">They carry on, at least for now</button><button data-p="d">They drop</button></div><div id="rs" aria-live="polite"></div></div>`; },
+  practice() { return `<div class="pad"><h1 tabindex="-1">Practice</h1><p class="mute">Read the lesson first, then come here.</p></div>` + LESSONS.map((l, i) => row(lessonDone(i) ? "q-" + (i + 1) : "l-" + (i + 1) + "-1", "Lesson " + (i + 1) + " questions", l.s + ". " + (lessonDone(i) ? nRight(i) + " of " + QUIZ[i].length + " right" : "Opens after you finish the lesson"), lessonDone(i) ? "Answer" : "Read first")).join("") + row("break", "Break it", "Failures, predicted by you", "Play"); },
+  q(a) { const Q = QUIZ[a - 1]; if (!Q) return V.practice(); if (!lessonDone(a - 1)) return `<div class="card"><h1 tabindex="-1">Read lesson ${a} first</h1><p>These questions open once you've read all ${LESSONS[a - 1].parts.length} ideas in it.</p><a class="btn main" href="#l-${a}-1">Open the lesson</a></div>`;
+    let at = 0, good = 0; const bad = [];
+    const draw = () => { const [q, ...r] = Q[at], why = r.pop(), o = r.map((t, i) => [t, i]); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
+      $("#qz").innerHTML = `<p class="mute">Question ${at + 1} of ${Q.length}</p>${bar(at + 1, Q.length)}<h2 tabindex="-1">${q}</h2><div class="opts">${o.map(([t, i]) => `<button data-o="${i}">${t}</button>`).join("")}</div><div id="ex" aria-live="polite"></div>`;
+      app.querySelectorAll("[data-o]").forEach(x => x.onclick = () => { const ok = x.dataset.o === "0"; ok ? good++ : bad.push(q); S.quiz[a + "-" + (at + 1)] = ok ? 1 : 0; save(); app.querySelectorAll("[data-o]").forEach(y => { y.disabled = true; if (y.dataset.o === "0") y.className = "right"; else if (y === x) y.className = "wrong"; });
+        $("#ex").innerHTML = `<div class="box"><b>${ok ? "Right" : "Not quite"}</b>${why}</div><div class="nav"><button class="main" id="qn">${at + 1 < Q.length ? "Next question" : "See result"}</button></div>`;
+        $("#qn").onclick = () => { if (++at < Q.length) { draw(); $("#qz h2").focus(); } else $("#qz").innerHTML = `<h1>${good} of ${Q.length} right</h1>` + (bad.length ? `<p>Look at these again:</p><ul>${bad.map(x => "<li>" + x + "</li>").join("")}</ul><a class="btn" href="#l-${a}-1">Read the lesson again</a>` : "<p>All correct. Try explaining one of them aloud, without notes.</p>") + `<div class="nav"><a class="btn main" href="#today">Next step</a></div>`; }; }); };
+    setTimeout(draw); return `<div class="card"><a class="back" href="#practice">Back to practice</a><h1 tabindex="-1" style="font-size:20px">Lesson ${a} questions</h1><div id="qz"></div></div>`; },
+  path() { return `<div class="pad"><h1 tabindex="-1">Your path to architect</h1><p class="mute">36 weeks at 4 to 6 hours a week.</p></div>` + PHASES.map((p, i) => `<div class="card"><small>Phase ${i + 1}. ${p[1]}</small><h2>${p[0]}</h2><p>${p[2]}</p><p class="mute">You've finished when you can: ${p[3][0].toLowerCase() + p[3].slice(1)}.</p>${inPh(i + 1).length ? (([a, b]) => bar(a, b) + `<small>${a} of ${b} ideas read</small>`)(inPh(i + 1).reduce((t, [l, j]) => [t[0] + nRead(j), t[1] + l.parts.length], [0, 0])) : "<small>Lessons not written yet</small>"}</div>`).join("") + row("lab", "Lab 1: your own 5G core", LAB.filter((_, i) => S.lab[i]).length + " of " + LAB.length + " steps done") + row("move", "Move my progress", "Copy it to another phone or computer"); },
+  lab() { setTimeout(() => app.querySelectorAll("[data-lab]").forEach(x => x.onchange = () => { S.lab[x.dataset.lab] = x.checked ? 1 : 0; save(); }));
+    return `<div class="card"><a class="back" href="#path">Back to path</a><h1 tabindex="-1">Lab 1: your own 5G core</h1><p>Tick each step as you finish it. The full commands are in LAB-01-setup.md on your computer.</p>${LAB.map((t, i) => `<label class="lab"><input type="checkbox" data-lab="${i}"${S.lab[i] ? " checked" : ""}>${t}</label>`).join("")}</div>`; },
+  words() { setTimeout(() => { const d = () => { const q = $("#ws").value.trim().toLowerCase(), r = WORDS.filter(w => w.join(" ").toLowerCase().includes(q)); $("#wl").innerHTML = r.length ? "<dl>" + r.map(w => `<dt>${esc(w[0])}</dt><dd>${esc(w[1])}</dd>`).join("") + "</dl>" : "<p>No match. Try a shorter word.</p>"; }; $("#ws").oninput = d; d(); });
+    return `<div class="card"><h1 tabindex="-1">Words</h1><p><label for="ws">Search a term or its meaning</label></p><input type="search" id="ws" autocomplete="off"><div id="wl"></div></div>`; },
+  move() { setTimeout(() => { $("#mc").value = btoa(JSON.stringify(S)); $("#cp").onclick = async () => { try { await navigator.clipboard.writeText($("#mc").value); $("#ms").textContent = "Copied."; } catch { $("#mc").select(); $("#ms").textContent = "Select the code and copy it."; } };
+      $("#im").onclick = () => { try { const n = clean(JSON.parse(atob($("#mi").value.trim()))); for (const k of KINDS) for (const i in n[k]) S[k][i] = Math.max(S[k][i] || 0, n[k][i]); save(); $("#ms").textContent = "Added. Nothing on this device was removed."; } catch { $("#ms").textContent = "That code isn't complete. Copy all of it and try again."; } }; });
+    return `<div class="card"><a class="back" href="#path">Back to path</a><h1 tabindex="-1">Move my progress</h1><p>Progress is saved only in this browser. Copy this code and paste it on your other device.</p><label for="mc">Code from this device</label><textarea id="mc" readonly></textarea><button id="cp">Copy code</button><p style="margin-top:22px"><label for="mi">Code from your other device</label></p><textarea id="mi"></textarea><button class="main" id="im">Add progress</button><p id="ms" role="status"></p></div>`; }
+};
+const TAB = { l: "learn", done: "learn", words: "learn", f: "flows", break: "flows", b: "flows", q: "practice", lab: "path", move: "path" };
+function go(first) { let [v, a, b] = (location.hash.slice(1) || "today").split("-"); if (!Object.hasOwn(V, v)) v = "today";
+  app.innerHTML = V[v](a, b); const t = TAB[v] || v; document.querySelectorAll("#tabs a").forEach(x => x.hash === "#" + t ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current"));
+  const h = app.querySelector("h1"); document.title = (h ? h.textContent + " | " : "") + "Telecom Path"; if (first !== true) { scrollTo(0, 0); h && h.focus({ preventScroll: true }); } }
+app.addEventListener("click", e => { const x = e.target.closest("[data-read]"); if (!x) return; S.read[x.dataset.read] = 1; save(); location.hash = x.dataset.go; });
+addEventListener("hashchange", go); head(); go(true);
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>

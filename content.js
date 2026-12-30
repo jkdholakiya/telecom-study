@@ -1,0 +1,586 @@
+// All study content. Saved progress depends on position: add new items at the end, never reorder.
+// Picture: {h: height, n: {id: [x, y, label, kind]}, l: [[from, to, label]]}. Width is 340. kind: h = highlight, x = faded.
+const LESSONS = [
+{ t: "From power-on to IP address", s: "4G attach", flow: "attach", parts: [
+  { t: "Four questions, always in order",
+    scene: "You board a reserved coach. The TTE checks your ID, then finds your name and class on the chart, then tells you the rules for that class, and only then points to your berth. Nobody gets a berth first and an ID check later.",
+    pic: { h: 250, n: { a: [170, 28, "1  Who are you?", "h"], b: [170, 92, "2  What did you buy?"], c: [170, 156, "3  How do we treat you?"], d: [170, 220, "4  How do packets reach you?"] }, l: [["a", "b"], ["b", "c"], ["c", "d"]] },
+    body: "<p>When a 4G phone is switched on, the network answers four questions in this order:</p><ol><li><b>Who are you?</b> Identity and SIM check, using the HSS</li><li><b>What did you buy?</b> The subscription, also from the HSS</li><li><b>How do we treat you?</b> Policy from the PCRF, credit from the OCS</li><li><b>How do packets reach you?</b> An IP address and tunnels from the PGW and SGW</li></ol><p>If you forget a step, ask which question is still unanswered.</p>",
+    note: "Identity, subscription, policy, packets." },
+  { t: "Who touches your data, and who doesn't",
+    scene: "In a railway, the control room decides which train goes where, but no passenger ever travels through the control room. If its phone line fails, trains already moving keep moving for a while.",
+    pic: { h: 235, n: { p: [32, 205, "Phone"], e: [104, 205, "eNB", "h"], s: [208, 205, "SGW", "h"], g: [292, 205, "PGW", "h"], m: [104, 105, "MME"], h: [104, 28, "HSS"], r: [240, 60, "PCRF"], o: [310, 60, "OCS"] }, l: [["p", "e", ""], ["e", "s", "S1-U"], ["s", "g", "S5"], ["e", "m", "S1-MME"], ["m", "h", "S6a"], ["m", "s", "S11"], ["g", "r", "Gx"], ["g", "o", "Gy"]] },
+    body: "<p>The coloured nodes carry your data. The others only give instructions.</p><ul><li><b>eNB</b>: the radio site</li><li><b>MME</b>: control brain for login and movement</li><li><b>HSS</b>: subscriber database and SIM keys</li><li><b>SGW</b>: local anchor while you move between sites</li><li><b>PGW</b>: gives the IP address, applies policy, exit to the internet</li><li><b>PCRF</b>: decides policy. <b>OCS</b>: holds the balance</li></ul>",
+    arch: "Ask of every node: is it in the data path? If not, existing sessions can usually survive its failure for a while. If it is, they drop.",
+    note: "MME controls everything but carries no user data." },
+  { t: "How the SIM proves itself",
+    scene: "Two friends share a secret rule learned in childhood. One calls out a random number, the other applies the rule and replies with the result. Anyone listening hears two numbers but never learns the rule.",
+    pic: { h: 170, n: { s: [50, 40, "SIM  key K", "h"], m: [170, 40, "MME"], h: [290, 40, "HSS  key K", "h"], a: [55, 130, "makes RES"], b: [170, 130, "RES = XRES ?"], c: [285, 130, "makes XRES"] }, l: [["h", "m", "AIA"], ["m", "s", "RAND"], ["s", "a"], ["h", "c"], ["a", "b"], ["c", "b"]] },
+    body: "<p>The SIM and the HSS both hold a secret key, <b>K</b>. It never travels.</p><ol><li>The MME asks the HSS for a challenge (<b>AIR</b>, answered by <b>AIA</b>)</li><li>The phone receives a random number, <b>RAND</b>, and <b>AUTN</b>, a proof that the network is genuine</li><li>The SIM checks AUTN first, then works out <b>RES</b></li><li>The MME compares RES with the expected answer, <b>XRES</b></li></ol><p>Both sides prove themselves. That is <b>mutual authentication</b>, and no password crosses the network.</p>",
+    fail: "Rejected right after authentication starts? Look at S6a: the SIM isn't in the HSS, the key is wrong, or the HSS can't be reached.",
+    note: "The key stays home. Only the challenge and the answer travel." },
+  { t: "The HSS is asked twice",
+    scene: "At a housing society gate, the watchman first checks who you are. Then he calls the office again: note that this person is with me at Gate 2, and tell me which facilities they have paid for.",
+    pic: { h: 150, n: { m: [60, 75, "MME", "h"], h: [280, 40, "HSS: keys"], k: [280, 110, "HSS: profile"] }, l: [["m", "h", "1  AIR / AIA"], ["m", "k", "2  ULR / ULA"]] },
+    body: "<p>First the MME asks for keys (<b>AIR</b>). After the SIM passes, it asks again with <b>ULR</b>, which does two jobs:</p><ul><li>Tells the HSS <b>which MME</b> now serves this phone</li><li>Fetches the <b>profile</b>: allowed APNs, default QoS, maximum speed</li></ul><p>The HSS must know the MME so that later changes, such as barring a stolen SIM, reach the right place.</p>",
+    fail: "Authenticated but then rejected? Look at ULA: barred, roaming not allowed, or no 4G subscription.",
+    note: "AIR gets the keys. ULR gets the profile and registers the location." },
+  { t: "Building the session",
+    scene: "The hotel desk confirms your booking, then gives you a room number, tells housekeeping your meal plan, and hands the porter both ends of the route: lobby and room.",
+    pic: { h: 170, n: { m: [40, 125, "MME"], s: [130, 125, "SGW"], g: [230, 125, "PGW", "h"], r: [180, 35, "PCRF"], o: [290, 35, "OCS"] }, l: [["m", "s", "S11"], ["s", "g", "S5"], ["g", "r", "Gx CCR-I"], ["g", "o", "Gy"]] },
+    body: "<ol><li>The MME picks an SGW by the phone's location and a PGW by the APN, normally using DNS</li><li><b>Create Session Request</b> travels MME to SGW to PGW</li><li>The <b>PGW allocates the IP address</b> and asks the PCRF for policy: <b>CCR-I</b></li><li>The PCRF returns rules and QoS: <b>CCA-I</b></li><li>For online charging, the PGW asks the OCS for quota</li><li>The IP address travels back to the phone in <b>Attach Accept</b></li><li>Last, the MME tells the SGW which eNB to use: <b>Modify Bearer</b></li></ol><p>Before that last step the SGW doesn't know where to send downlink data.</p>",
+    arch: "IP pools run out. Size them for peak sessions plus the sessions you inherit when another PGW fails.",
+    note: "The PGW gives the IP and starts Gx. Downlink waits for Modify Bearer." },
+  { t: "Finding a fault, and what 5G changes",
+    scene: "When the lift stops working, a good technician doesn't open everything. They find the last floor where it worked and look just above it.",
+    pic: { h: 210, n: { a: [80, 25, "MME"], b: [80, 78, "HSS"], c: [80, 131, "SGW + PGW"], d: [80, 184, "PCRF"], e: [255, 25, "AMF + SMF", "h"], f: [255, 78, "UDM + AUSF", "h"], g: [255, 131, "SMF + UPF", "h"], h: [255, 184, "PCF", "h"] }, l: [["a", "e"], ["b", "f"], ["c", "g"], ["d", "h"]] },
+    body: "<p><b>Find the last step that worked.</b> The fault is between it and the next one.</p><table><tr><th>Symptom</th><th>Look at</th></tr><tr><td>Rejected at session setup</td><td>APN, PGW, IP pool</td></tr><tr><td>Slow or refused session</td><td>Gx, Gy</td></tr><tr><td>IP but no internet</td><td>Routing, NAT, quota</td></tr><tr><td>Sends but can't receive</td><td>S1-U tunnel</td></tr></table><p>In <b>5G</b>, jobs are split more cleanly. Registration no longer includes a data session: that is a separate step. The permanent identity is sent encrypted, as <b>SUCI</b>.</p>",
+    arch: "After a big outage every phone attaches again together. Design for the recovery, not only the failure.",
+    note: "Last good step, next bad step: the fault lives between them." }
+]},
+{ t: "Lanes on the road", s: "Bearers and QoS", flow: "volte", parts: [
+  { t: "What a bearer is",
+    scene: "A city road has a bus lane, a cycle lane and general lanes. Same road, same direction, but each lane has its own rules.",
+    pic: { h: 110, n: { p: [36, 60, "Phone"], e: [130, 60, "eNB"], s: [222, 60, "SGW"], g: [308, 60, "PGW"] }, l: [["p", "e", "radio"], ["e", "s", "S1"], ["s", "g", "S5"]] },
+    body: "<p>A <b>bearer</b> is a path between the phone and the PGW in which every packet gets the same treatment.</p><p>It is three linked pieces: a radio bearer, an S1 bearer and an S5 bearer. All three must agree, or quality breaks at the weakest one.</p>",
+    arch: "If the routers between eNB and SGW ignore priority, quality stops at the edge of the core. Map QCI to DSCP markings in transport.",
+    note: "One bearer, one treatment, end to end." },
+  { t: "Default and dedicated",
+    scene: "Your flat always has a normal door. When a wedding is on, the society opens a special gate just for the baraat, and closes it afterwards. The address doesn't change.",
+    pic: { h: 190, n: { p: [45, 95, "Phone"], a: [185, 30, "Internet  QCI 9"], b: [185, 95, "IMS signals  QCI 5"], c: [185, 160, "Voice  QCI 1", "h"], g: [308, 95, "PGW"] }, l: [["p", "a"], ["p", "b"], ["p", "c"], ["a", "g"], ["b", "g"], ["c", "g"]] },
+    body: "<table><tr><th></th><th>Default</th><th>Dedicated</th></tr><tr><td>Created</td><td>With each APN</td><td>When a service needs it</td></tr><tr><td>IP address</td><td>Gets one</td><td>Shares it</td></tr><tr><td>Guaranteed</td><td>Never</td><td>Possible</td></tr><tr><td>Example</td><td>Internet</td><td>Voice in a call</td></tr></table><p>During a VoLTE call a phone typically has three: internet, call signalling, and voice. The voice bearer disappears when the call ends.</p>",
+    note: "Default gives connection. Dedicated gives special treatment." },
+  { t: "QCI and ARP are not the same",
+    scene: "At a full restaurant, one rule decides who gets a table at all. A different rule decides how quickly each table is served.",
+    pic: { h: 130, n: { q: [40, 65, "Request"], a: [150, 65, "ARP: enter?", "h"], c: [272, 65, "QCI: how served?", "h"] }, l: [["q", "a"], ["a", "c"]] },
+    body: "<p><b>ARP</b> is about admission: priority 1 (highest) to 15, plus whether you can push others out or be pushed out. It matters only when a bearer is set up or dropped.</p><p><b>QCI</b> is about treatment once inside: delay, loss and scheduling priority.</p><table><tr><th>QCI</th><th>Use</th><th>Guaranteed</th></tr><tr><td>1</td><td>Voice</td><td>Yes</td></tr><tr><td>2</td><td>Video call</td><td>Yes</td></tr><tr><td>5</td><td>IMS signalling</td><td>No</td></tr><tr><td>8, 9</td><td>Internet</td><td>No</td></tr></table>",
+    arch: "A police or ambulance product needs both: ARP to get in, QCI to be served first.",
+    note: "ARP opens the door. QCI serves the table." },
+  { t: "A ceiling is not a promise",
+    scene: "An expressway sign says 120. On Diwali evening you move at 15. The sign was a limit, never a guarantee.",
+    pic: { h: 150, n: { a: [90, 40, "APN-AMBR", "h"], b: [90, 110, "UE-AMBR", "h"], c: [255, 40, "one APN, at PGW"], d: [255, 110, "whole phone, at eNB"] }, l: [["a", "c"], ["b", "d"]] },
+    body: "<p><b>AMBR</b> is the maximum total speed for non-guaranteed traffic. A 100 Mbps plan is simply an APN-AMBR of 100 Mbps.</p><p><b>GBR</b> is the guaranteed rate, and only guaranteed bearers have it.</p><p>A customer with a 1 Gbps AMBR can still get 1 Mbps in a full cell.</p>",
+    arch: "Never sell priority by raising AMBR. QoS decides who waits. It doesn't create capacity.",
+    note: "AMBR is a speed limit, not a speed." },
+  { t: "Slowing down without dropping",
+    scene: "The gas supplier turns your valve down a little. The flame gets smaller, but the stove never goes off and nobody rebuilds the pipe.",
+    pic: { h: 110, n: { r: [32, 60, "PCRF"], g: [102, 60, "PGW", "h"], s: [172, 60, "SGW"], m: [242, 60, "MME"], e: [308, 60, "eNB"] }, l: [["r", "g", "1"], ["g", "s", "2"], ["s", "m", "3"], ["m", "e", "4"]] },
+    body: "<ol><li>The PCRF sends a new APN-AMBR to the PGW</li><li>The PGW starts limiting at once</li><li><b>Update Bearer Request</b> travels through the SGW and MME to the radio side</li><li>Confirmations come back the same way</li></ol><p>The bearer is <b>modified, not deleted</b>. The session and the IP address stay.</p><p>In 5G a bearer becomes a <b>QoS flow</b>, QCI becomes <b>5QI</b> and APN becomes <b>DNN</b>. One tunnel carries many flows.</p>",
+    note: "Modify the bearer and the session survives." }
+]},
+{ t: "Policy and money together", s: "PCRF, OCS, Gx, Gy, Sy, Rx", flow: "fupb", parts: [
+  { t: "Three jobs, three owners",
+    scene: "In a family, one person sets the rules, another keeps the wallet, and the shopkeeper hands over goods only after checking with both.",
+    pic: { h: 180, n: { r: [80, 40, "PCRF decides"], o: [260, 40, "OCS holds money"], g: [170, 135, "PGW enforces", "h"] }, l: [["r", "g", "Gx"], ["o", "g", "Gy"], ["r", "o", "Sy"]] },
+    body: "<ul><li><b>Gx</b>: how should this session be treated?</li><li><b>Gy</b>: is there credit for this usage?</li><li><b>Sy</b>: has a spending limit changed?</li><li><b>Rx</b>: what does this call need?</li><li><b>Gz</b>: what was used, for the bill later?</li></ul><p>What many people call the <b>IN</b> is the OCS in this picture.</p>",
+    note: "PCRF decides, PGW enforces, OCS holds the money." },
+  { t: "Gx: the policy conversation",
+    scene: "A new cashier asks the manager when a customer arrives, when something changes, and when they leave. But the manager can also walk over at any time and change the rule.",
+    pic: { h: 150, n: { g: [50, 75, "PGW"], r: [290, 40, "PCRF"], q: [290, 110, "PCRF", "h"] }, l: [["g", "r", "CCR: PGW asks"], ["q", "g", "RAR: PCRF acts first"]] },
+    body: "<table><tr><th>Message</th><th>When</th></tr><tr><td>CCR-I</td><td>Session starts</td></tr><tr><td>CCR-U</td><td>A trigger fires</td></tr><tr><td>CCR-T</td><td>Session ends</td></tr><tr><td><b>RAR</b></td><td>PCRF must change something now</td></tr></table><p>An <b>event trigger</b> is the PCRF saying: tell me if this happens. Without it the PGW stays silent.</p><p>A rule also carries a <b>rating group</b>. The PGW uses that same number on Gy, so policy tells charging what to count.</p>",
+    note: "CCR: the PGW asks. RAR: the PCRF acts first." },
+  { t: "Gy: money in small chunks",
+    scene: "A parent doesn't hand over the full month's pocket money. They give 500, and when it is nearly gone the child comes back, shows what was spent and asks for more.",
+    pic: { h: 130, n: { g: [60, 65, "PGW"], o: [280, 65, "OCS", "h"] }, l: [["g", "o", "used 100 MB, next chunk?"]] },
+    body: "<p>The OCS reserves part of the balance and grants a chunk. Near the end the PGW reports use and asks again.</p><p>For 50 GB of use:</p><table><tr><th>Chunk</th><th>Requests</th></tr><tr><td>10 MB</td><td>5,000</td></tr><tr><td>100 MB</td><td>500</td></tr><tr><td>1 GB</td><td>50</td></tr></table><p>Small chunks load the OCS. Large chunks lock up balance that others in a family plan may need.</p>",
+    arch: "A common design starts with large chunks and shrinks them as the balance runs low.",
+    note: "Reserve, use, report, ask again." },
+  { t: "Fair usage: two designs",
+    scene: "Two ways to know the water tank is low: the person at the tap counts buckets, or the person who owns the meter calls to say it has crossed the line. Trouble starts when both count and disagree.",
+    pic: { h: 220, n: { r: [60, 40, "PCRF"], g: [60, 150, "PGW counts", "h"], q: [180, 40, "PCRF"], o: [292, 40, "OCS counts", "h"], p: [235, 150, "PGW"], a: [60, 200, "Design A", "x"], b: [235, 200, "Design B", "x"] }, l: [["g", "r", "CCR-U"], ["o", "q", "Sy"], ["q", "p", "RAR"], ["p", "o", "Gy"]] },
+    body: "<p><b>Design A: usage over Gx.</b> The PCRF gives a 50 GB threshold. The PGW counts and reports with CCR-U. The answer carries 2 Mbps.</p><p><b>Design B: OCS and Sy.</b> The OCS counts through Gy. At 50 GB it tells the PCRF over Sy (<b>SNR</b>). The PCRF pushes 2 Mbps with <b>RAR</b>.</p><p>Choose <b>A</b> for simple unlimited plans. Choose <b>B</b> for top-ups, rollover, boosters and shared data.</p>",
+    fail: "In B the OCS must keep granting quota after 50 GB, often at zero price. If it says final unit, terminate, the customer is disconnected.",
+    note: "One counter, one owner." },
+  { t: "Rx: when a call needs quality",
+    scene: "The caterer tells the hall manager that dinner starts now. The manager opens the service gate. The caterer never carries food through the manager's office.",
+    pic: { h: 170, n: { c: [60, 40, "P-CSCF"], r: [280, 40, "PCRF", "h"], g: [280, 130, "PGW"], p: [60, 130, "Phone"] }, l: [["c", "r", "Rx: need voice"], ["r", "g", "Gx RAR"], ["g", "p", "QCI 1 bearer"]] },
+    body: "<ol><li>A call starts and both sides agree the media. The <b>P-CSCF</b> then tells the PCRF about the voice stream over <b>Rx</b></li><li>The PCRF turns that into a rule and pushes it over Gx</li><li>The PGW creates a dedicated bearer with QCI 1</li><li>The call ends and the bearer is removed</li></ol><p>Rx carries the <b>request</b>, never the voice.</p>",
+    fail: "Only Rx down? Browsing is fine, but calls are refused or run without guaranteed quality.",
+    note: "Rx asks, Gx orders, the bearer carries." },
+  { t: "When something fails",
+    scene: "The card machine at a shop stops. Does the shopkeeper refuse everyone, or write it in a notebook and trust them? That is the owner's decision, not the cashier's.",
+    pic: { h: 150, n: { f: [170, 30, "Gy fails"], b: [84, 115, "Block: upset users", "h"], a: [256, 115, "Allow: lost revenue", "h"] }, l: [["f", "b"], ["f", "a"]] },
+    body: "<ul><li><b>PCRF down</b>: existing sessions continue, but policy is <b>frozen</b>. New ones are rejected or get a default policy set on the PGW</li><li><b>OCS down</b>: sessions run until the chunk ends, then follow the failure setting</li><li><b>Sy down</b>: the slowdown at the limit doesn't happen</li></ul><p>The Gy settings are TERMINATE, CONTINUE, and RETRY_AND_TERMINATE.</p>",
+    arch: "Block or allow is a business decision. Get a named person to make it before go-live.",
+    note: "Frozen policy is a failure too, just a quiet one." },
+  { t: "High availability, and the return rush",
+    scene: "A power cut ends and the whole building switches on its ACs in the same minute. The mains trips again. The second failure is caused by the recovery.",
+    pic: { h: 190, n: { g: [45, 95, "PGWs"], d: [160, 95, "DRA", "h"], a: [285, 40, "PCRF site 1"], b: [285, 150, "PCRF site 2"] }, l: [["g", "d", "Gx"], ["d", "a"], ["d", "b"], ["a", "b", "copy"]] },
+    body: "<p>High availability must contain:</p><ol><li>Two sites, each able to carry the <b>full</b> load</li><li>Session data copied between them</li><li>Routing agents (<b>DRA</b>) that keep one customer's Gx and Rx on the same PCRF</li><li>Overload control: reject early rather than collapse</li><li>Failover tested at busy-hour load</li></ol><p><b>Example:</b> 5 million customers with 3 Gx transactions each in the busy hour is about 4,200 a second. If 1 million phones retry in 60 seconds, that is about 16,700 a second: four times normal.</p>",
+    arch: "Don't build four times the capacity. Limit the return rate at the DRA, then resync sessions that started on the default policy.",
+    note: "Size for the recovery, or throttle it." }
+]},
+{ t: "One home, four ways in", s: "WiFi, FTTH, FWA beside mobile", flow: "ftth", parts: [
+  { t: "Five questions for any access",
+    scene: "You can enter a mall from the metro, the parking, the street or the hotel. Each door looks different, but every guard asks the same things.",
+    pic: { h: 215, n: { a: [70, 25, "4G"], b: [70, 78, "WiFi"], c: [70, 131, "FTTH"], d: [70, 184, "FWA"], q: [250, 105, "Same five questions", "h"] }, l: [["a", "q"], ["b", "q"], ["c", "q"], ["d", "q"]] },
+    body: "<table><tr><th></th><th>4G, FWA</th><th>FTTH</th><th>WiFi</th></tr><tr><td>Who are you?</td><td>SIM</td><td>ONT, line or login</td><td>SIM or login</td></tr><tr><td>Who checks?</td><td>HSS</td><td>OLT, AAA</td><td>AAA</td></tr><tr><td>Who gives the IP?</td><td>PGW</td><td>BNG</td><td>Gateway or PGW</td></tr><tr><td>Who limits speed?</td><td>PGW, eNB</td><td>BNG, OLT</td><td>Controller or gateway</td></tr><tr><td>What is scarce?</td><td>Radio</td><td>Shared port</td><td>Channels, backhaul</td></tr></table>",
+    note: "Names change. The five questions don't." },
+  { t: "WiFi with a SIM",
+    scene: "Your office badge works at a partner company. Their guard doesn't know you, so he calls your company, repeats its question to you and passes back your answer.",
+    pic: { h: 110, n: { p: [38, 60, "Phone"], w: [128, 60, "WiFi AP"], a: [222, 60, "AAA", "h"], h: [308, 60, "HSS"] }, l: [["p", "w", "EAP"], ["w", "a", "RADIUS"], ["a", "h", "SWx"]] },
+    body: "<ol><li><b>Passpoint</b> lets the phone recognise the operator, not just a network name</li><li>The phone and AAA run <b>EAP-AKA</b>, or <b>EAP-AKA'</b> when trusted WiFi connects to the 4G core: the same challenge idea as the 4G attach</li><li>The WiFi side carries it over <b>RADIUS</b></li><li>The AAA gets SIM data from the HSS over <b>SWx</b>, which is Diameter</li><li><b>Access-Accept</b> returns a key and the radio link is encrypted</li></ol>",
+    arch: "The AAA translates RADIUS to Diameter, so size it and protect it. Never use a MAC address as identity: phones randomise it.",
+    note: "Same SIM challenge, carried inside EAP." },
+  { t: "Trusted or untrusted",
+    scene: "Posting a letter through your own office boy, you just hand it over. Through a stranger, you seal it in a locked box first. The stranger may be perfectly honest. You simply don't depend on it.",
+    pic: { h: 190, n: { p: [45, 95, "Phone"], t: [175, 35, "TWAG"], e: [175, 155, "ePDG", "h"], g: [295, 95, "PGW"] }, l: [["p", "t", "trusted"], ["p", "e", "IPsec"], ["t", "g", "S2a"], ["e", "g", "S2b"]] },
+    body: "<ul><li><b>Untrusted</b>: home or cafe WiFi. The phone builds an <b>IPsec tunnel to the ePDG</b>. WiFi calling works this way</li><li><b>Trusted</b>: usually the operator's own WiFi. No extra tunnel from the phone; the gateway is the <b>TWAG</b></li></ul><p>With the PGW as common anchor, a call can move between WiFi and 4G and keep its IP address.</p><p>In 5G the ePDG role becomes <b>N3IWF</b>, and the TWAG role becomes <b>TNGF</b>.</p>",
+    note: "Trusted is the operator's decision, not a WiFi feature." },
+  { t: "FTTH: plug in to internet",
+    scene: "A new gas connection: the meter number must match the order before gas flows. Then you register as a customer, and only then does your plan apply.",
+    pic: { h: 170, n: { r: [36, 50, "Router"], o: [112, 50, "ONT"], l: [200, 50, "OLT", "h"], b: [300, 50, "BNG", "h"], a: [300, 135, "AAA"] }, l: [["r", "o"], ["o", "l", "fibre"], ["l", "b"], ["b", "a", "RADIUS"]] },
+    body: "<ol><li>The ONT finds light and reports its serial number, which the OLT checks against the order</li><li>The OLT measures its distance (<b>ranging</b>)</li><li>The OLT sets up the ONT over <b>OMCI</b></li><li>The router asks for a connection: <b>PPPoE</b> or <b>DHCP</b></li><li>The BNG asks the AAA: <b>Access-Request</b></li><li><b>Access-Accept</b> returns the speed profile</li><li>The BNG gives the IP and starts accounting</li></ol><p>A GPON port has about 2.5 Gbps down. Split 64 ways, that is about 39 Mbps each if everyone is busy.</p>",
+    arch: "The split ratio is a product decision, not only a cable decision.",
+    note: "OLT checks the box. AAA checks the customer." },
+  { t: "FWA: mobile core, home customer",
+    scene: "A tiffin service for office workers starts delivering to wedding halls. The kitchen and the scooters are the same, but one order now equals a hundred lunches.",
+    pic: { h: 130, n: { h: [46, 65, "Home TV"], c: [140, 65, "Router + SIM"], e: [232, 65, "Cell", "h"], g: [305, 65, "PGW"] }, l: [["h", "c"], ["c", "e", "radio"], ["e", "g"]] },
+    body: "<p>The router attaches exactly like a phone. The core barely notices. The business does:</p><ul><li>Usage is often many times higher, with an evening peak</li><li>The customer expects home broadband, not mobile</li><li>It should stay at one address</li></ul><p>Design in a separate APN, a location lock, a limit on customers per cell, and remote router management (<b>TR-069</b> or <b>TR-369</b>).</p>",
+    arch: "Coverage isn't enough. Check spare capacity in that cell before accepting the order.",
+    note: "Fibre shares a port. FWA shares a cell, which fills far sooner." },
+  { t: "The convergence problem in small",
+    scene: "A family has one budget but three people with cards from different banks. Each bank says there is money left. Together they have overspent.",
+    pic: { h: 190, n: { b: [170, 28, "One balance", "h"], r: [80, 100, "PCRF"], a: [260, 100, "AAA"], g: [80, 165, "PGW"], n: [260, 165, "BNG"] }, l: [["b", "r"], ["b", "a"], ["r", "g", "RAR"], ["a", "n", "CoA"]] },
+    body: "<p>The product says: slow down at the limit.</p><table><tr><th>Access</th><th>Message</th><th>Enforced by</th></tr><tr><td>4G, FWA</td><td>Gx RAR</td><td>PGW</td></tr><tr><td>FTTH</td><td>RADIUS CoA</td><td>BNG</td></tr><tr><td>WiFi, local exit</td><td>RADIUS CoA</td><td>Controller or gateway</td></tr></table><p>One customer and one limit, but two decision points and two protocols. Somebody must own the shared balance.</p>",
+    arch: "Convergence means one owner for identity, one for policy, one for balance. Decide the owners before choosing products.",
+    note: "CoA is to RADIUS what RAR is to Gx." }
+]}
+];
+
+// Call flow step: [from, to, short label, interface, what it does and why, what breaks (optional)]. Same from and to = work inside a node.
+const FLOWS = {
+attach: { t: "4G attach", s: "Power-on to IP address", n: ["Phone", "eNB", "MME", "HSS", "SGW", "PGW", "PCRF"], st: [
+  [0, 1, "Attach Request", "Uu", "The phone connects by radio and asks to join. A request for a data connection is packed inside."],
+  [1, 2, "Attach Request", "S1-MME", "The eNB picks an MME and forwards the request."],
+  [2, 3, "AIR", "S6a", "The MME asks the HSS for a SIM challenge.", "HSS unreachable: nobody new can attach."],
+  [3, 2, "AIA", "S6a", "The HSS returns RAND, AUTN, the expected answer XRES and a session key.", "Unknown SIM: the attach is rejected here."],
+  [2, 0, "RAND + AUTN", "NAS", "The phone gets the challenge. The SIM first checks that the network is genuine."],
+  [0, 2, "RES", "NAS", "The SIM's answer. The MME compares it with XRES, then turns on encryption.", "Wrong key: authentication fails."],
+  [2, 3, "ULR", "S6a", "The MME says: this phone is with me now, send its profile."],
+  [3, 2, "ULA", "S6a", "The profile: allowed APNs, default QoS, maximum speed.", "Barred or no 4G subscription: rejected here."],
+  [2, 4, "Create Session", "S11", "The MME has chosen an SGW by location and a PGW by APN, normally using DNS."],
+  [4, 5, "Create Session", "S5/S8", "The SGW passes the request to the PGW.", "Wrong APN or PGW down: session refused."],
+  [5, 5, "Pick IP address", "inside PGW", "The PGW takes an address from its pool.", "Pool empty: no session, even though everything else works."],
+  [5, 6, "CCR-I", "Gx", "The PGW asks how to treat this session."],
+  [6, 5, "CCA-I", "Gx", "Rules, QoS and event triggers come back.", "PCRF down: reject, or use the default policy set on the PGW."],
+  [5, 4, "Session + IP", "S5/S8", "The IP address and tunnel numbers start their way back."],
+  [4, 2, "Session + IP", "S11", "The MME now has everything it needs."],
+  [2, 1, "Context Setup", "S1-MME", "Carries Attach Accept, the security key and the SGW tunnel number."],
+  [1, 0, "Attach Accept", "Uu", "The radio bearer is ready and the phone has its IP address."],
+  [0, 2, "Attach Complete", "NAS", "The phone confirms."],
+  [2, 4, "Modify Bearer", "S11", "The MME tells the SGW which eNB to use. Only now can downlink data arrive.", "Missing: the phone can send but not receive."] ] },
+volte: { t: "VoLTE call setup", s: "How Rx becomes a voice bearer", n: ["Phone", "eNB", "MME", "SGW", "PGW", "PCRF", "P-CSCF"], st: [
+  [0, 6, "INVITE", "SIP", "The phone starts a call. This travels on the IMS default bearer, QCI 5. The P-CSCF passes it on and waits for the other side to agree the codec."],
+  [6, 5, "AAR", "Rx", "Once the other side has answered with its media details, the P-CSCF describes the voice stream and asks for quality.", "Rx down: the call is refused or runs best-effort."],
+  [5, 5, "Make a rule", "inside PCRF", "The PCRF matches the request to the customer's session and builds a rule with QCI 1."],
+  [5, 6, "AA-Answer", "Rx", "The PCRF accepts the request. This AAA is a message name, not a server."],
+  [5, 4, "RAR", "Gx", "The PCRF acts first and pushes the rule."],
+  [4, 5, "RAA", "Gx", "The PGW confirms that it has the rule."],
+  [4, 3, "Create Bearer", "S5/S8", "The PGW asks for a dedicated bearer."],
+  [3, 2, "Create Bearer", "S11", "The SGW passes it to the MME."],
+  [2, 1, "Bearer Setup", "S1-MME", "The MME asks the eNB to reserve guaranteed radio capacity.", "Cell full: ARP decides whether this bearer gets in."],
+  [1, 0, "Radio bearer", "Uu", "The voice lane is open. Confirmations then return along the same path."] ] },
+fupa: { t: "Fair usage, design A", s: "The PGW counts for the PCRF", n: ["Phone", "eNB", "MME", "SGW", "PGW", "PCRF"], st: [
+  [5, 4, "CCA-I: 50 GB", "Gx", "At session start the PCRF sets a 50 GB threshold and asks to be told when it is reached."],
+  [4, 4, "Count usage", "inside PGW", "The PGW counts traffic against that threshold."],
+  [4, 5, "CCR-U", "Gx", "50 GB reached. The PGW reports it."],
+  [5, 4, "CCA-U: 2 Mbps", "Gx", "The answer carries the new limit, a lower APN-AMBR."],
+  [4, 4, "Limit now", "inside PGW", "The PGW slows the session straight away."],
+  [4, 3, "Update Bearer", "S5/S8", "The change moves towards the radio side."],
+  [3, 2, "Update Bearer", "S11", "The SGW passes it to the MME."],
+  [2, 1, "New limit", "S1-MME", "The MME updates the radio side."],
+  [1, 0, "New limit", "Uu", "The phone learns the new limit. Same session, same IP address."] ] },
+fupb: { t: "Fair usage, design B", s: "The OCS counts and tells the PCRF", n: ["Phone", "SGW", "PGW", "PCRF", "OCS"], st: [
+  [2, 3, "CCR-I", "Gx", "The session starts and the PGW asks for policy."],
+  [3, 4, "SLR", "Sy", "The PCRF asks the OCS about this customer's counters and subscribes to changes."],
+  [4, 3, "SLA: normal", "Sy", "The customer is under the limit."],
+  [3, 2, "CCA-I: full speed", "Gx", "Full-speed policy goes to the PGW."],
+  [2, 4, "CCR: quota?", "Gy", "The PGW asks for a chunk of data."],
+  [4, 2, "CCA: 100 MB", "Gy", "The OCS reserves balance and grants a chunk. This repeats many times.", "OCS down: block or allow, as the business decided."],
+  [4, 4, "50 GB reached", "inside OCS", "The balance owner sees the limit crossed. It must keep granting quota.", "If it returns a final unit with terminate, the customer is disconnected."],
+  [4, 3, "SNR: limit hit", "Sy", "The OCS tells the PCRF that the counter status changed.", "Sy down: the slowdown never happens."],
+  [3, 2, "RAR: 2 Mbps", "Gx", "The PCRF acts first and pushes the lower speed."],
+  [2, 2, "Limit now", "inside PGW", "The PGW slows the session straight away."],
+  [2, 1, "Update Bearer", "S5/S8", "The change moves on through the SGW and MME towards the radio."],
+  [1, 0, "2 Mbps", "to the phone", "The customer is slower, but was never disconnected."] ] },
+wifi: { t: "WiFi login with a SIM", s: "RADIUS on one side, Diameter on the other", n: ["Phone", "WiFi AP", "AAA", "HSS"], st: [
+  [0, 1, "Join (802.1X)", "WiFi", "Passpoint helps the phone recognise its operator. It starts a secure login."],
+  [0, 1, "EAP identity", "EAP", "The phone gives an identity based on the SIM, ideally a temporary one.", "Sending the real IMSI openly is a privacy risk."],
+  [1, 2, "Access-Request", "RADIUS", "The WiFi side carries the EAP message to the AAA."],
+  [2, 3, "MAR", "SWx", "The AAA asks the HSS for SIM challenge data, over Diameter."],
+  [3, 2, "MAA", "SWx", "The HSS returns the challenge data."],
+  [2, 1, "Access-Challenge", "RADIUS", "The challenge travels back inside RADIUS."],
+  [1, 0, "EAP challenge", "EAP", "The SIM checks the network and works out its answer."],
+  [0, 1, "EAP answer", "EAP", "The phone replies."],
+  [1, 2, "Access-Request", "RADIUS", "The answer reaches the AAA, which checks it."],
+  [2, 1, "Access-Accept", "RADIUS", "Success, with a key for the radio link.", "Access-Reject here means a wrong answer or no WiFi subscription."],
+  [1, 0, "Encrypted link", "WiFi", "The phone and access point set up encryption. No password, no portal."] ] },
+ftth: { t: "FTTH activation", s: "Plugging in to internet", n: ["Router", "ONT", "OLT", "BNG", "AAA"], st: [
+  [1, 2, "Light + serial", "PON", "The ONT finds light and reports its serial number. The OLT checks it against the order.", "No light: a fibre or splitter problem. Wrong serial: the ONT stays blocked. This is a common activation failure."],
+  [2, 1, "Ranging", "PON", "The OLT measures the distance and sets a delay so that homes don't talk over each other."],
+  [2, 1, "Service profile", "OMCI", "The OLT sets up the ONT: service and VLAN."],
+  [0, 3, "PPPoE or DHCP", "Ethernet", "The router asks for a connection.", "Wrong VLAN: this request never reaches the BNG."],
+  [3, 4, "Access-Request", "RADIUS", "The BNG asks who this is and what they bought."],
+  [4, 3, "Access-Accept", "RADIUS", "The speed profile and address pool come back.", "Reject: the order may not have reached the AAA."],
+  [3, 0, "IP address", "Ethernet", "The BNG gives the address and applies the speed."],
+  [3, 4, "Accounting-Start", "RADIUS", "Usage recording starts."],
+  [4, 3, "CoA (later)", "RADIUS", "To change speed during a session, the AAA pushes a CoA. It does the job of RAR on Gx."] ] }
+};
+
+// Break it: [node, area, c = carries on for now / d = drops, already connected, connecting now, what to design]
+const BREAK = [
+  ["PCRF", "4G", "c", "Data continues, but policy is frozen. The slowdown at the limit may not happen, and new calls can't get a voice bearer.", "Rejected, or allowed on a default policy.", "Default policy on the PGW, two full-size sites, DRA, and a limited return rate."],
+  ["HSS", "4G", "c", "They continue, because their profile is already in the MME.", "Nobody new can attach. This spreads everywhere.", "The most protected node in the network: copies at several sites."],
+  ["PGW", "4G", "d", "Sessions on it drop, because every packet passed through it.", "They can use another PGW, if the pool has room.", "Several PGWs with spare capacity and spare IP addresses."],
+  ["MME", "4G", "c", "Phones moving data can continue for a while. Trouble starts when they go idle or need signalling.", "Handled by other MMEs, if they are pooled.", "MME pool: every eNB can use several MMEs."],
+  ["OCS", "4G", "c", "They continue until the current chunk ends. Then the failure setting decides.", "Blocked or allowed, by the same setting.", "A business decision on block or allow, plus a second OCS."],
+  ["SGW", "4G", "d", "Sessions on it drop, because it is in the data path.", "The MME can choose another SGW.", "Several SGWs, and restoration procedures that rebuild sessions quickly."],
+  ["AAA server", "WiFi and FTTH", "c", "They stay connected, but speed changes by CoA and re-logins fail.", "They can't log in.", "Two AAA sites, with BNG and WiFi controllers pointing to both."],
+  ["BNG", "FTTH", "d", "Every home behind it loses internet.", "They can't connect until a standby takes over.", "A standby BNG with session copies for fast takeover."],
+  ["OLT", "FTTH", "d", "Every home on it loses service.", "They can't connect.", "Duplicate control cards and uplinks. A whole-OLT failure usually needs a site visit."]
+];
+
+// Questions per lesson: [question, right answer, wrong, wrong, wrong, explanation]. Answers are shuffled on screen.
+const QUIZ = [
+ [ ["Which question does the network answer first when a phone attaches?", "Who are you?", "What speed did you buy?", "Which IP address is free?", "How much balance is left?", "Identity always comes first. Subscription, policy and packets follow."],
+   ["Which node gives the phone its IP address in 4G?", "PGW", "MME, during login", "HSS, with the profile", "SGW, with the tunnel", "The PGW takes it from its pool, then asks the PCRF for policy."],
+   ["Why does the MME contact the HSS a second time, with ULR?", "To register itself and get the profile", "To fetch a second key for encryption", "To ask the HSS for an IP address", "To report how much data was used", "AIR gets the keys. ULR records the serving MME and brings the profile."],
+   ["A phone can send data but receives nothing. Which step is the best suspect?", "Modify Bearer to the SGW", "AIR to the HSS for the keys", "ULR to the HSS for the profile", "The radio Attach Request", "Without it the SGW doesn't know which eNB to send downlink data to."],
+   ["What makes SIM authentication mutual?", "The SIM checks the network too", "Both sides send the key K", "The PCRF confirms the result", "It is repeated every hour", "AUTN lets the SIM check that the network is genuine. K never travels."],
+   ["What is clearly different in 5G registration?", "A data session is a separate step", "The SIM is no longer checked", "The base station gives the IP", "There is no subscriber database", "A 5G device can register without any PDU session."] ],
+ [ ["A cell is full. What decides whether a new bearer gets in?", "ARP", "QCI alone", "APN-AMBR", "The TFT filter", "ARP is about admission. QCI is about treatment after that."],
+   ["What does a customer with a 1 Gbps AMBR surely have?", "A ceiling of 1 Gbps", "A minimum of 1 Gbps", "Priority in a full cell", "A guaranteed bearer", "AMBR is a limit. In a busy cell the real speed can be far lower."],
+   ["Which bearer carries the voice in a VoLTE call?", "A dedicated bearer, QCI 1", "The internet bearer, QCI 9", "The IMS default, QCI 5", "A second default, QCI 8", "QCI 5 carries the signalling. The voice gets its own guaranteed bearer."],
+   ["Why does a customer stay connected when speed drops to 2 Mbps?", "The bearer is modified", "A second bearer takes over", "The phone attaches again fast", "The SGW hides the restart", "Update Bearer changes the limit. The session and IP address stay."],
+   ["Where is APN-AMBR mainly enforced?", "At the PGW", "At the HSS", "At the MME", "At the PCRF", "The PCRF decides the value and the PGW applies it. UE-AMBR is applied at the eNB."] ],
+ [ ["The PCRF must change a live session now. Which message does it send?", "RAR on Gx", "CCR-U on Gx", "SLR on Sy", "AAR on Rx", "CCR always comes from the PGW. RAR lets the PCRF act first."],
+   ["In design B, how does the PCRF learn that 50 GB is reached?", "The OCS tells it over Sy", "The PGW reports it over Gy", "The P-CSCF reports it over Rx", "The HSS updates the profile", "The OCS owns the counter and sends SNR to the PCRF."],
+   ["A plan has top-ups and shared family data. Who should count usage?", "The OCS", "The PCRF and OCS together", "The PGW on its own", "The eNB in each cell", "The balance already lives in the OCS. Two counters drift apart."],
+   ["What happens to existing sessions when the PCRF goes down?", "They continue with frozen policy", "They drop within a few seconds", "They move to another APN", "They lose their IP address", "The PCRF isn't in the data path, but no policy changes can reach them."],
+   ["What does Rx carry?", "A request for call quality", "The voice packets themselves", "The customer's balance", "The usage records for billing", "The P-CSCF asks. The PCRF then orders a bearer over Gx."],
+   ["Why is a returning PCRF in danger?", "Retries arrive all together", "Its licence must be renewed", "Phones refuse the old rules", "The HSS deletes its records", "The return rush can be several times the normal peak. Limit it at the DRA."],
+   ["Who should decide whether to block or allow when Gy fails?", "The business owner", "The PGW supplier alone", "The engineer on night shift", "The customer's phone", "It trades customer experience against revenue, so it must be agreed before go-live."] ],
+ [ ["In SIM-based WiFi login, what does the AAA translate between?", "RADIUS and Diameter", "PPPoE and DHCP", "IPsec and Ethernet", "Gx and Gy", "The WiFi side speaks RADIUS. The HSS side, SWx, is Diameter."],
+   ["What decides whether WiFi is trusted?", "The operator's choice", "The strength of its password", "The brand of access point", "Whether it uses 5 GHz", "Trusted or untrusted describes how the operator chooses to treat that network."],
+   ["Where does the phone's IPsec tunnel end in WiFi calling?", "At the ePDG", "At the WiFi access point", "At the HSS", "At the BNG", "The ePDG then connects to the PGW over S2b."],
+   ["Which message changes an FTTH customer's speed mid-session?", "RADIUS CoA", "Gx RAR", "OMCI ranging", "Sy SNR", "The AAA sends CoA to the BNG. RAR does the same job on Gx."],
+   ["What must be checked before accepting an FWA order?", "Spare capacity in that cell", "Only that there is coverage", "The splitter ratio nearby", "The phone model they own", "One home can use what dozens of phones do. Coverage alone isn't enough."],
+   ["A GPON port of about 2.5 Gbps is split 64 ways. What does each home get if all are busy?", "About 39 Mbps", "About 390 Mbps", "About 156 Mbps", "About 2.5 Gbps", "2,500 divided by 64 is about 39."] ]
+];
+
+const WORDS = `AAA|Authentication, Authorization, Accounting. On Rx it is also the name of a message, AA-Answer.
+AIR / AIA|S6a messages: the MME gets SIM challenge data from the HSS.
+AMBR|Maximum total speed for non-guaranteed traffic. A ceiling, not a promise.
+AMF|5G function for registration and mobility. Takes over part of the MME's job.
+APN|Name of the network a phone connects to, such as internet or IMS. DNN in 5G.
+ARP|Decides which bearer gets in, or is pushed out, when resources are short.
+AUSF|5G function that runs authentication.
+BNG|Gateway for fixed broadband: gives the IP and applies speed.
+CCR / CCA|Diameter request and answer on Gx and Gy. I = start, U = update, T = end.
+CHF|5G charging function. Combines online and offline charging.
+CoA|RADIUS message that changes a live session. Like RAR on Gx.
+Diameter|Protocol used between 4G core nodes. Runs on TCP or SCTP.
+DRA|Diameter routing agent. Steers traffic and keeps a customer on one PCRF.
+EAP-AKA / EAP-AKA'|SIM login carried over WiFi. Trusted WiFi into the 4G core uses the AKA' version.
+eNB|4G base station. gNB in 5G.
+ePDG|Gateway that ends the phone's IPsec tunnel from untrusted WiFi.
+FWA|Fixed Wireless Access: home broadband over 4G or 5G.
+GBR|Guaranteed bit rate.
+Gx|PGW to PCRF: policy.
+Gy|PGW to OCS: live credit.
+Gz|PGW to offline charging: usage records.
+HSS|Subscriber database with SIM keys.
+IMSI|Permanent subscription identity on the SIM.
+MME|4G control node. Carries no user data.
+N3IWF|5G gateway for untrusted WiFi. Successor to the ePDG role.
+N7|SMF to PCF. The 5G version of Gx.
+N28|PCF to CHF. The 5G version of Sy.
+N40|SMF to CHF. Replaces Gy and Gz.
+OCS|Online charging system. Holds the balance. Often called the IN.
+OLT|Operator end of the fibre.
+OMCI|How the OLT configures an ONT.
+ONT|Customer end of the fibre.
+Passpoint|Lets a phone recognise and join operator WiFi by itself.
+PCF|5G policy function. Successor to the PCRF.
+PCRF|Decides policy in 4G.
+P-CSCF|First IMS node for a phone. Asks for call quality over Rx.
+PGW|Gives the IP, enforces policy, exit to the internet.
+QCI|Number that sets how packets are treated. 5QI in 5G.
+RADIUS|Login and accounting protocol for WiFi and fixed broadband.
+RAR / RAA|Lets the PCRF change a live session without being asked.
+Rating group|Number that links a policy rule to how it is charged.
+Rx|P-CSCF to PCRF: what a call needs.
+S6a|MME to HSS.
+SGW|Local anchor for user data as the phone moves.
+SMF|5G function that manages data sessions.
+SNR|Sy message: the OCS tells the PCRF that a counter changed.
+SUCI|Encrypted form of the permanent 5G identity.
+SWx|AAA to HSS, for WiFi.
+Sy|PCRF to OCS: spending limits.
+TEID|Tunnel number for a bearer.
+TR-069 / TR-369|Remote management of home routers.
+TWAG|Gateway for trusted WiFi.
+UDM|5G subscriber data function. Successor to part of the HSS.
+ULR / ULA|S6a messages: register the MME and get the profile.
+UPF|5G user-plane function. Carries the data.`.split("\n").map(x => x.split("|"));
+
+const PHASES = [
+  ["Foundation refresh", "4 Jan to 7 Feb 2027", "4G, policy and charging, WiFi, FTTH and FWA", "Explain power-on to first packet without notes"],
+  ["5G Core", "8 Feb to 11 Apr 2027", "Service-based core, PCF, slicing, migration", "Defend a 4G-to-5G migration design"],
+  ["Charging and BSS", "12 Apr to 13 Jun 2027", "CHF, billing, catalog, order-to-cash, TM Forum", "List every system a new tariff changes, and why"],
+  ["Modern OSS", "14 Jun to 18 Jul 2027", "Inventory, orchestration, assurance, activation", "Trace one failed activation end to end"],
+  ["Convergence capstone", "19 Jul to 12 Sep 2027", "One customer, one identity, one policy, one bill", "Present the design to a CTO and a product head"]
+];
+const LAB = ["Install VirtualBox and Wireshark", "Create the VM", "Install Ubuntu with OpenSSH", "Check that the VM sees AVX", "Install MongoDB and Open5GS", "Open the WebUI", "Build UERANSIM", "Add the subscriber", "Connect the simulated phone and ping", "Open the capture and find the SMF asking the PCF"];
+
+// ---------- Phase 2: 5G Core ----------
+LESSONS.push(
+{ ph: 2, t: "The core becomes a set of services", s: "5G service-based architecture", flow: "disc", parts: [
+  { t: "From big boxes to small services",
+    scene: "An old restaurant has one cook who takes orders, cooks, bills and washes up. A food court has a separate counter for each job. If the juice counter is busy, you add a second juice counter, not a second restaurant.",
+    pic: { h: 235, n: { a: [70, 25, "MME"], b: [70, 95, "HSS"], c: [70, 165, "PCRF"], d: [70, 210, "OCS"], e: [250, 10 + 15, "AMF  +  SMF", "h"], f: [250, 95, "UDM  +  AUSF", "h"], g: [250, 165, "PCF", "h"], h: [250, 210, "CHF", "h"] }, l: [["a", "e"], ["b", "f"], ["c", "g"], ["d", "h"]] },
+    body: "<p>5G splits the core into <b>network functions</b>, each with a smaller job:</p><ul><li><b>AMF</b>: registration and movement</li><li><b>SMF</b>: data sessions and IP addresses</li><li><b>UPF</b>: carries the data. The only one in the data path</li><li><b>AUSF</b>: runs authentication. <b>UDM</b>: subscriber data</li><li><b>PCF</b>: policy. <b>CHF</b>: charging</li></ul><p>The MME's job is divided: movement goes to the AMF, sessions go to the SMF. The PGW is divided too: control goes to the SMF, data goes to the UPF.</p>",
+    arch: "Smaller functions scale separately. A network of quiet meters needs many registrations but little data: more AMF, hardly any more UPF.",
+    note: "AMF moves you, SMF connects you, UPF carries you." },
+  { t: "How services find each other",
+    scene: "In a new housing society, every plumber and electrician registers with the office: name, skill, phone number, free or busy. Residents don't keep their own lists. They ask the office.",
+    pic: { h: 175, n: { s: [60, 130, "SMF"], n: [170, 35, "NRF", "h"], p: [280, 130, "PCF"] }, l: [["p", "n", "I am here"], ["s", "n", "who does policy?"], ["s", "p", "direct request"]] },
+    body: "<p>The <b>NRF</b> is the register of all network functions.</p><ol><li>Each function <b>registers</b> when it starts, and sends regular heartbeats</li><li>A function that needs a service <b>asks the NRF</b> who offers it</li><li>It then talks to that function directly</li></ol><p>In 4G you typed peer addresses into each node or used DNS and a DRA. In 5G a new PCF can join and be found without changing every SMF.</p>",
+    fail: "NRF down? Functions keep using what they already know, so live sessions continue. New discovery and new functions suffer first.",
+    note: "Register, discover, then talk directly." },
+  { t: "Same conversation, new language",
+    scene: "You used to pay the milkman by cheque. Now you scan and pay by phone. The amount, the payer and the reason are the same. Only the way it travels has changed.",
+    pic: { h: 150, n: { g: [45, 40, "PGW"], r: [290, 40, "PCRF"], s: [45, 110, "SMF", "h"], p: [290, 110, "PCF", "h"] }, l: [["g", "r", "Diameter: CCR-I"], ["s", "p", "HTTP/2: create policy"]] },
+    body: "<p>Core functions talk with <b>HTTP/2</b> and <b>JSON</b>, like modern web services. Your Gx knowledge maps almost one to one:</p><table><tr><th>4G on Gx</th><th>5G on N7</th></tr><tr><td>CCR-I</td><td>Create policy</td></tr><tr><td>CCR-U</td><td>Update policy</td></tr><tr><td>CCR-T</td><td>Delete policy</td></tr><tr><td>RAR</td><td>Notification from the PCF</td></tr></table><p>Not everything changed. The radio side (N2) and the link to the UPF (N4) use their own protocols, <b>NGAP</b> and <b>PFCP</b>.</p>",
+    arch: "Your troubleshooting skill carries over. You read JSON and HTTP status codes in place of AVPs and result codes.",
+    note: "Gx logic, web transport." },
+  { t: "Why the data path is separate",
+    scene: "A grocery app has one head office but keeps small stores in every area, so milk arrives in ten minutes. Nobody needs a head office in every area.",
+    pic: { h: 190, n: { s: [170, 30, "SMF, central"], g: [40, 130, "gNB"], e: [150, 130, "UPF, near you", "h"], c: [285, 130, "UPF, central", "h"] }, l: [["s", "e", "N4"], ["s", "c", "N4"], ["g", "e", "N3"]] },
+    body: "<p>One central SMF can control many UPFs. Each <b>UPF</b> can sit where its traffic is.</p><p>Light in fibre takes about 5 microseconds per km. So distance alone costs, there and back:</p><table><tr><th>UPF distance</th><th>Round trip</th></tr><tr><td>20 km</td><td>0.2 ms</td></tr><tr><td>200 km</td><td>2 ms</td></tr><tr><td>1,000 km</td><td>10 ms</td></tr></table><p>Radio and routers add more on top.</p>",
+    arch: "A near UPF helps only if the application is near too. Edge UPF with a server 1,000 km away gains nothing.",
+    note: "Centralise control. Place data where it is needed." },
+  { t: "Failing without forgetting",
+    scene: "In a good dosa place the waiter writes each order on a slip and pins it to a common board. If he goes home sick, another waiter reads the board and nobody has to order again.",
+    pic: { h: 170, n: { a: [80, 35, "SMF copy 1"], b: [260, 35, "SMF copy 2", "h"], d: [170, 130, "Shared session store"] }, l: [["a", "d", "writes"], ["d", "b", "reads"]] },
+    body: "<p>In many 5G cores the functions run as software copies on servers, often in containers. Session data is kept in a <b>shared store</b> rather than only inside one copy.</p><p>This is called <b>stateless</b> design. The state still exists. It just isn't trapped in the copy that failed.</p><p>AMFs are also grouped in an <b>AMF set</b>, so another member can take over a phone.</p>",
+    arch: "The shared store is now the critical part. Ask every supplier where the state lives, how it is copied between sites, and what happens when the store itself fails.",
+    note: "Stateless means the state lives elsewhere, not nowhere." },
+  { t: "Who may ask whom",
+    scene: "At a big office, the reception desk gives you a pass that opens one floor until 5 pm. The guard on that floor checks the pass, not your face or your story.",
+    pic: { h: 165, n: { s: [55, 125, "SMF"], n: [170, 35, "NRF", "h"], p: [285, 125, "UDM"] }, l: [["s", "n", "token please"], ["s", "p", "request + token"]] },
+    body: "<p>Web-style interfaces need web-style security:</p><ul><li><b>TLS</b> protects traffic between functions</li><li><b>OAuth 2.0 tokens</b>, issued by the NRF, say which service may be used</li><li>The <b>SCP</b> can sit in the middle and route requests, a role you know from the DRA</li><li>The <b>SEPP</b> guards the border between operators for roaming</li></ul>",
+    arch: "A core built on common web technology is easier to integrate and more familiar to attackers. Plan certificates, token lifetimes and API monitoring from day one.",
+    note: "NRF issues the pass. The service checks it." }
+]},
+{ ph: 2, t: "Joining a 5G network", s: "Registration and identity", flow: "reg5", parts: [
+  { t: "Joining is not the same as using data",
+    scene: "You can enter a club with your membership and just sit in the lobby. Booking the badminton court is a separate request at a separate desk.",
+    pic: { h: 175, n: { p: [45, 90, "Phone"], a: [170, 35, "1  Registration, AMF", "h"], s: [170, 145, "2  Data session, SMF"] }, l: [["p", "a"], ["p", "s"]] },
+    body: "<p>A 4G attach normally builds a data connection too. 5G separates them:</p><ol><li><b>Registration</b> with the AMF: who you are, where you are, what you may use</li><li><b>PDU session</b> with the SMF: only when data is needed</li></ol><p>A device can stay registered with no session, or have several sessions to different networks.</p>",
+    arch: "This suits sensors that wake once a day. But most phones still open a session straight away, so size the SMF for that.",
+    note: "Register first. Connect when needed." },
+  { t: "Hiding who you are",
+    scene: "At a clinic, the receptionist used to shout your full name across the waiting room. Now you hold a sealed slip that only the doctor's desk can open.",
+    pic: { h: 110, n: { p: [50, 60, "Phone: SUCI"], a: [180, 60, "AMF"], u: [290, 60, "UDM opens it", "h"] }, l: [["p", "a", "sealed"], ["a", "u", "sealed"]] },
+    body: "<table><tr><th>Name</th><th>What it is</th></tr><tr><td><b>SUPI</b></td><td>The permanent identity. Usually the IMSI</td></tr><tr><td><b>SUCI</b></td><td>The SUPI, encrypted with the home operator's public key</td></tr><tr><td><b>5G-GUTI</b></td><td>A temporary name used after registration</td></tr></table><p>Only the home network can open a SUCI. This is aimed at fake base stations that collect IMSIs.</p>",
+    fail: "Protection depends on the SIM and operator settings. With the null scheme the SUCI isn't really encrypted. Ask whether the feature is switched on.",
+    note: "SUPI is the name. SUCI is the sealed envelope." },
+  { t: "The home network has the last word",
+    scene: "A bank branch in another city checks your signature, but the payment goes through only after your home branch also confirms it.",
+    pic: { h: 110, n: { p: [40, 60, "SIM"], a: [128, 60, "AMF"], s: [218, 60, "AUSF", "h"], u: [305, 60, "UDM"] }, l: [["p", "a", "RES*"], ["a", "s", "confirm"], ["s", "u", "result"]] },
+    body: "<p><b>5G-AKA</b> is the 4G challenge with one important addition:</p><ol><li>The UDM creates the challenge from the SIM key</li><li>The AMF passes it to the phone and checks a <b>hash</b> of the answer</li><li>The <b>AUSF, in the home network,</b> checks the real answer too</li></ol><p>So a visited operator can't simply claim that your customer is roaming there. The home network has seen the proof.</p><p>5G also allows <b>EAP-AKA'</b>, the same family you know from WiFi.</p>",
+    note: "Two checks: a hash in the serving network, the real answer at home." },
+  { t: "What you receive when you are in",
+    scene: "After check-in at a resort you get a wristband with a number instead of your name, a list of pools you may use, and a rule: if you move to another block, tell us.",
+    pic: { h: 200, n: { a: [70, 100, "AMF", "h"], g: [235, 30, "Temporary name"], s: [235, 100, "Allowed slices"], r: [235, 170, "Registration area"] }, l: [["a", "g"], ["a", "s"], ["a", "r"]] },
+    body: "<p><b>Registration Accept</b> brings:</p><ul><li>A temporary identity, the <b>5G-GUTI</b></li><li>The <b>allowed slices</b> for this area</li><li>A <b>registration area</b>. The phone reports again when it leaves it, and also periodically</li></ul><p>Before that, the AMF registered itself in the UDM and fetched the profile. That is the same idea as <b>ULR</b> on S6a.</p>",
+    arch: "A large registration area means fewer updates but more paging to find an idle phone. A small one means the opposite. It is a classic tuning trade-off.",
+    note: "New name, allowed slices, home area." }
+]},
+{ ph: 2, t: "Sessions and policy in 5G", s: "PDU session, PCF, QoS flows", flow: "pdu5", parts: [
+  { t: "Building a data session",
+    scene: "You ask the travel desk for a car. The desk picks a company, the company checks your entitlement, chooses a driver, and finally the driver is told your exact pickup point.",
+    pic: { h: 190, n: { a: [50, 40, "AMF"], s: [160, 40, "SMF", "h"], p: [285, 40, "PCF"], g: [50, 145, "gNB"], u: [160, 145, "UPF", "h"], d: [285, 145, "Internet"] }, l: [["a", "s", "N11"], ["s", "p", "N7"], ["s", "u", "N4"], ["a", "g", "N2"], ["g", "u", "N3"], ["u", "d", "N6"]] },
+    body: "<ol><li>The phone asks for a session, naming a <b>DNN</b> (the APN of 5G) and a slice</li><li>The AMF chooses an <b>SMF</b> and passes the request on</li><li>The SMF checks the subscription in the UDM</li><li>The SMF asks the <b>PCF</b> for policy over <b>N7</b></li><li>The SMF chooses a <b>UPF</b> and programs it over <b>N4</b></li><li>The gNB is set up through the AMF</li><li>Last, the UPF is told which gNB to use</li></ol><p>Step 7 is the same idea as <b>Modify Bearer</b> in 4G: downlink waits for it.</p>",
+    note: "AMF forwards, SMF builds, UPF carries." },
+  { t: "The PCF does more than the PCRF",
+    scene: "The old society manager only set rules for the gym. The new one also decides which gate you may use, which areas you can visit, and gives your family a printed guide on which door is for what.",
+    pic: { h: 200, n: { p: [70, 100, "PCF", "h"], a: [240, 30, "AMF: access rules"], s: [240, 100, "SMF: session rules"], u: [240, 170, "Phone: app routing"] }, l: [["p", "a"], ["p", "s"], ["p", "u"]] },
+    body: "<ul><li><b>Session policy</b> to the SMF over N7. This is your PCRF job</li><li><b>Access and mobility policy</b> to the AMF over N15, such as area restrictions</li><li><b>URSP</b> rules delivered to the phone: which app should use which slice and DNN</li></ul><p>The PCF also learns about spending limits from the <b>CHF</b> over <b>N28</b>, just like Sy.</p>",
+    arch: "URSP depends on phone and operating system support. Check real devices before you promise a slice per application.",
+    note: "One policy brain: session, access and phone." },
+  { t: "QoS flows inside one tunnel",
+    scene: "A courier company used to send a separate van for each class of parcel. Now one van goes, and each parcel carries a coloured sticker that says how to handle it.",
+    pic: { h: 170, n: { u: [45, 85, "UPF"], a: [170, 25, "flow 1: voice", "h"], b: [170, 85, "flow 2: signalling"], c: [170, 145, "flow 3: video call"], g: [300, 85, "gNB"] }, l: [["u", "a"], ["u", "b"], ["u", "c"], ["a", "g"], ["b", "g"], ["c", "g"]] },
+    body: "<p>A <b>QoS flow</b> is the 5G version of a bearer. The sticker is the <b>QFI</b>, a number on each packet.</p><table><tr><th>4G</th><th>5G</th></tr><tr><td>Bearer</td><td>QoS flow</td></tr><tr><td>QCI</td><td>5QI</td></tr><tr><td>One core tunnel per bearer</td><td>One per session</td></tr><tr><td>APN-AMBR</td><td>Session-AMBR</td></tr></table><p>5QI 1 is still voice. ARP still decides who gets in.</p><p>Internet and IMS are separate sessions, so each has its own tunnel.</p>",
+    note: "One tunnel per session, many stickers." },
+  { t: "One charging function",
+    scene: "A shop kept two books: one for customers who pay before, one for those who pay later. The new software uses one screen, and the payment type is just a setting.",
+    pic: { h: 170, n: { s: [55, 85, "SMF"], c: [175, 85, "CHF", "h"], b: [285, 30, "Balance"], r: [285, 140, "Billing"] }, l: [["s", "c", "N40"], ["c", "b"], ["c", "r"]] },
+    body: "<p>In 4G, live credit went over <b>Gy</b> and records over <b>Gz</b>. In 5G the SMF talks to one <b>CHF</b> over <b>N40</b>.</p><p>The same exchange can reserve quota and collect usage for the bill. Your Gy thinking stays: reserve, use, report, ask again.</p>",
+    arch: "Converged charging is a technical merge. Whether prepaid and postpaid products are also merged is a BSS project, often bigger than the core upgrade.",
+    note: "Gy and Gz meet in N40." },
+  { t: "Fair usage, the 5G way",
+    scene: "The same family rule applies in the new house: when the pocket money is finished, the one with the wallet tells the one who sets the rules, and the shopkeeper is informed.",
+    pic: { h: 190, n: { c: [285, 40, "CHF counts", "h"], p: [70, 40, "PCF decides"], s: [70, 145, "SMF"], u: [200, 145, "UPF enforces", "h"] }, l: [["c", "p", "N28"], ["p", "s", "N7 notify"], ["s", "u", "N4"]] },
+    body: "<ol><li>The CHF sees 50 GB reached</li><li>It notifies the PCF over <b>N28</b></li><li>The PCF notifies the SMF over <b>N7</b> with a Session-AMBR of 2 Mbps</li><li>The SMF updates the UPF over <b>N4</b>, and the gNB and phone through the AMF</li></ol><p>This is <b>design B</b> from lesson 3 with new names. The session and IP address stay.</p>",
+    fail: "The old trap is still here: if the CHF stops granting quota at 50 GB, the customer is cut off rather than slowed.",
+    note: "Sy became N28. RAR became a notification." }
+]},
+{ ph: 2, t: "Slices and the road from 4G", s: "Slicing, NSA, SA, migration", flow: "fallback", parts: [
+  { t: "What a slice really is",
+    scene: "One big ground hosts a wedding, a cricket match and a school fair. Same land, same electricity, but each has its own entry, its own staff and its own promise about noise.",
+    pic: { h: 190, n: { r: [60, 95, "Same radio"], a: [225, 30, "Phones: SMF, UPF"], b: [225, 95, "Factory: SMF, UPF", "h"], c: [225, 160, "Meters: SMF, UPF"] }, l: [["r", "a"], ["r", "b"], ["r", "c"]] },
+    body: "<p>A <b>network slice</b> is a logical network with its own behaviour, running on shared infrastructure.</p><p>Its label is the <b>S-NSSAI</b>, made of:</p><ul><li><b>SST</b>, the type: 1 broadband, 2 low latency, 3 massive IoT</li><li><b>SD</b>, optional: tells two slices of the same type apart</li></ul><p>Some functions can be shared between slices, such as the AMF. Others are often separate, such as the SMF and UPF. The <b>NSSF</b> helps choose.</p>",
+    note: "One infrastructure, separate promises." },
+  { t: "Selling a slice",
+    scene: "Anyone can say VIP service. The caterer who gets paid for it has written down what VIP means, checks it during the event, and knows what to refund if it fails.",
+    pic: { h: 235, n: { a: [170, 25, "Product in the catalog"], b: [170, 85, "Order and feasibility check"], c: [170, 145, "Create across radio, core, transport", "h"], d: [170, 205, "Measure and bill"] }, l: [["a", "b"], ["b", "c"], ["c", "d"]] },
+    body: "<p>Building a slice is the easier half. To sell it you need:</p><ul><li><b>Catalog</b>: a product with clear limits, area and price</li><li><b>Feasibility</b>: is there radio capacity at the customer's site?</li><li><b>Orchestration</b>: set up radio, transport and core together</li><li><b>Assurance</b>: measure this slice, not the average network</li><li><b>Charging</b>: by slice, quality or site, not only GB</li></ul>",
+    arch: "Ask first: could a separate APN with good QoS do this? If yes, that is cheaper. Use a slice when isolation or a contract needs it.",
+    note: "No measurement, no SLA. No SLA, no slice product." },
+  { t: "NSA and SA",
+    scene: "One shop puts a new glass front on the old building. Another builds a new shop from the foundation. From the street both look new.",
+    pic: { h: 190, n: { a: [70, 40, "NSA: 5G radio"], b: [70, 140, "4G radio leads"], c: [205, 90, "4G core"], d: [290, 40, "SA: gNB", "h"], e: [290, 140, "5G core", "h"] }, l: [["a", "c"], ["b", "c"], ["d", "e"]] },
+    body: "<table><tr><th></th><th>NSA</th><th>SA</th></tr><tr><td>Core</td><td>4G EPC</td><td>5G core</td></tr><tr><td>Control</td><td>4G radio leads</td><td>5G on its own</td></tr><tr><td>Gives</td><td>More speed, quickly</td><td>Slicing, edge, new services</td></tr><tr><td>Cost</td><td>Lower at first</td><td>New core and new integration</td></tr></table><p>So a phone can show 5G while everything in the core is still 4G, including your PCRF and Gx.</p>",
+    arch: "NSA is a speed upgrade. SA is a business platform. Don't fund SA on speed alone.",
+    note: "NSA: new radio, old core. SA: both new." },
+  { t: "Living with both cores",
+    scene: "A family moves house over several months. For that time one person keeps keys to both homes, so nobody is ever locked out and letters reach the right place.",
+    pic: { h: 215, n: { m: [70, 35, "MME"], a: [270, 35, "AMF", "h"], c: [170, 105, "SMF + PGW control", "h"], u: [170, 180, "UPF + PGW data", "h"] }, l: [["m", "a", "N26"], ["m", "c"], ["a", "c"], ["c", "u"]] },
+    body: "<p>4G and 5G run side by side for years. <b>Combined functions</b> make it smooth:</p><ul><li>SMF with PGW control, and UPF with PGW data: the <b>IP address survives</b> a move between 4G and 5G</li><li>PCF with PCRF, and UDM with HSS: one policy and one subscriber record</li><li><b>N26</b> links AMF and MME, so the move is quick</li></ul>",
+    fail: "Two separate policy or subscriber systems drift apart. The customer gets one speed on 4G and another on 5G.",
+    note: "Combine the anchor and the IP survives the move." },
+  { t: "What about voice?",
+    scene: "The new house has no kitchen yet. When it is dinner time, everyone walks to the old house, eats, and comes back. It works, but you notice the walk.",
+    pic: { h: 170, n: { p: [50, 85, "Call starts"], v: [220, 30, "VoNR: stay on 5G", "h"], e: [220, 140, "EPS fallback: go to 4G"] }, l: [["p", "v"], ["p", "e"]] },
+    body: "<p>5G has no old-style voice. All calls use IMS:</p><ul><li><b>VoNR</b>: the call stays on 5G. Needs good 5G coverage and tuning</li><li><b>EPS fallback</b>: the phone moves to 4G for the call and uses VoLTE. Common in early SA networks</li></ul><p>With fallback, set-up takes a little longer, and data runs on 4G during the call.</p>",
+    arch: "An SA launch still depends on VoLTE, N26 and 4G coverage. Voice belongs on the first page of the plan, not in the appendix.",
+    note: "VoNR stays. EPS fallback walks to 4G." },
+  { t: "A migration you can defend",
+    scene: "Nobody replaces a railway bridge by closing the line for a year. They build beside it, move one track at a time, and keep the old one until the new one has carried a full monsoon.",
+    pic: { h: 235, n: { a: [170, 25, "1  Combine data and policy"], b: [170, 85, "2  Launch 5G core, friendly users"], c: [170, 145, "3  Move FWA and enterprise", "h"], d: [170, 205, "4  Move the mass market"] }, l: [["a", "b"], ["b", "c"], ["c", "d"]] },
+    body: "<ol><li><b>Prepare</b>: one subscriber record and one policy system for 4G and 5G</li><li><b>Prove</b>: a small group, real phones, voice tested first</li><li><b>Earn</b>: move customers who gain most. FWA is a good candidate, because the operator controls the router</li><li><b>Scale</b>: the mass market by device model and region, with a way back at each step</li></ol><p>4G stays for older phones, roaming and coverage.</p>",
+    arch: "For each step write down: who benefits, what could break, how you go back, and which number tells you to stop. That page is what convinces a CTO.",
+    note: "Build beside, move in steps, keep a way back." }
+]}
+);
+
+Object.assign(FLOWS, {
+disc: { t: "How an SMF finds a PCF", s: "Register, discover, talk", n: ["SMF", "NRF", "PCF", "UDM"], st: [
+  [2, 1, "Register", "HTTP/2", "The PCF starts and tells the NRF what it offers, where it is and how busy it is."],
+  [3, 1, "Register", "HTTP/2", "The UDM does the same. Every function registers itself."],
+  [2, 1, "Heartbeat", "HTTP/2", "The PCF repeats that it is alive.", "Heartbeats stop: the NRF marks it as unavailable, so others stop choosing it."],
+  [0, 1, "Who does policy?", "HTTP/2", "The SMF needs session policy and asks the NRF."],
+  [1, 0, "List of PCFs", "HTTP/2", "The NRF answers with suitable PCFs. The SMF remembers the answer for a while.", "NRF down: the SMF can use its remembered list, but it can't learn about anything new."],
+  [0, 1, "Token please", "OAuth 2.0", "The SMF asks for permission to use that service."],
+  [1, 0, "Access token", "OAuth 2.0", "The token says who may use which service, and until when."],
+  [0, 2, "Create policy", "N7", "The SMF contacts the PCF directly and shows the token. This is the old CCR-I."],
+  [2, 0, "Policy rules", "N7", "The rules come back in JSON. This is the old CCA-I."] ] },
+reg5: { t: "5G registration", s: "Joining, with a sealed identity", n: ["Phone", "gNB", "AMF", "AUSF", "UDM", "PCF"], st: [
+  [0, 1, "Registration", "radio", "The phone asks to join. On first contact it sends the SUCI, its sealed identity."],
+  [1, 2, "Registration", "N2", "The gNB picks an AMF and forwards the request."],
+  [2, 3, "Authenticate", "N12", "The AMF asks the home network's AUSF to authenticate this phone."],
+  [3, 4, "Get challenge", "N13", "The AUSF asks the UDM for a challenge."],
+  [4, 4, "Open the SUCI", "inside UDM", "The home network unseals the identity and builds a challenge from the SIM key.", "Unknown customer or wrong key settings: registration fails here."],
+  [4, 3, "Challenge", "N13", "The challenge and the expected answer go to the AUSF."],
+  [3, 2, "Challenge", "N12", "The AUSF keeps the real expected answer. The AMF gets only a hash of it."],
+  [2, 0, "RAND + AUTN", "NAS", "The SIM checks that the network is genuine."],
+  [0, 2, "RES*", "NAS", "The phone answers. The AMF checks the hash."],
+  [2, 3, "Confirm RES*", "N12", "The AUSF checks the real answer. The home network has the last word.", "Mismatch: rejected, even if the visited network was satisfied."],
+  [2, 0, "Security on", "NAS", "Encryption and integrity protection start."],
+  [2, 4, "I serve this phone", "N8", "The AMF registers itself and fetches the profile. This is the old ULR."],
+  [2, 5, "Access policy", "N15", "The AMF can ask the PCF for access and mobility rules."],
+  [2, 0, "Accept", "NAS", "The phone gets a temporary name, its allowed slices and its registration area. It has no data session yet."] ] },
+pdu5: { t: "5G data session", s: "PDU session set-up", n: ["Phone", "gNB", "AMF", "SMF", "PCF", "CHF", "UPF"], st: [
+  [0, 2, "Session request", "NAS", "The phone names a DNN and a slice."],
+  [2, 3, "Create session", "N11", "The AMF chooses an SMF, usually with help from the NRF.", "Wrong DNN or slice: refused about here."],
+  [3, 3, "Check profile", "with UDM", "The SMF reads the session part of the subscription from the UDM, over N10."],
+  [3, 4, "Create policy", "N7", "How should this session be treated? This is the old CCR-I."],
+  [4, 3, "Rules + QoS", "N7", "The PCF answers with rules, 5QI and Session-AMBR.", "PCF down: reject, or use local policy if the SMF is set up for it."],
+  [3, 5, "Quota request", "N40", "For online charging the SMF asks for quota, now or at first traffic."],
+  [5, 3, "Quota", "N40", "The CHF grants a chunk, as the OCS did on Gy."],
+  [3, 6, "Program session", "N4", "The SMF tells the UPF what to detect, forward, limit and count."],
+  [6, 3, "Ready", "N4", "The UPF confirms and gives its tunnel address."],
+  [3, 2, "Session details", "N11", "Everything for the gNB and the phone, including the IP address."],
+  [2, 1, "Set up radio", "N2", "The gNB receives the QoS flows and the UPF's tunnel address."],
+  [1, 0, "Accept", "radio", "The phone has its session. Uplink can start."],
+  [1, 2, "gNB tunnel", "N2", "The gNB returns its own tunnel address."],
+  [2, 3, "gNB tunnel", "N11", "The AMF passes it on."],
+  [3, 6, "Update path", "N4", "The UPF learns where to send downlink data. Same idea as Modify Bearer in 4G.", "Missing: the phone sends but doesn't receive."] ] },
+fallback: { t: "EPS fallback call", s: "A 5G phone moves to 4G for voice", n: ["Phone", "gNB", "AMF", "MME", "SMF+PGW", "IMS"], st: [
+  [0, 5, "INVITE", "SIP", "The phone is on 5G and starts a call through IMS."],
+  [5, 4, "Need voice", "via the PCF", "IMS asks for call quality. The PCF turns this into a rule."],
+  [4, 2, "Add voice flow", "N11", "The network tries to add a flow with 5QI 1."],
+  [2, 1, "Add voice flow", "N2", "The request reaches the gNB."],
+  [1, 2, "Fallback", "N2", "This gNB isn't set up for voice. It answers that fallback is in progress."],
+  [1, 0, "Go to 4G", "radio", "The phone is sent to a 4G cell.", "Weak 4G coverage here: the call fails, even with perfect 5G."],
+  [0, 3, "I am here now", "NAS", "The phone reports to the MME through a 4G site, which isn't drawn."],
+  [3, 2, "Send context", "N26", "The MME asks the AMF for the phone's details.", "No N26: the move is slower."],
+  [2, 3, "Context", "N26", "Identity, security and session details arrive."],
+  [3, 4, "Move session", "S11 and S5", "The combined SMF and PGW stays the anchor, so the IP address is kept."],
+  [4, 3, "Voice bearer", "S5 and S11", "The voice request is repeated on 4G as a dedicated bearer, QCI 1."],
+  [3, 0, "Voice bearer", "through 4G", "The call continues as normal VoLTE. Afterwards the phone can return to 5G."] ] }
+});
+
+BREAK.push(
+  ["UPF", "5G", "d", "Sessions on it drop, because it carries the data.", "The SMF can choose another UPF.", "Several UPFs with spare capacity, and an SMF that detects the loss quickly over N4."],
+  ["NRF", "5G", "c", "They continue. Functions keep using the partners they already know.", "They mostly work from remembered lists, until those expire or something new is needed.", "At least two NRFs, and sensible times for remembered answers."],
+  ["PCF", "5G", "c", "Data continues, but policy is frozen, exactly as with the PCRF.", "Rejected, or allowed on local policy in the SMF.", "Local policy in the SMF, two full-size sites, and a limited return rate."],
+  ["SMF", "5G", "c", "The UPF can keep forwarding for a while, but nothing can be changed, and quota can't be renewed.", "Phones can register, but can't open sessions on that SMF.", "Several SMFs with session data in a shared store. Check how the UPF behaves when it loses its SMF."]
+);
+
+QUIZ.push(
+ [ ["Which 5G function carries the customer's data?", "UPF", "SMF", "AMF", "PCF", "Everything else in the core is control. Only the UPF sits in the data path."],
+   ["What does the NRF do?", "Keeps a register of functions", "Forwards all customer traffic", "Stores the SIM keys safely", "Decides the speed of a session", "Functions register with it, then ask it who offers a service."],
+   ["What replaces RAR when the PCF must change a live session?", "A notification to the SMF", "A new registration by the phone", "A Diameter message over N4", "A restart of the PDU session", "The PCF notifies the SMF over N7. The purpose is the same as RAR."],
+   ["A UPF is 200 km away. How much round-trip time does the fibre distance add?", "About 2 ms", "About 20 ms", "About 0.2 ms", "About 200 ms", "5 microseconds per km, times 200 km, times two directions, is 2 ms."],
+   ["What does stateless mean for an SMF?", "State is kept outside the copy", "It has no session data at all", "It can never fail in service", "It restarts after each session", "The data lives in a shared store, so another copy can continue."],
+   ["Who issues the token that lets one function use another's service?", "The NRF", "The UPF nearby", "The phone's SIM", "The gNB", "The NRF issues OAuth 2.0 tokens. The service checks them."] ],
+ [ ["A 5G device is registered but has no data session. Is that normal?", "Yes, they are separate steps", "No, registration has failed", "Only when it is roaming", "Only when the UPF is down", "Registration is with the AMF. A PDU session is a separate request to the SMF."],
+   ["What is a SUCI?", "The permanent identity, sealed", "A temporary name from the AMF", "The key stored on the SIM", "A label for a network slice", "It is the SUPI encrypted for the home network. The temporary name is the 5G-GUTI."],
+   ["Who makes the final authentication check in 5G-AKA?", "The AUSF in the home network", "The gNB that the phone is using", "The AMF in the visited network", "The PCF, using its policy rules", "The AMF checks a hash. The AUSF checks the real answer."],
+   ["When the AMF registers itself in the UDM, which 4G message does that resemble?", "ULR", "AIR", "CCR-I", "RAR", "ULR told the HSS which MME serves the phone and brought back the profile."],
+   ["What does a very large registration area increase?", "Paging to find idle phones", "Updates from moving phones", "The number of SIM checks", "The speed of each session", "Fewer updates, but the network must search a wider area for an idle phone."] ],
+ [ ["Which function chooses and programs the UPF?", "SMF", "AMF", "PCF", "UDM", "The SMF controls the UPF over N4."],
+   ["Which 4G step does the final N4 update resemble?", "Modify Bearer", "Attach Request", "AIR to the HSS", "Rx request", "Both tell the user plane which base station should receive downlink data."],
+   ["How does the PCF learn that a spending limit is reached?", "From the CHF over N28", "From the UPF over N4", "From the gNB over N2", "From the UDM over N8", "N28 does the job that Sy did in 4G."],
+   ["What marks packets of different quality inside one 5G tunnel?", "The QFI", "The SUCI", "The DNN", "The TEID", "One tunnel per session carries many QoS flows, each with its own QFI."],
+   ["What do URSP rules tell the phone?", "Which slice an app should use", "How much balance is left", "Which SIM key to use next", "When to restart its radio", "They come from the PCF and link applications to slices and DNNs."],
+   ["Which two 4G charging interfaces come together in N40?", "Gy and Gz", "Gx and Rx", "S6a and Sy", "Gx and Gy", "Live credit and usage records both go to the CHF."] ],
+ [ ["A phone on an NSA network shows 5G. Which core is it using?", "The 4G core", "The 5G core", "Both at once", "No core at all", "NSA adds 5G radio to the 4G EPC. Policy is still PCRF and Gx."],
+   ["What keeps the IP address when a phone moves between 4G and 5G?", "A combined SMF and PGW", "A separate PCF for each core", "The same gNB for both", "A new PDU session each time", "The anchor stays the same, so the address does too."],
+   ["Which part of the S-NSSAI gives the slice type?", "SST", "SD", "QFI", "DNN", "SST is the type, such as 1 for broadband. SD separates slices of the same type."],
+   ["What is needed before a slice can be sold with a guarantee?", "Measurement of that slice", "A new SIM for every user", "Removal of the 4G network", "A dedicated tower per slice", "You can't promise or refund what you don't measure."],
+   ["What happens in EPS fallback?", "The phone moves to 4G for the call", "The call is changed to a text message", "The 5G core restarts its voice service", "The phone calls through a WiFi network", "The call then runs as VoLTE, so 4G coverage still matters."],
+   ["Why is FWA a good early candidate for a 5G core?", "The operator controls the router", "It uses almost no radio capacity", "It doesn't need any policy", "It works without a SIM card", "One known device model is far easier to test than thousands of phone types."] ]
+);
+
+WORDS.push(...`5G-GUTI|Temporary identity a phone uses after registering in 5G.
+5QI|Number that sets how a 5G QoS flow is treated. Like QCI.
+DNN|Name of the data network in 5G. Like APN.
+EPS fallback|A 5G phone moves to 4G for a voice call.
+gNB|5G base station.
+N2|gNB to AMF: control.
+N3|gNB to UPF: customer data.
+N4|SMF to UPF: programs the data path. Uses PFCP.
+N6|UPF to the internet or another data network.
+N26|AMF to MME: helps a phone move between 5G and 4G.
+NRF|Register where 5G functions announce themselves and find each other.
+NSA|5G radio added to a 4G core.
+NSSF|Helps choose the right slice.
+PDU session|A data connection in 5G.
+QFI|Marks which QoS flow a packet belongs to.
+SA|5G radio with a 5G core.
+SCP|Routes requests between 5G functions. A role similar to the DRA.
+SEPP|Protects the border between operators' 5G cores.
+Slice|A logical network with its own promises on shared infrastructure.
+S-NSSAI|Label of a slice: a type (SST) and an optional detail (SD).
+SUPI|Permanent 5G identity. Usually the IMSI.
+URSP|Rules that tell a phone which slice and DNN an app should use.
+VoNR|Voice calls that stay on 5G.`.split("\n").map(x => x.split("|")));
+WORDS.sort((a, b) => a[0].localeCompare(b[0], "en"));
+
+if (typeof module !== "undefined") module.exports = { LESSONS, FLOWS, BREAK, QUIZ, WORDS, PHASES, LAB };
