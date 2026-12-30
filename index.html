@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#10191b);--ground:light-dark(#e8eeee,#080e0f);--ink:light-dark(#0e1a1c,#eaf3f3);--mute:light-dark(#4d5f62,#a3b6b8);--line:light-dark(#cfdadb,#2a3a3d);--soft:light-dark(#f1f6f6,#1a2628);--hot:#1fc7b6;--link:light-dark(#00665c,#6be3d6);--ok:light-dark(#0b6b3a,#6fd79d);--bad:light-dark(#b3261e,#ff9d94)}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--ground);color:var(--ink);font:17px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 h1,h2,h3{font-family:Bahnschrift,"Avenir Next Condensed","Arial Narrow",system-ui,sans-serif;font-stretch:condensed;font-weight:700;line-height:1.15;margin:0;text-wrap:balance}
@@ -42,7 +42,7 @@ svg text{font:600 12px "Segoe UI",system-ui,sans-serif;fill:var(--ink)}
 .opts button{display:flex;justify-content:flex-start;width:100%;text-align:left;margin:8px 0;font-weight:400}
 .opts .right{border:2px solid var(--ok);font-weight:700}.opts .wrong{border:2px solid var(--bad);text-decoration:line-through}
 .lab{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line);min-height:46px}.lab input{width:22px;height:22px;flex:none;accent-color:var(--link)}
-input[type=search],textarea{width:100%;font:16px/1.5 "Segoe UI",system-ui,sans-serif;padding:11px 12px;border:1px solid var(--mute);border-radius:6px;background:var(--bg);color:var(--ink)}textarea{min-height:110px;margin:8px 0;overflow-wrap:anywhere}
+input[type=search],input[type=password],textarea{width:100%;font:16px/1.5 "Segoe UI",system-ui,sans-serif;padding:11px 12px;border:1px solid var(--mute);border-radius:6px;background:var(--bg);color:var(--ink)}textarea{min-height:110px;margin:8px 0;overflow-wrap:anywhere}
 dt{font-weight:700;border-top:1px solid var(--line);padding-top:11px}dd{margin:2px 0 11px}
 #tabs{position:fixed;inset:auto 0 0;z-index:3;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
 #tabs div{display:flex}#tabs a{flex:1;height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;color:var(--mute);font-size:13px;font-weight:600}
@@ -66,9 +66,16 @@ dt{font-weight:700;border-top:1px solid var(--line);padding-top:11px}dd{margin:2
 <script>
 const $ = s => document.querySelector(s), app = $("#app"), KEY = "telecom-path";
 const KINDS = ["read", "quiz", "flows", "broke", "lab"];
-const clean = o => { const r = {}; for (const k of KINDS) { r[k] = {}; if (o && typeof o[k] === "object" && o[k]) for (const [i, v] of Object.entries(o[k])) if (/^[a-z0-9-]{1,12}$/.test(i) && (v === 0 || v === 1)) r[k][i] = v; } return r; };
-let S; try { S = clean(JSON.parse(localStorage.getItem(KEY))); } catch { S = clean(); }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} head(); };
+// Every saved item is [value 0 or 1, time of change], so the newest change wins between devices.
+const okItem = (k, x) => { const [c, i] = String(k).split("/"); return KINDS.includes(c) && /^[a-z0-9-]{1,12}$/.test(i || "") && Array.isArray(x) && (x[0] === 0 || x[0] === 1) && Number.isFinite(x[1]); };
+const S = {}, T = {}; for (const k of KINDS) S[k] = {};
+const set = (k, v, at) => { const [c, i] = k.split("/"); S[c][i] = v; T[k] = at; };
+const items = () => Object.fromEntries(Object.keys(T).map(k => { const [c, i] = k.split("/"); return [k, [S[c][i], T[k]]]; }));
+const merge = o => { let n = 0; for (const [k, x] of Object.entries(o && typeof o === "object" ? o : {})) if (okItem(k, x)) { const at = Math.min(x[1], Date.now()), [c, i] = k.split("/"); if (!(k in T) || at > T[k] || (at === T[k] && x[0] > S[c][i])) { set(k, x[0], at); n++; } } return n; };
+const fromOld = o => { const r = {}; for (const c of KINDS) for (const [i, v] of Object.entries(o && typeof o[c] === "object" && o[c] || {})) r[c + "/" + i] = [v, 1]; return r; };
+try { const o = JSON.parse(localStorage.getItem(KEY)); if (o) merge(o.items || fromOld(o)); } catch {}
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify({ items: items() })); } catch {} head(); };
+const put = (c, i, v) => { set(c + "/" + i, v, Date.now()); store(); dirty(); };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const nRead = i => LESSONS[i].parts.filter((_, p) => S.read[i + 1 + "-" + (p + 1)]).length;
 const lessonDone = i => nRead(i) === LESSONS[i].parts.length;
@@ -78,6 +85,47 @@ const ph = l => l.ph || 1, inPh = n => LESSONS.map((l, i) => [l, i]).filter(x =>
 const head = () => { $("#top").textContent = read() + " of " + total + " ideas read"; };
 const bar = (a, b) => `<div class="bar" role="img" aria-label="${a} of ${b}"><i style="width:${b ? a / b * 100 : 0}%"></i></div>`;
 const row = (h, t, s, e) => `<a class="row" href="#${h}"><span><strong>${t}</strong><small>${s}</small></span><em>${e || "Open"}</em></a>`;
+
+// Automatic sync: telecom.json in the owner's private repo, next to the CC Study Path file.
+const OWN = "jkdholakiya", REPO = "cc-study-progress", FILE = "/contents/telecom.json", API = "https://api.github.com/repos/" + OWN + "/" + REPO, SK = "telecom-sync-v1";
+let sc = null, syncing = false, again = false, syncT = 0, halt = false;
+try { sc = JSON.parse(localStorage.getItem(SK)); if (!sc || typeof sc.key !== "string") sc = null; } catch {}
+const keep = () => { try { sc ? localStorage.setItem(SK, JSON.stringify(sc)) : localStorage.removeItem(SK); } catch {} };
+const ccKey = () => { try { const k = JSON.parse(localStorage.getItem("cc-sync-v1")).key; return /^github_pat_\w{20,}$/.test(k) ? k : ""; } catch { return ""; } };
+const gh = (p, o = {}) => fetch(API + p, { ...o, cache: "no-store", signal: AbortSignal.timeout ? AbortSignal.timeout(25000) : undefined, headers: { Authorization: "Bearer " + sc.key, Accept: "application/vnd.github+json" } });
+const SYNCMSG = { 401: "GitHub no longer accepts this key. It may have expired or been deleted. Turn sync off here, then add a new key.", 403: "GitHub refused to save. Check that the key has Contents set to Read and write.", 404: "The private repo can't be reached. Check that the key was given access to " + REPO + ".", 409: "Another device was saving at the same moment. It will try again soon.", public: "Sync stopped: " + REPO + " is public, so anyone could read your progress. Make it private on GitHub, then try again.", bad: "The saved progress file can't be read, so nothing was changed. Ask for help before you delete it." };
+const syncLine = () => halt ? "Needs attention. Your progress is safe on this device" : sc ? sc.last ? "On. Last synced " + new Date(sc.last).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "On" : "Off. Progress is saved only in this browser";
+function syncUI(t) { if (!$("#st")) return; $("#st").textContent = t || syncLine() + "."; $("#soff").hidden = !!sc; $("#son").hidden = !sc; }
+const dirty = () => { if (!sc || halt) return; if (syncing) { again = true; return; } clearTimeout(syncT); syncT = setTimeout(syncNow, 4000); };
+async function syncNow() {
+  if (!sc) return; if (syncing) { again = true; return; }
+  syncing = true; again = false; clearTimeout(syncT); syncT = 0; let err = 0, got = 0;
+  try {
+    const i = await gh(""); if (!i.ok) throw i.status; if ((await i.json()).private !== true) throw "public";
+    for (let n = 0; ; n++) {
+      if (!sc) return; const r = await gh(FILE); let o = { items: {} }, sha;
+      if (r.ok) { const j = await r.json(); sha = j.sha; try { o = JSON.parse(atob(j.content.replace(/\s+/g, ""))); if (!o || typeof o.items !== "object" || !o.items || Array.isArray(o.items)) throw 0; } catch { throw "bad"; } }
+      else if (r.status !== 404) throw r.status;
+      if (!sc) return; const g = merge(o.items); if (g) { got += g; store(); }
+      let ch = false; for (const [k, x] of Object.entries(items())) { const y = o.items[k]; if (!okItem(k, y) || y[0] !== x[0] || y[1] < x[1]) { o.items[k] = x; ch = true; } }
+      if (!ch) break;
+      const body = JSON.stringify({ message: "Update telecom progress", content: btoa(JSON.stringify(o)), ...(sha ? { sha } : {}) });
+      const p = await gh(FILE, { method: "PUT", body, keepalive: body.length < 60000 }); if (p.ok) break;
+      if ((p.status === 409 || p.status === 422) && n < 3) { await new Promise(f => setTimeout(f, 400 * (n + 1) + Math.random() * 400)); continue; } throw p.status;
+    }
+    if (sc) { sc.last = Date.now(); keep(); }
+  } catch (e) { err = e; } finally { syncing = false; }
+  if (!sc) return;
+  halt = [401, 403, 404, "public", "bad"].includes(err);
+  syncUI(err ? SYNCMSG[err] || "Can't reach GitHub right now. Your progress is safe on this device and will sync when you're back online." : "");
+  if (got && /^#?(today|learn|flows|break|practice|path|lab)?$/.test(location.hash)) go(true); // never redraw in the middle of a lesson, flow or quiz
+  if (again) dirty(); return err;
+}
+async function turnOn(k) {
+  if (!/^github_pat_\w{20,}$/.test(k)) return syncUI(!k ? "Paste your key in the box first." : /^gh[a-z]_/.test(k) ? "That is an older type of key that can open all your repos. Use the link in step 1 to make a safer one." : "That doesn't look like the whole key. It starts with github_pat_");
+  sc = { key: k }; halt = false; syncUI("Connecting…"); const e = await syncNow();
+  if (e) { const t = e === 401 ? "GitHub didn't accept this key. Copy it again, or make a new one." : SYNCMSG[e] || "Can't reach GitHub right now. Try again when you're online."; sc = null; halt = false; keep(); syncUI(t); } else { if ($("#kk")) $("#kk").value = ""; syncUI(); }
+}
 
 // Pictures
 const tw = s => s.length * 6.7;
@@ -120,7 +168,7 @@ function nextStep() {
 const V = {
   today() { const [h, t, s, b] = nextStep(), left = BREAK.length - Object.keys(S.broke).length;
     return `<div class="card"><small>Next step</small><h1 tabindex="-1">${t}</h1><p>${s}</p><a class="btn main" href="#${h}">${b}</a>${bar(read(), total)}<small>${read()} of ${total} ideas read</small></div>` +
-      row("break", "Break it", left ? "Switch off a node and predict what happens. " + left + " left." : "All nodes tried. Go again any time.", "Play") + row("words", "Look up a word", WORDS.length + " telecom terms in plain language") + row("lab", "Lab 1: your own 5G core", LAB.filter((_, i) => S.lab[i]).length + " of " + LAB.length + " steps done"); },
+      row("break", "Break it", left ? "Switch off a node and predict what happens. " + left + " left." : "All nodes tried. Go again any time.", "Play") + row("words", "Look up a word", WORDS.length + " telecom terms in plain language") + row("lab", "Lab 1: your own 5G core", LAB.filter((_, i) => S.lab[i]).length + " of " + LAB.length + " steps done") + (!sc || halt ? row("move", halt ? "Sync needs attention" : "Sync phone and PC", halt ? "Your progress is safe on this device" : "Continue on any device where you left off", halt ? "Fix" : "Set up") : ""); },
   learn() { return `<div class="pad"><h1 tabindex="-1">Learn</h1><p class="mute">Read a lesson, play its flow, then answer questions.</p></div>` + LESSONS.map((l, i) => (!i || ph(l) !== ph(LESSONS[i - 1]) ? `<h2 class="grp">Phase ${ph(l)}. ${PHASES[ph(l) - 1][0]}</h2>` : "") + row("l-" + (i + 1) + "-" + (Math.max(0, l.parts.findIndex((_, p) => !S.read[i + 1 + "-" + (p + 1)])) + 1), (i + 1) + ". " + l.t, l.s + ". " + nRead(i) + " of " + l.parts.length + " ideas read", lessonDone(i) ? "Read again" : nRead(i) ? "Continue" : "Start")).join("") + row("words", "Words", "Every term, searchable"); },
   l(a, b) { const L = LESSONS[a - 1], P = L && L.parts[b - 1]; if (!P) return V.learn(); const last = +b === L.parts.length;
     return `<div class="card"><a class="back" href="#learn">Back to lessons</a><p class="mute">Lesson ${a}, idea ${b} of ${L.parts.length}</p>${bar(b, L.parts.length)}<h1 tabindex="-1">${P.t}</h1><div class="scene">${P.scene}</div>${net(P.pic, "Diagram: " + P.t)}<div class="tw">${P.body}</div>` +
@@ -131,14 +179,14 @@ const V = {
   flows() { return `<div class="pad"><h1 tabindex="-1">Call flows</h1><p class="mute">Step through each message and see why it is sent.</p></div>` + Object.entries(FLOWS).map(([k, f]) => row("f-" + k, f.t, f.s + ". " + f.st.length + " steps", S.flows[k] ? "Play again" : "Play")).join("") + row("break", "Break it", "Switch off a node and predict what happens", "Play"); },
   f(k) { if (!Object.hasOwn(FLOWS, k)) return V.flows(); const f = FLOWS[k]; let at = 0;
     setTimeout(() => { const draw = () => { const [a, b, lab, itf, why, bad] = f.st[at], end = at === f.st.length - 1;
-        if (end && !S.flows[k]) { S.flows[k] = 1; save(); }
+        if (end && !S.flows[k]) put("flows", k, 1);
         $("#sq").innerHTML = seq(f, at); $("#tx").innerHTML = `<h2>${lab}</h2><p class="mute">Step ${at + 1} of ${f.st.length}. ${a === b ? esc(f.n[a]) : esc(f.n[a]) + " to " + esc(f.n[b])}, ${itf}</p><p>${why}</p>` + (bad ? `<div class="box fail"><b>If this fails</b>${bad}</div>` : "");
         $("#pv").disabled = !at; $("#nx").textContent = end ? "Start again" : "Next step"; };
       $("#pv").onclick = () => { if (at) at--; draw(); }; $("#nx").onclick = () => { at = at === f.st.length - 1 ? 0 : at + 1; draw(); }; draw(); });
     return `<div class="card"><a class="back" href="#flows">Back to flows</a><h1 tabindex="-1">${f.t}</h1><p class="mute">${f.s}</p><div id="sq"></div><div class="nav"><button id="pv">Previous</button><button id="nx" class="main">Next step</button></div><div id="tx" aria-live="polite" style="margin-top:20px"></div></div>`; },
   break() { return `<div class="pad"><h1 tabindex="-1">Break it</h1><p class="mute">Choose a node to switch off. Predict first, then see.</p></div>` + BREAK.map((b, i) => row("b-" + (i + 1), b[0] + " goes down", b[1], S.broke[i] === 1 ? "Predicted" : S.broke[i] === 0 ? "Try again" : "Switch off")).join(""); },
   b(i) { const b = BREAK[i - 1]; if (!b) return V.break();
-    setTimeout(() => app.querySelectorAll("[data-p]").forEach(x => x.onclick = () => { const ok = x.dataset.p === b[2]; S.broke[i - 1] = ok ? 1 : 0; save(); app.querySelectorAll("[data-p]").forEach(y => { y.disabled = true; if (y.dataset.p === b[2]) y.className = "right"; else if (y === x) y.className = "wrong"; });
+    setTimeout(() => app.querySelectorAll("[data-p]").forEach(x => x.onclick = () => { const ok = x.dataset.p === b[2]; put("broke", i - 1, ok ? 1 : 0); app.querySelectorAll("[data-p]").forEach(y => { y.disabled = true; if (y.dataset.p === b[2]) y.className = "right"; else if (y === x) y.className = "wrong"; });
       $("#rs").innerHTML = `<h2>${ok ? "Right" : "Not quite"}</h2><div class="box"><b>Already connected</b>${b[3]}</div><div class="box"><b>Connecting now</b>${b[4]}</div><div class="box"><b>What to design</b>${b[5]}</div><div class="nav"><a class="btn main" href="#${BREAK[i] ? "b-" + (+i + 1) : "break"}">${BREAK[i] ? "Next node" : "All nodes"}</a></div>`; }));
     return `<div class="card"><a class="back" href="#break">Back to nodes</a><small style="display:block">${b[1]}</small><h1 tabindex="-1">${b[0]} goes down at 8 pm</h1><p>What happens to customers who are <b>already connected</b>?</p><div class="opts"><button data-p="c">They carry on, at least for now</button><button data-p="d">They drop</button></div><div id="rs" aria-live="polite"></div></div>`; },
   practice() { return `<div class="pad"><h1 tabindex="-1">Practice</h1><p class="mute">Read the lesson first, then come here.</p></div>` + LESSONS.map((l, i) => row(lessonDone(i) ? "q-" + (i + 1) : "l-" + (i + 1) + "-1", "Lesson " + (i + 1) + " questions", l.s + ". " + (lessonDone(i) ? nRight(i) + " of " + QUIZ[i].length + " right" : "Opens after you finish the lesson"), lessonDone(i) ? "Answer" : "Read first")).join("") + row("break", "Break it", "Failures, predicted by you", "Play"); },
@@ -146,25 +194,42 @@ const V = {
     let at = 0, good = 0; const bad = [];
     const draw = () => { const [q, ...r] = Q[at], why = r.pop(), o = r.map((t, i) => [t, i]); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
       $("#qz").innerHTML = `<p class="mute">Question ${at + 1} of ${Q.length}</p>${bar(at + 1, Q.length)}<h2 tabindex="-1">${q}</h2><div class="opts">${o.map(([t, i]) => `<button data-o="${i}">${t}</button>`).join("")}</div><div id="ex" aria-live="polite"></div>`;
-      app.querySelectorAll("[data-o]").forEach(x => x.onclick = () => { const ok = x.dataset.o === "0"; ok ? good++ : bad.push(q); S.quiz[a + "-" + (at + 1)] = ok ? 1 : 0; save(); app.querySelectorAll("[data-o]").forEach(y => { y.disabled = true; if (y.dataset.o === "0") y.className = "right"; else if (y === x) y.className = "wrong"; });
+      app.querySelectorAll("[data-o]").forEach(x => x.onclick = () => { const ok = x.dataset.o === "0"; ok ? good++ : bad.push(q); put("quiz", a + "-" + (at + 1), ok ? 1 : 0); app.querySelectorAll("[data-o]").forEach(y => { y.disabled = true; if (y.dataset.o === "0") y.className = "right"; else if (y === x) y.className = "wrong"; });
         $("#ex").innerHTML = `<div class="box"><b>${ok ? "Right" : "Not quite"}</b>${why}</div><div class="nav"><button class="main" id="qn">${at + 1 < Q.length ? "Next question" : "See result"}</button></div>`;
         $("#qn").onclick = () => { if (++at < Q.length) { draw(); $("#qz h2").focus(); } else $("#qz").innerHTML = `<h1>${good} of ${Q.length} right</h1>` + (bad.length ? `<p>Look at these again:</p><ul>${bad.map(x => "<li>" + x + "</li>").join("")}</ul><a class="btn" href="#l-${a}-1">Read the lesson again</a>` : "<p>All correct. Try explaining one of them aloud, without notes.</p>") + `<div class="nav"><a class="btn main" href="#today">Next step</a></div>`; }; }); };
     setTimeout(draw); return `<div class="card"><a class="back" href="#practice">Back to practice</a><h1 tabindex="-1" style="font-size:20px">Lesson ${a} questions</h1><div id="qz"></div></div>`; },
-  path() { return `<div class="pad"><h1 tabindex="-1">Your path to architect</h1><p class="mute">36 weeks at 4 to 6 hours a week.</p></div>` + PHASES.map((p, i) => `<div class="card"><small>Phase ${i + 1}. ${p[1]}</small><h2>${p[0]}</h2><p>${p[2]}</p><p class="mute">You've finished when you can: ${p[3][0].toLowerCase() + p[3].slice(1)}.</p>${inPh(i + 1).length ? (([a, b]) => bar(a, b) + `<small>${a} of ${b} ideas read</small>`)(inPh(i + 1).reduce((t, [l, j]) => [t[0] + nRead(j), t[1] + l.parts.length], [0, 0])) : "<small>Lessons not written yet</small>"}</div>`).join("") + row("lab", "Lab 1: your own 5G core", LAB.filter((_, i) => S.lab[i]).length + " of " + LAB.length + " steps done") + row("move", "Move my progress", "Copy it to another phone or computer"); },
-  lab() { setTimeout(() => app.querySelectorAll("[data-lab]").forEach(x => x.onchange = () => { S.lab[x.dataset.lab] = x.checked ? 1 : 0; save(); }));
+  path() { return `<div class="pad"><h1 tabindex="-1">Your path to architect</h1><p class="mute">36 weeks at 4 to 6 hours a week.</p></div>` + PHASES.map((p, i) => `<div class="card"><small>Phase ${i + 1}. ${p[1]}</small><h2>${p[0]}</h2><p>${p[2]}</p><p class="mute">You've finished when you can: ${p[3][0].toLowerCase() + p[3].slice(1)}.</p>${inPh(i + 1).length ? (([a, b]) => bar(a, b) + `<small>${a} of ${b} ideas read</small>`)(inPh(i + 1).reduce((t, [l, j]) => [t[0] + nRead(j), t[1] + l.parts.length], [0, 0])) : "<small>Lessons not written yet</small>"}</div>`).join("") + row("lab", "Lab 1: your own 5G core", LAB.filter((_, i) => S.lab[i]).length + " of " + LAB.length + " steps done") + row("move", "Sync my progress", syncLine()); },
+  lab() { setTimeout(() => app.querySelectorAll("[data-lab]").forEach(x => x.onchange = () => { put("lab", x.dataset.lab, x.checked ? 1 : 0); }));
     return `<div class="card"><a class="back" href="#path">Back to path</a><h1 tabindex="-1">Lab 1: your own 5G core</h1><p>Tick each step as you finish it. The full commands are in LAB-01-setup.md on your computer.</p>${LAB.map((t, i) => `<label class="lab"><input type="checkbox" data-lab="${i}"${S.lab[i] ? " checked" : ""}>${t}</label>`).join("")}</div>`; },
   words() { setTimeout(() => { const d = () => { const q = $("#ws").value.trim().toLowerCase(), r = WORDS.filter(w => w.join(" ").toLowerCase().includes(q)); $("#wl").innerHTML = r.length ? "<dl>" + r.map(w => `<dt>${esc(w[0])}</dt><dd>${esc(w[1])}</dd>`).join("") + "</dl>" : "<p>No match. Try a shorter word.</p>"; }; $("#ws").oninput = d; d(); });
     return `<div class="card"><h1 tabindex="-1">Words</h1><p><label for="ws">Search a term or its meaning</label></p><input type="search" id="ws" autocomplete="off"><div id="wl"></div></div>`; },
-  move() { setTimeout(() => { $("#mc").value = btoa(JSON.stringify(S)); $("#cp").onclick = async () => { try { await navigator.clipboard.writeText($("#mc").value); $("#ms").textContent = "Copied."; } catch { $("#mc").select(); $("#ms").textContent = "Select the code and copy it."; } };
-      $("#im").onclick = () => { try { const n = clean(JSON.parse(atob($("#mi").value.trim()))); for (const k of KINDS) for (const i in n[k]) S[k][i] = Math.max(S[k][i] || 0, n[k][i]); save(); $("#ms").textContent = "Added. Nothing on this device was removed."; } catch { $("#ms").textContent = "That code isn't complete. Copy all of it and try again."; } }; });
-    return `<div class="card"><a class="back" href="#path">Back to path</a><h1 tabindex="-1">Move my progress</h1><p>Progress is saved only in this browser. Copy this code and paste it on your other device.</p><label for="mc">Code from this device</label><textarea id="mc" readonly></textarea><button id="cp">Copy code</button><p style="margin-top:22px"><label for="mi">Code from your other device</label></p><textarea id="mi"></textarea><button class="main" id="im">Add progress</button><p id="ms" role="status"></p></div>`; }
+  move() { setTimeout(() => { syncUI(); const cc = ccKey();
+      $("#mk").href = "https://github.com/settings/personal-access-tokens/new?name=Telecom+Path+sync&description=Saves+my+study+progress&contents=write&expires_in=365";
+      if (cc) { $("#ccb").hidden = false; $("#cck").onclick = () => turnOn(cc); }
+      $("#kon").onclick = () => turnOn($("#kk").value.trim());
+      $("#know").onclick = () => { halt = false; syncUI("Syncing…"); syncNow(); };
+      $("#koff").onclick = () => { sc = null; halt = false; clearTimeout(syncT); syncT = 0; keep(); syncUI("Off on this device. Your progress is still here."); };
+      $("#mc").value = btoa(JSON.stringify(items()));
+      $("#cp").onclick = async () => { try { await navigator.clipboard.writeText($("#mc").value); $("#ms").textContent = "Copied."; } catch { $("#mc").select(); $("#ms").textContent = "Select the code and copy it."; } };
+      $("#im").onclick = () => { try { const n = merge(JSON.parse(atob($("#mi").value.trim()))); store(); if (n) dirty(); $("#ms").textContent = "Added. Where both devices had the same item, the newer one was kept."; } catch { $("#ms").textContent = "That code isn't complete. Copy all of it and try again."; } }; });
+    return `<div class="card"><a class="back" href="#path">Back to path</a><h1 tabindex="-1">Sync my progress</h1><p id="st" role="status"></p>
+      <div id="soff"><div id="ccb" hidden><p>This browser already has your CC Study Path key. It can be used here too.</p><button class="main" id="cck">Use my CC Study Path key</button><p class="mute" style="margin-top:22px">Or add a key by hand:</p></div>
+      <p><b>1. Make a key for this device.</b> <a id="mk" target="_blank" rel="noopener">Create the key</a>. Under Repository access, choose "Only select repositories" and pick <b>${REPO}</b>. Then tap Generate and copy the key.</p>
+      <p><label for="kk"><b>2. Paste the key here.</b></label></p><input id="kk" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"><p><button class="main" id="kon">Turn on sync</button></p>
+      <p class="mute">The key is like a password. It stays in this browser and is sent only to GitHub. Never put it in a chat or an email.</p></div>
+      <div id="son" class="nav" hidden><button class="main" id="know">Sync now</button><button id="koff">Turn off here</button></div></div>
+      <div class="card"><h2>Move it by hand</h2><p>Without sync, copy this code and paste it on your other device.</p><label for="mc">Code from this device</label><textarea id="mc" readonly></textarea><button id="cp">Copy code</button><p style="margin-top:22px"><label for="mi">Code from your other device</label></p><textarea id="mi"></textarea><button class="main" id="im">Add progress</button><p id="ms" role="status"></p></div>`; }
 };
 const TAB = { l: "learn", done: "learn", words: "learn", f: "flows", break: "flows", b: "flows", q: "practice", lab: "path", move: "path" };
 function go(first) { let [v, a, b] = (location.hash.slice(1) || "today").split("-"); if (!Object.hasOwn(V, v)) v = "today";
   app.innerHTML = V[v](a, b); const t = TAB[v] || v; document.querySelectorAll("#tabs a").forEach(x => x.hash === "#" + t ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current"));
   const h = app.querySelector("h1"); document.title = (h ? h.textContent + " | " : "") + "Telecom Path"; if (first !== true) { scrollTo(0, 0); h && h.focus({ preventScroll: true }); } }
-app.addEventListener("click", e => { const x = e.target.closest("[data-read]"); if (!x) return; S.read[x.dataset.read] = 1; save(); location.hash = x.dataset.go; });
+app.addEventListener("click", e => { const x = e.target.closest("[data-read]"); if (!x) return; put("read", x.dataset.read, 1); location.hash = x.dataset.go; });
 addEventListener("hashchange", go); head(); go(true);
+document.addEventListener("visibilitychange", () => { if ((!document.hidden || syncT) && !halt) syncNow(); });
+addEventListener("online", () => { if (!halt) syncNow(); });
+setInterval(() => { if (!document.hidden && !halt) syncNow(); }, 120000);
+syncNow();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
