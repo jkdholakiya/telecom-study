@@ -583,4 +583,131 @@ URSP|Rules that tell a phone which slice and DNN an app should use.
 VoNR|Voice calls that stay on 5G.`.split("\n").map(x => x.split("|")));
 WORDS.sort((a, b) => a[0].localeCompare(b[0], "en"));
 
-if (typeof module !== "undefined") module.exports = { LESSONS, FLOWS, BREAK, QUIZ, WORDS, PHASES, LAB };
+// Build the flow: why each message can't come earlier, one line per step of the same flow in FLOWS.
+const NEED = Object.fromEntries(Object.entries({
+attach: `This is the first message.
+The eNB can't forward a request it hasn't received.
+The MME can't ask for a challenge until it knows which phone wants to join.
+The HSS answers only after the MME asks.
+The MME has no challenge to send until the HSS supplies one.
+The SIM can't answer before it receives the challenge.
+The MME registers in the HSS only after the SIM is proved genuine.
+The profile comes only in reply to ULR.
+The MME needs the profile first, to know which APN is allowed.
+The SGW can't pass on a request that the MME hasn't sent yet.
+The PGW picks an address only when a session request reaches it.
+The PGW can't ask for policy before a session request reaches it.
+The PCRF answers only after the PGW sends CCR-I.
+The PGW replies only when it has an address and a policy.
+The SGW must first hear back from the PGW.
+The MME needs the IP address and tunnel details before it sets up the radio side.
+The eNB has nothing to deliver until the MME sends the Attach Accept.
+The phone can't confirm before it receives the Attach Accept.
+The MME must first learn the eNB's tunnel, which it gets once the radio side is set up.`,
+volte: `This is the first message.
+The P-CSCF has nothing to describe until a call has started and the media is agreed.
+The PCRF builds this rule only when the P-CSCF asks.
+The PCRF can't answer a request it hasn't received.
+The PCRF has no rule to push until the P-CSCF has asked for one.
+The PGW confirms only after it receives the rule.
+The PGW doesn't ask for a voice bearer until it has the rule.
+The SGW can't pass on a request that the PGW hasn't sent yet.
+The MME acts only when the bearer request reaches it.
+The eNB opens the voice lane only when the MME asks.`,
+fupa: `This is the first message.
+The PGW needs the threshold before it knows what to count against.
+The PGW reports only when the threshold is reached.
+The PCRF doesn't know the limit is reached until the PGW reports it.
+The PGW has no new limit to apply yet.
+The PGW has no change to pass on until the PCRF sends the new limit.
+The SGW must first receive the update from the PGW.
+The MME must first receive the update from the SGW.
+The eNB must first receive the new limit from the MME.`,
+fupb: `This is the first message.
+The PCRF looks up the counters only when a session starts.
+The OCS answers only after the PCRF asks.
+The PCRF needs the counter status before it chooses the speed.
+The PGW asks for quota once it has rules that say what to charge.
+The OCS grants a chunk only when the PGW asks.
+Usage can't reach the limit before any quota has been granted and used.
+The OCS has nothing to report until the limit is crossed.
+The PCRF doesn't know about the limit until the OCS tells it.
+The PGW has no lower limit to apply yet.
+The PGW has no change to pass on until the PCRF pushes it.
+The new speed reaches the phone only after the update has passed through the network.`,
+wifi: `This is the first message.
+The phone gives its identity only after the secure login has started.
+The access point has no identity to carry until the phone gives one.
+The AAA can't look up a SIM before it has an identity.
+The HSS answers only after the AAA asks.
+The AAA has no challenge to send until the HSS supplies the data.
+The access point must first receive the challenge from the AAA.
+The SIM can't answer before it receives the challenge.
+The access point has no answer to carry yet.
+The AAA accepts only after it has checked the SIM's answer.
+There is no key for the radio link until the AAA accepts.`,
+ftth: `This is the first message.
+The OLT ranges an ONT only after it has reported its serial number.
+The OLT sets up services only after the ONT is accepted and ranged.
+The router's request can't get through until the ONT has its VLAN.
+The BNG has nobody to ask about until the router's request arrives.
+The AAA answers only after the BNG asks.
+The BNG gives an address only after the AAA accepts the customer.
+There is no session to record until the customer is accepted.
+A CoA changes a live session, so a session must exist first.`,
+disc: `This is the first message.
+Another message has to come before this one.
+Only a function that has registered sends heartbeats.
+The SMF can find a PCF only after one has registered.
+The NRF answers only after the SMF asks.
+The SMF asks for permission once it knows which service it wants to use.
+The NRF issues a token only when asked.
+The SMF needs both the PCF's address and a token first.
+The PCF answers only after the SMF's request.`,
+reg5: `This is the first message.
+The gNB can't forward a request it hasn't received.
+The AMF has nobody to authenticate until the request reaches it.
+The AUSF asks the UDM only after the AMF asks the AUSF.
+The UDM opens the SUCI only when it reaches the home network.
+The UDM must identify the customer before it can build a challenge.
+The AUSF has no challenge to pass on until the UDM supplies one.
+The AMF has no challenge to send yet.
+The SIM can't answer before it receives the challenge.
+The AMF has nothing to confirm until the phone answers.
+Keys are used only after the SIM's answer has been accepted.
+The AMF registers itself only after the phone is proved genuine.
+The AMF asks for access rules only after the phone is authenticated.
+The phone is accepted only after authentication, security and profile are done.`,
+pdu5: `This is the first message.
+The AMF can't choose an SMF before the phone asks for a session.
+The SMF checks the profile only when a session request reaches it.
+The SMF first checks that the customer may have this session.
+The PCF answers only after the SMF asks.
+The SMF needs the policy first, because it says what to charge.
+The CHF grants quota only when the SMF asks.
+The SMF needs the policy before it can tell the UPF what to do.
+The UPF confirms only after the SMF programs it.
+The SMF has no tunnel details to send until the UPF is ready.
+The AMF has nothing for the gNB until the SMF sends the session details.
+The gNB must first receive the session set-up from the AMF.
+The gNB gives its tunnel address only after it has set up the radio.
+The AMF must first receive the address from the gNB.
+The SMF doesn't know the gNB's tunnel address yet.`,
+fallback: `This is the first message.
+IMS asks for quality only after a call has started.
+The network adds a voice flow only when IMS has asked for quality.
+The AMF must first receive this request from the SMF.
+The gNB can't refuse a voice flow that nobody has asked for yet.
+The gNB moves the phone only after a voice flow is requested.
+The phone contacts the MME only after it has moved to 4G.
+The MME doesn't know about this phone until it arrives on 4G.
+The AMF hands over the details only when the MME asks.
+The MME needs the phone's details before it can move the session.
+The voice bearer is requested on 4G only after the session has moved.
+The MME must first receive the voice bearer request.`
+}).map(([k, t]) => [k, t.split("\n")]));
+// Steps that may happen in either order, or that repeat. They are never offered against each other.
+const EITHER = { volte: [[3, 4, 5], [5, 6]], fupa: [[4, 5]], fupb: [[9, 10]], ftth: [[6, 7]], disc: [[0, 1], [1, 2, 3]], reg5: [[11, 12]], pdu5: [[5, 6, 7, 8]], fallback: [[4, 5]] };
+const REPEATS = { fupb: [4, 5], disc: [2] };
+
+if (typeof module !== "undefined") module.exports = { LESSONS, FLOWS, BREAK, QUIZ, WORDS, PHASES, LAB, NEED, EITHER, REPEATS };

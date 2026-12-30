@@ -11,7 +11,7 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#10191b);--ground:light-dark(#e8eeee,#080e0f);--ink:light-dark(#0e1a1c,#eaf3f3);--mute:light-dark(#4d5f62,#a3b6b8);--line:light-dark(#cfdadb,#2a3a3d);--soft:light-dark(#f1f6f6,#1a2628);--hot:#1fc7b6;--link:light-dark(#00665c,#6be3d6);--ok:light-dark(#0b6b3a,#6fd79d);--bad:light-dark(#b3261e,#ff9d94)}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;scroll-padding:12px 0 calc(84px + env(safe-area-inset-bottom,0px))}#gm{margin-top:12px}
 body{margin:0;background:var(--ground);color:var(--ink);font:17px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 h1,h2,h3{font-family:Bahnschrift,"Avenir Next Condensed","Arial Narrow",system-ui,sans-serif;font-stretch:condensed;font-weight:700;line-height:1.15;margin:0;text-wrap:balance}
 h1{font-size:32px}h2{font-size:24px}h3{font-size:19px}h1:focus{outline:none}
@@ -65,7 +65,7 @@ dt{font-weight:700;border-top:1px solid var(--line);padding-top:11px}dd{margin:2
 <script src="content.js"></script>
 <script>
 const $ = s => document.querySelector(s), app = $("#app"), KEY = "telecom-path";
-const KINDS = ["read", "quiz", "flows", "broke", "lab"];
+const KINDS = ["read", "quiz", "flows", "broke", "lab", "step"];
 // Every saved item is [value 0 or 1, time of change], so the newest change wins between devices.
 const okItem = (k, x) => { const [c, i] = String(k).split("/"); return KINDS.includes(c) && /^[a-z0-9-]{1,12}$/.test(i || "") && Array.isArray(x) && (x[0] === 0 || x[0] === 1) && Number.isFinite(x[1]); };
 const S = {}, T = {}; for (const k of KINDS) S[k] = {};
@@ -118,7 +118,7 @@ async function syncNow() {
   if (!sc) return;
   halt = [401, 403, 404, "public", "bad"].includes(err);
   syncUI(err ? SYNCMSG[err] || "Can't reach GitHub right now. Your progress is safe on this device and will sync when you're back online." : "");
-  if (got && /^#?(today|learn|flows|break|practice|path|lab)?$/.test(location.hash)) go(true); // never redraw in the middle of a lesson, flow or quiz
+  if (got && /^#?(today|learn|flows|build|break|practice|path|lab)?$/.test(location.hash)) go(true); // never redraw in the middle of a lesson, flow or quiz
   if (again) dirty(); return err;
 }
 async function turnOn(k) {
@@ -155,35 +155,73 @@ function seq(f, at) {
   return `<div class="pic"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Step ${at + 1}: ${esc(f.n[cur[0]])} to ${esc(f.n[cur[1]])}, ${esc(cur[2])}">${s}</svg></div>`;
 }
 
+// Build the flow
+const DAY = 864e5, stepText = (f, i) => { const [a, b, l] = f.st[i]; return a === b ? esc(f.n[a]) + ": " + l : esc(f.n[a]) + " to " + esc(f.n[b]) + ": " + l; };
+const mixed = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function choices(k, at) { // the right step and two others that can't come now
+  const f = FLOWS[k], ok = i => stepText(f, i) !== stepText(f, at) && !(EITHER[k] || []).some(g => g.includes(i) && g.includes(at)), all = f.st.map((_, i) => i).filter(ok), out = [];
+  const take = l => { for (const i of l) if (out.length < 2 && !out.some(j => stepText(f, j) === stepText(f, i))) out.push(i); };
+  take(mixed(all.filter(i => i > at && i <= at + 6))); take(all.filter(i => i > at + 6)); take(mixed(all.filter(i => i < at && !(REPEATS[k] || []).includes(i))));
+  return mixed([at, ...out]); }
+function faults(k, at) { // the right fault and two that belong to other places
+  const f = FLOWS[k], me = f.st[at], own = f.st.map((s, i) => [s, i]).filter(([s, i]) => s[5] && Math.abs(i - at) > 2 && s[3] !== me[3]).map(x => x[0][5]), rest = Object.entries(FLOWS).filter(x => x[0] !== k).flatMap(x => x[1].st.filter(s => s[5] && s[3] !== me[3]).map(s => s[5]));
+  return mixed([me[5], ...[...new Set([...mixed(own), ...mixed(rest)])].filter(x => x !== me[5]).slice(0, 2)]); }
+const known = k => FLOWS[k].st.filter((_, i) => S.step[k + "-" + i] === 1).length, built = k => FLOWS[k].st.every((_, i) => k + "-" + i in S.step);
+const weak = () => Object.keys(FLOWS).flatMap(k => FLOWS[k].st.map((_, i) => [k, i])).filter(([k, i]) => S.step[k + "-" + i] === 0), due = () => weak().filter(([k, i]) => Date.now() - T["step/" + k + "-" + i] > 2 * DAY);
+const buildLine = k => built(k) ? known(k) + " of " + FLOWS[k].st.length + " messages right first time" : FLOWS[k].st.length + " messages to put in order";
+// Runs a list of [flow, step]. asks = how many "what could go wrong" questions to add.
+function play(list, asks, end) {
+  let n = 0, right = 0, extra = 0, extraRight = 0; const miss = [], ask = new Set(mixed(list.map((_, i) => i).filter(i => FLOWS[list[i][0]].st[list[i][1]][5])).slice(0, asks)), box = $("#gm");
+  const next = () => { n++; if (n < list.length) { draw(); $("#gm h2").focus({ preventScroll: true }); $("#gm").scrollIntoView({ block: "start" }); } else { box.innerHTML = end(right, miss, extraRight, extra); scrollTo(0, 0); const h = $("#gm h2"); h && h.focus({ preventScroll: true }); } };
+  const tail = (t, go) => { $("#gx").innerHTML = t + '<div class="nav"><button class="main" id="gn">' + (go === next ? n + 1 < list.length ? "Next message" : "See result" : "One more on this step") + "</button></div>"; $("#gn").onclick = go; $("#gn").focus({ preventScroll: true }); $("#gn").scrollIntoView({ block: "nearest" }); };
+  const draw = () => { const [k, at] = list[n], f = FLOWS[k]; let first = true;
+    box.innerHTML = '<p class="mute">' + (n + 1) + " of " + list.length + "</p>" + bar(n + 1, list.length) + (at ? seq(f, at - 1) : '<p>Nothing has happened yet.</p>') + '<h2 tabindex="-1">' + (at ? "What comes next?" : "What happens first?") + '</h2><div class="opts">' + choices(k, at).map(i => '<button data-g="' + i + '">' + stepText(f, i) + "</button>").join("") + '</div><div id="gx" aria-live="polite"></div>';
+    box.querySelectorAll("[data-g]").forEach(x => x.onclick = () => { const i = +x.dataset.g;
+      if (i !== at) { if (first) { first = false; miss.push([k, at]); put("step", k + "-" + at, 0); } x.className = "wrong"; x.disabled = true; $("#gx").innerHTML = '<div class="box fail"><b>Not yet</b>' + (i < at ? "That already happened, at step " + (i + 1) + "." : NEED[k][i]) + " Try again.</div>"; $("#gx").scrollIntoView({ block: "nearest" }); return; }
+      if (first) { right++; put("step", k + "-" + at, 1); } box.querySelectorAll("[data-g]").forEach(y => { y.disabled = true; }); x.className = "right";
+      tail('<div class="box"><b>Right</b>' + f.st[at][4] + "</div>", ask.has(n) ? () => fault(f, k, at) : next); }); };
+  const fault = (f, k, at) => { extra++; box.innerHTML = '<p class="mute">' + stepText(f, at) + '</p><h2 tabindex="-1">What could go wrong at this step?</h2><div class="opts">' + faults(k, at).map(t => '<button data-w="' + (t === f.st[at][5] ? 1 : 0) + '">' + t + "</button>").join("") + '</div><div id="gx" aria-live="polite"></div>'; $("#gm h2").focus({ preventScroll: true });
+    box.querySelectorAll("[data-w]").forEach(x => x.onclick = () => { const ok = x.dataset.w === "1"; if (ok) extraRight++; box.querySelectorAll("[data-w]").forEach(y => { y.disabled = true; if (y.dataset.w === "1") y.className = "right"; else if (y === x) y.className = "wrong"; }); tail('<div class="box"><b>' + (ok ? "Right" : "Not quite") + "</b>" + (ok ? "That fault belongs to this step." : "The fault you chose belongs to a different step.") + "</div>", next); }); };
+  draw(); }
+const missList = m => m.length ? "<p>These need another look. They come back in 2 days:</p><ul>" + m.map(([k, i]) => "<li><b>" + stepText(FLOWS[k], i) + ".</b> " + (i ? NEED[k][i] : FLOWS[k].st[i][4]) + "</li>").join("") + "</ul>" : "<p>Every message right first time. Now say the whole flow aloud without looking.</p>";
+
 // Screens
 function nextStep() {
   for (let i = 0; i < LESSONS.length; i++) {
     const p = LESSONS[i].parts.findIndex((_, p) => !S.read[i + 1 + "-" + (p + 1)]);
     if (p >= 0) return [`l-${i + 1}-${p + 1}`, LESSONS[i].parts[p].t, `Lesson ${i + 1}, idea ${p + 1} of ${LESSONS[i].parts.length}. About 5 minutes.`, nRead(i) ? "Continue" : "Start lesson " + (i + 1)];
     if (!S.flows[LESSONS[i].flow]) return ["f-" + LESSONS[i].flow, "Play the flow: " + FLOWS[LESSONS[i].flow].t, "You've read lesson " + (i + 1) + ". Now watch it move.", "Play"];
+    if (!built(LESSONS[i].flow)) return ["g-" + LESSONS[i].flow, "Build the flow: " + FLOWS[LESSONS[i].flow].t, "You've watched it. Now put it in order from memory.", "Build"];
     if (nRight(i) < QUIZ[i].length) return ["q-" + (i + 1), "Questions for lesson " + (i + 1), "You've read it and seen it. Now check it.", "Answer"];
   }
   return ["break", "Break it", "All lessons so far are finished. Test yourself on failures.", "Open"];
 }
 const V = {
+  build() { const d = due().length; return `<div class="pad"><h1 tabindex="-1">Build the flow</h1><p class="mute">Put the messages in order, one at a time. Watch a flow first if it is new to you.</p></div>` + (d ? row("fix", "Messages to repeat", d + (d === 1 ? " message" : " messages") + " you missed earlier", "Repeat") : "") + Object.entries(FLOWS).map(([k, f]) => row("g-" + k, f.t, buildLine(k), built(k) ? "Again" : "Build")).join(""); },
+  g(k) { if (!Object.hasOwn(FLOWS, k)) return V.build(); const f = FLOWS[k];
+    setTimeout(() => $("#gm") && play(f.st.map((_, i) => [k, i]), 3, (r, m, a, b) => `<h2 tabindex="-1">${r} of ${f.st.length} right first time</h2>` + (b ? `<p>Faults: ${a} of ${b} right.</p>` : "") + missList(m) + `<div class="nav"><a class="btn" href="#f-${k}">Watch the flow</a><a class="btn main" href="#today">Next step</a></div>`));
+    return `<div class="card"><a class="back" href="#build">Back to all flows</a><h1 tabindex="-1">Build: ${f.t}</h1><div id="gm"></div></div>`; },
+  fix() { const l = due().slice(0, 12); if (!l.length) return `<div class="card"><h1 tabindex="-1">Nothing to repeat today</h1><p>Messages you miss come back here after 2 days.</p><a class="btn main" href="#build">Build a flow</a></div>`;
+    setTimeout(() => $("#gm") && play(l, 0, (r, m) => `<h2 tabindex="-1">${r} of ${l.length} right</h2>` + missList(m) + '<div class="nav"><a class="btn main" href="#today">Next step</a></div>'));
+    return '<div class="card"><a class="back" href="#build">Back to all flows</a><h1 tabindex="-1">Messages to repeat</h1><div id="gm"></div></div>'; },
   today() { const [h, t, s, b] = nextStep(), left = BREAK.length - Object.keys(S.broke).length;
     return `<div class="card"><small>Next step</small><h1 tabindex="-1">${t}</h1><p>${s}</p><a class="btn main" href="#${h}">${b}</a>${bar(read(), total)}<small>${read()} of ${total} ideas read</small></div>` +
-      row("break", "Break it", left ? "Switch off a node and predict what happens. " + left + " left." : "All nodes tried. Go again any time.", "Play") + row("words", "Look up a word", WORDS.length + " telecom terms in plain language") + row("lab", "Lab 1: your own 5G core", LAB.filter((_, i) => S.lab[i]).length + " of " + LAB.length + " steps done") + (!sc || halt ? row("move", halt ? "Sync needs attention" : "Sync phone and PC", halt ? "Your progress is safe on this device" : "Continue on any device where you left off", halt ? "Fix" : "Set up") : ""); },
+      (due().length ? row("fix", "Messages to repeat", due().length + " from flows you built earlier", "Repeat") : "") + row("build", "Build the flow", Object.keys(FLOWS).filter(built).length + " of " + Object.keys(FLOWS).length + " flows built", "Play") + row("break", "Break it", left ? "Switch off a node and predict what happens. " + left + " left." : "All nodes tried. Go again any time.", "Play") + row("words", "Look up a word", WORDS.length + " telecom terms in plain language") + row("lab", "Lab 1: your own 5G core", LAB.filter((_, i) => S.lab[i]).length + " of " + LAB.length + " steps done") + (!sc || halt ? row("move", halt ? "Sync needs attention" : "Sync phone and PC", halt ? "Your progress is safe on this device" : "Continue on any device where you left off", halt ? "Fix" : "Set up") : ""); },
   learn() { return `<div class="pad"><h1 tabindex="-1">Learn</h1><p class="mute">Read a lesson, play its flow, then answer questions.</p></div>` + LESSONS.map((l, i) => (!i || ph(l) !== ph(LESSONS[i - 1]) ? `<h2 class="grp">Phase ${ph(l)}. ${PHASES[ph(l) - 1][0]}</h2>` : "") + row("l-" + (i + 1) + "-" + (Math.max(0, l.parts.findIndex((_, p) => !S.read[i + 1 + "-" + (p + 1)])) + 1), (i + 1) + ". " + l.t, l.s + ". " + nRead(i) + " of " + l.parts.length + " ideas read", lessonDone(i) ? "Read again" : nRead(i) ? "Continue" : "Start")).join("") + row("words", "Words", "Every term, searchable"); },
   l(a, b) { const L = LESSONS[a - 1], P = L && L.parts[b - 1]; if (!P) return V.learn(); const last = +b === L.parts.length;
     return `<div class="card"><a class="back" href="#learn">Back to lessons</a><p class="mute">Lesson ${a}, idea ${b} of ${L.parts.length}</p>${bar(b, L.parts.length)}<h1 tabindex="-1">${P.t}</h1><div class="scene">${P.scene}</div>${net(P.pic, "Diagram: " + P.t)}<div class="tw">${P.body}</div>` +
       (P.fail ? `<div class="box fail"><b>If this fails</b>${P.fail}</div>` : "") + (P.arch ? `<div class="box"><b>Think like an architect</b>${P.arch}</div>` : "") + `<div class="note">${P.note}</div>
       <div class="nav">${b > 1 ? `<a class="btn" href="#l-${a}-${b - 1}">Previous</a>` : ""}<button class="main" data-read="${a}-${b}" data-go="${last ? "done-" + a : "l-" + a + "-" + (+b + 1)}">${last ? "Finish lesson" : "Got it, next"}</button></div></div>`; },
   done(a) { const L = LESSONS[a - 1]; if (!L) return V.learn(); const f = FLOWS[L.flow];
-    return `<div class="card"><small>Lesson ${a} finished</small><h1 tabindex="-1">What to remember</h1><ul>${L.parts.map(p => "<li>" + p.note + "</li>").join("")}</ul></div>` + row("f-" + L.flow, "Play the flow: " + f.t, f.s, "Play") + row("q-" + a, "Questions for lesson " + a, QUIZ[a - 1].length + " questions, with explanations", "Answer") + (LESSONS[a] ? row("l-" + (+a + 1) + "-1", "Lesson " + (+a + 1) + ": " + LESSONS[a].t, LESSONS[a].s) : ""); },
-  flows() { return `<div class="pad"><h1 tabindex="-1">Call flows</h1><p class="mute">Step through each message and see why it is sent.</p></div>` + Object.entries(FLOWS).map(([k, f]) => row("f-" + k, f.t, f.s + ". " + f.st.length + " steps", S.flows[k] ? "Play again" : "Play")).join("") + row("break", "Break it", "Switch off a node and predict what happens", "Play"); },
+    return `<div class="card"><small>Lesson ${a} finished</small><h1 tabindex="-1">What to remember</h1><ul>${L.parts.map(p => "<li>" + p.note + "</li>").join("")}</ul></div>` + row("f-" + L.flow, "Play the flow: " + f.t, f.s, "Play") + row("g-" + L.flow, "Build the flow from memory", buildLine(L.flow), "Build") + row("q-" + a, "Questions for lesson " + a, QUIZ[a - 1].length + " questions, with explanations", "Answer") + (LESSONS[a] ? row("l-" + (+a + 1) + "-1", "Lesson " + (+a + 1) + ": " + LESSONS[a].t, LESSONS[a].s) : ""); },
+  flows() { return `<div class="pad"><h1 tabindex="-1">Call flows</h1><p class="mute">Watch a flow first. Then build it from memory.</p></div>` + row("build", "Build the flow", Object.keys(FLOWS).filter(built).length + " of " + Object.keys(FLOWS).length + " flows built", "Play") + Object.entries(FLOWS).map(([k, f]) => row("f-" + k, f.t, f.s + ". " + f.st.length + " steps", S.flows[k] ? "Play again" : "Play")).join("") + row("break", "Break it", "Switch off a node and predict what happens", "Play"); },
   f(k) { if (!Object.hasOwn(FLOWS, k)) return V.flows(); const f = FLOWS[k]; let at = 0;
     setTimeout(() => { const draw = () => { const [a, b, lab, itf, why, bad] = f.st[at], end = at === f.st.length - 1;
         if (end && !S.flows[k]) put("flows", k, 1);
         $("#sq").innerHTML = seq(f, at); $("#tx").innerHTML = `<h2>${lab}</h2><p class="mute">Step ${at + 1} of ${f.st.length}. ${a === b ? esc(f.n[a]) : esc(f.n[a]) + " to " + esc(f.n[b])}, ${itf}</p><p>${why}</p>` + (bad ? `<div class="box fail"><b>If this fails</b>${bad}</div>` : "");
         $("#pv").disabled = !at; $("#nx").textContent = end ? "Start again" : "Next step"; };
       $("#pv").onclick = () => { if (at) at--; draw(); }; $("#nx").onclick = () => { at = at === f.st.length - 1 ? 0 : at + 1; draw(); }; draw(); });
-    return `<div class="card"><a class="back" href="#flows">Back to flows</a><h1 tabindex="-1">${f.t}</h1><p class="mute">${f.s}</p><div id="sq"></div><div class="nav"><button id="pv">Previous</button><button id="nx" class="main">Next step</button></div><div id="tx" aria-live="polite" style="margin-top:20px"></div></div>`; },
+    return `<div class="card"><a class="back" href="#flows">Back to flows</a><h1 tabindex="-1">${f.t}</h1><p class="mute">${f.s}</p><div id="sq"></div><div class="nav"><button id="pv">Previous</button><button id="nx" class="main">Next step</button></div><div id="tx" aria-live="polite" style="margin-top:20px"></div></div>` + row("g-" + k, "Build it from memory", buildLine(k), "Build"); },
   break() { return `<div class="pad"><h1 tabindex="-1">Break it</h1><p class="mute">Choose a node to switch off. Predict first, then see.</p></div>` + BREAK.map((b, i) => row("b-" + (i + 1), b[0] + " goes down", b[1], S.broke[i] === 1 ? "Predicted" : S.broke[i] === 0 ? "Try again" : "Switch off")).join(""); },
   b(i) { const b = BREAK[i - 1]; if (!b) return V.break();
     setTimeout(() => app.querySelectorAll("[data-p]").forEach(x => x.onclick = () => { const ok = x.dataset.p === b[2]; put("broke", i - 1, ok ? 1 : 0); app.querySelectorAll("[data-p]").forEach(y => { y.disabled = true; if (y.dataset.p === b[2]) y.className = "right"; else if (y === x) y.className = "wrong"; });
@@ -220,7 +258,7 @@ const V = {
       <div id="son" class="nav" hidden><button class="main" id="know">Sync now</button><button id="koff">Turn off here</button></div></div>
       <div class="card"><h2>Move it by hand</h2><p>Without sync, copy this code and paste it on your other device.</p><label for="mc">Code from this device</label><textarea id="mc" readonly></textarea><button id="cp">Copy code</button><p style="margin-top:22px"><label for="mi">Code from your other device</label></p><textarea id="mi"></textarea><button class="main" id="im">Add progress</button><p id="ms" role="status"></p></div>`; }
 };
-const TAB = { l: "learn", done: "learn", words: "learn", f: "flows", break: "flows", b: "flows", q: "practice", lab: "path", move: "path" };
+const TAB = { l: "learn", done: "learn", words: "learn", f: "flows", break: "flows", b: "flows", build: "flows", g: "flows", fix: "flows", q: "practice", lab: "path", move: "path" };
 function go(first) { let [v, a, b] = (location.hash.slice(1) || "today").split("-"); if (!Object.hasOwn(V, v)) v = "today";
   app.innerHTML = V[v](a, b); const t = TAB[v] || v; document.querySelectorAll("#tabs a").forEach(x => x.hash === "#" + t ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current"));
   const h = app.querySelector("h1"); document.title = (h ? h.textContent + " | " : "") + "Telecom Path"; if (first !== true) { scrollTo(0, 0); h && h.focus({ preventScroll: true }); } }
