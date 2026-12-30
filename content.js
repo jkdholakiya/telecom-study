@@ -847,6 +847,210 @@ TMF622|Product order API.
 TMF641|Service order API.`.split("\n").map(x => x.split("|")));
 WORDS.sort((a, b) => a[0].localeCompare(b[0], "en"));
 
+// Phase 4: modern OSS
+LESSONS.push(
+{ ph: 4, t: "Knowing and changing the network", s: "Inventory, orchestration, activation", flow: "plug", parts: [
+  { t: "Three maps of one building",
+    scene: "A building has a drawing of walls and pipes, a wiring plan that shows which switch feeds which room, and a list of tenants. A plumber, an electrician and the owner each need a different one.",
+    pic: { h: 190, n: { a: [170, 30, "Service: internet for flat 12", "h"], b: [170, 95, "Logical: VLAN, IP, speed profile"], c: [170, 160, "Physical: OLT, card, port, fibre"] }, l: [["a", "b"], ["b", "c"]] },
+    body: "<p>In lesson 11, resource inventory was one list. Inside the OSS it has two layers:</p><ul><li><b>Physical</b>: things you can touch. Sites, racks, cards, ports, fibres, splitters</li><li><b>Logical</b>: things you configure. VLANs, IP addresses, profiles, tunnels</li></ul><p>On top sits the <b>service</b>, which uses both. One fibre can carry many logical links, and one logical link can cross many fibres.</p>",
+    arch: "When buying an inventory system, ask to see one customer's path from service to fibre on one screen. Many can store all layers but can't join them.",
+    note: "Physical you touch, logical you configure, service you sell." },
+  { t: "From a cut fibre to a name",
+    scene: "A water pipe bursts in the street. The good engineer opens one page and says: these 40 houses, one of them a clinic. The other engineer waits for 40 phone calls.",
+    pic: { h: 250, n: { a: [170, 25, "Fibre 18 is cut", "h"], b: [170, 88, "Splitter S7"], c: [170, 151, "64 ONTs"], d: [95, 220, "63 homes"], e: [245, 220, "1 clinic", "h"] }, l: [["a", "b"], ["b", "c"], ["c", "d"], ["c", "e"]] },
+    body: "<p>A linked inventory answers questions in <b>both directions</b>:</p><ul><li><b>Upwards</b>: this fibre is cut, so who is affected?</li><li><b>Downwards</b>: this customer has no service, so what do they depend on?</li></ul><p>The first is needed for outages and planned work. The second is needed for every complaint.</p>",
+    fail: "Two links sold as main and backup may share one duct. Only the physical layer can show that.",
+    note: "Upwards finds the people. Downwards finds the cause." },
+  { t: "The list and the truth",
+    scene: "The shop's stock book says 20 bags of rice. The shelf has 17. You can argue about who is guilty, or you can count every week and correct the book.",
+    pic: { h: 190, n: { a: [80, 35, "Inventory says"], b: [80, 155, "Network shows"], c: [205, 95, "Compare", "h"], d: [295, 95, "Correct"] }, l: [["a", "c"], ["b", "c"], ["c", "d"]] },
+    body: "<p><b>Discovery</b> reads what is really in the network. <b>Reconciliation</b> compares it with the inventory. Each difference needs a decision:</p><table><tr><th>Difference</th><th>Often means</th></tr><tr><td>In the network, not in the list</td><td>Added by hand, or never recorded</td></tr><tr><td>In the list, not in the network</td><td>Removed, moved or failed</td></tr><tr><td>In both, but different</td><td>Changed during a repair</td></tr></table><p>Passive parts, such as splitters and ducts, usually can't be read by a system. People must record them correctly.</p>",
+    arch: "Don't correct everything automatically. If a port disappears because of a fault, an automatic clean-up could delete a paying customer.",
+    note: "Read, compare, decide, correct. Every week, not every year." },
+  { t: "The conductor and the players",
+    scene: "The conductor plays no instrument. They know the whole piece, who comes in when, and what to do if the violin stops.",
+    pic: { h: 190, n: { o: [170, 35, "Orchestration", "h"], a: [55, 145, "OLT"], b: [130, 145, "BNG"], c: [205, 145, "AAA"], d: [285, 145, "Router"] }, l: [["o", "a"], ["o", "b"], ["o", "c"], ["o", "d"]] },
+    body: "<ul><li><b>Orchestration</b> knows the whole service: which steps, in which order, and what to do when one fails</li><li><b>Activation</b> does one step on one kind of system, such as creating a speed profile on an OLT</li></ul><p>Keep them separate. If you change your OLT supplier, only the OLT activation part should change. The service recipe stays the same.</p>",
+    arch: "Warning sign: supplier names inside the service recipe. Each one is a small lock that you'll have to open later.",
+    note: "Orchestration knows the piece. Activation plays one instrument." },
+  { t: "Commands, or the wanted result",
+    scene: "You can tell a taxi driver: left, right, second lane, left. Or you can say: Central Station, please. With the first, one closed road ruins the plan.",
+    pic: { h: 170, n: { a: [90, 40, "CLI: do these steps"], b: [90, 125, "NETCONF: this result", "h"], c: [275, 40, "Half done?"], d: [275, 125, "All or nothing", "h"] }, l: [["a", "c"], ["b", "d"]] },
+    body: "<p>Old automation types commands, <b>CLI</b>, as a person would. It works until the text on the screen changes after an upgrade.</p><p>Newer devices offer:</p><ul><li><b>YANG</b>: a language for writing models of what can be configured</li><li><b>NETCONF</b>: a protocol that sends the wanted configuration using such a model</li></ul><p>Many NETCONF devices can prepare a change, check it, then apply it <b>completely or not at all</b>. Some can also undo it if nobody confirms in time.</p>",
+    fail: "A script stops after command 7 of 12. The device now has a configuration that nobody designed.",
+    note: "Describe the result, apply all or nothing." },
+  { t: "Zero-touch: the box installs itself",
+    scene: "At a good hotel your name is already at the desk, so check-in takes a minute. The work wasn't avoided. It was done before you arrived.",
+    pic: { h: 235, n: { a: [170, 25, "Prepare: port, profile, account"], b: [170, 85, "Scan the ONT serial"], c: [170, 145, "Plug in", "h"], d: [170, 205, "Test and finish the order"] }, l: [["a", "b"], ["b", "c"], ["c", "d"]] },
+    body: "<p><b>Zero-touch provisioning</b> means that nobody types configuration in the customer's home. It works because everything is prepared, and one thing links the real box to the order: its <b>serial number</b>.</p><p>For FWA the same idea uses the SIM and the router's identity. The router gets its settings from the operator at first power-on.</p>",
+    arch: "Zero-touch needs a plan for the unknown box: a serial that no order expects. Put it in a small waiting area with no service, and raise an alert.",
+    note: "Prepare first, plug in later. The serial joins them." }
+]},
+{ ph: 4, t: "Watching the network", s: "Faults, performance, service impact", flow: "fault", parts: [
+  { t: "Fever, pulse, and how you feel",
+    scene: "A doctor looks at three things: is something broken, are the numbers drifting, and how does the patient feel? All tests can be normal while the patient still can't sleep.",
+    pic: { h: 190, n: { a: [90, 35, "Fault: is it broken?"], b: [90, 95, "Performance: drifting?"], c: [90, 155, "Experience: happy?", "h"], d: [280, 95, "Assurance", "h"] }, l: [["a", "d"], ["b", "d"], ["c", "d"]] },
+    body: "<p><b>Assurance</b> means making sure the service really works. It uses three kinds of signal:</p><ul><li><b>Faults</b>: alarms, such as port down</li><li><b>Performance</b>: numbers over time, such as light level, delay or load</li><li><b>Experience</b>: what customers get, such as video start time or failed logins</li></ul><p>Faults tell you about today. Slow changes in performance tell you about next week.</p>",
+    arch: "A green dashboard with angry customers means you measure boxes, not services. Add one test that behaves like a customer.",
+    note: "Broken, drifting, unhappy. Watch all three." },
+  { t: "One cut, sixty-four alarms",
+    scene: "The power fails in your street and every shop owner calls the electricity office. It isn't sixty faults. It's one, with sixty voices.",
+    pic: { h: 190, n: { a: [70, 30, "ONT 1 lost"], b: [70, 95, "ONT 2 lost"], c: [70, 160, "... ONT 64 lost"], d: [225, 95, "One cause: fibre", "h"] }, l: [["a", "d"], ["b", "d"], ["c", "d"]] },
+    body: "<p><b>Correlation</b> groups alarms that belong together and looks for the shared cause. It uses time (all within seconds) and the inventory (all behind one splitter).</p><p>A clue from the ONT itself: when its power fails, it usually sends a last short message, the <b>dying gasp</b>.</p><table><tr><th>What you see</th><th>Likely cause</th></tr><tr><td>One ONT lost, dying gasp</td><td>Power off at home</td></tr><tr><td>One ONT lost, no dying gasp</td><td>Its own fibre</td></tr><tr><td>All ONTs on a splitter lost, no dying gasp</td><td>Shared fibre, or the OLT port if the whole port is dark</td></tr><tr><td>Many lost, most with dying gasp</td><td>Power cut in the area</td></tr></table>",
+    note: "Same time, same parent: one cause. Dying gasp means power." },
+  { t: "Who is hurt, and how much?",
+    scene: "Two roads are closed. One leads to a park, the other to the hospital. The holes are the same size. The repair order isn't.",
+    pic: { h: 190, n: { a: [70, 45, "Alarm: port down"], b: [70, 145, "Inventory: who?"], c: [205, 95, "Impact", "h"], d: [295, 95, "Priority"] }, l: [["a", "c"], ["b", "c"], ["c", "d"]] },
+    body: "<p><b>Service impact</b> turns a technical alarm into a business fact: 63 homes and one clinic have no internet.</p><p>Priority should depend on:</p><ul><li>How many customers, and which kind</li><li>What was promised to them</li><li>Whether a backup still works</li></ul><p>A failed card with a working backup may look red, but nobody is hurt yet. It still needs repair soon, because the next failure will hurt.</p>",
+    arch: "Severity comes from the device. Priority comes from the business. If your tickets copy one into the other, the clinic waits behind an empty office.",
+    note: "Severity is technical. Priority is about people." },
+  { t: "Promises in numbers",
+    scene: "A bus that is on time 99 times out of 100 sounds perfect. If you ride it twice a day, you're still late about seven times a year.",
+    pic: { h: 170, n: { a: [60, 45, "OLT 99.9%"], b: [170, 45, "BNG 99.9%"], c: [282, 45, "Core 99.9%"], d: [170, 130, "Together: about 99.7%", "h"] }, l: [["a", "b"], ["b", "c"], ["b", "d"]] },
+    body: "<table><tr><th>Availability</th><th>Down in a 30-day month</th></tr><tr><td>99%</td><td>7.2 hours</td></tr><tr><td>99.9%</td><td>43 minutes</td></tr><tr><td>99.99%</td><td>4.3 minutes</td></tr></table><ul><li><b>In a row</b>, availability gets worse. Three parts of 99.9% give about 99.7%</li><li><b>Side by side</b>, it gets better. Two independent parts of 99% give 99.99%, if either can carry everything</li></ul><p>An <b>SLA</b> is the promise to the customer, with a penalty. Keep your internal target stricter than the promise.</p>",
+    arch: "The word independent does the work here. Two routers on one power supply are one router with extra paperwork.",
+    note: "In a row it drops. Side by side it rises, if truly independent." },
+  { t: "Asking, or being told",
+    scene: "You can phone your son every 15 minutes to ask where he is. Or he can share his live location. With the calls, you'll never know about the minute between them.",
+    pic: { h: 190, n: { a: [80, 45, "SNMP: ask every 5 min"], b: [80, 145, "Telemetry: tells you", "h"], c: [275, 45, "Misses peaks"], d: [275, 145, "Sees seconds"] }, l: [["a", "c"], ["b", "d"]] },
+    body: "<p><b>SNMP polling</b> asks each device for its numbers every few minutes. It's simple and found almost everywhere, but short peaks disappear in the average.</p><p><b>Streaming telemetry</b> lets the device send its data continuously, or as soon as something changes. You see more, and you must store and handle more.</p><p>Alarms can also be sent without being asked: SNMP traps, syslog messages or NETCONF notifications.</p>",
+    fail: "A link shows 60% load on average, but customers complain every evening. For a few seconds at a time it is full, and the 5-minute average hides it.",
+    note: "Polling asks. Telemetry tells. Averages hide peaks." },
+  { t: "Closed doesn't mean fixed",
+    scene: "The mechanic returns your scooter and says it's done. You ride to the corner and it stops. He repaired the part, not the problem.",
+    pic: { h: 235, n: { a: [170, 25, "One ticket, one owner"], b: [170, 85, "Repair"], c: [170, 145, "Check from the customer's side", "h"], d: [170, 205, "Tell them, then close"] }, l: [["a", "b"], ["b", "c"], ["c", "d"]] },
+    body: "<p>A good trouble ticket has one owner, a list of affected customers, and a history. Before closing it, check that the <b>service</b> is back, not only the alarm.</p><p><b>MTTR</b>, mean time to repair, has several parts: notice, find, travel, fix, confirm. In many outages, finding takes longer than fixing.</p><p>Planned work needs its own rule: tell customers before, and mark the expected alarms so nobody chases them.</p>",
+    arch: "Before you buy faster repair, measure where the minutes go. If finding takes an hour and splicing takes twenty minutes, better inventory wins.",
+    note: "Notice, find, fix, confirm. Close only after the last one." }
+]},
+{ ph: 4, t: "From complaint to cause", s: "Home devices, tracing, closed loop", flow: "remote", parts: [
+  { t: "The last ten metres",
+    scene: "The courier brings the parcel safely across the country, then leaves it at the wrong flat. For the customer, the whole company failed.",
+    pic: { h: 130, n: { a: [48, 65, "OLT"], b: [120, 65, "ONT"], c: [205, 65, "Router"], d: [293, 65, "Phone", "h"] }, l: [["a", "b", ""], ["b", "c", ""], ["c", "d", "WiFi"]] },
+    body: "<p>Customers don't say my WiFi channel is crowded. They say your internet is bad. A large share of home complaints comes from the last ten metres:</p><ul><li>A router in a cupboard, or behind a TV</li><li>Neighbours on the same channel</li><li>An old phone that only uses the 2.4 GHz band</li><li>Thick walls between rooms</li></ul><p>If you can't see inside the home, every one of these can become a visit.</p>",
+    arch: "Measure speed at the router as well as on the phone. If the router gets 200 Mbps and the phone gets 20, the fibre team can stay at home.",
+    note: "Good fibre, bad WiFi is still bad internet." },
+  { t: "TR-069 and TR-369",
+    scene: "Old way: the guard calls the office at fixed times, and the office can ring him to say: call me now. New way: an open line that several offices can share, each with its own permissions.",
+    pic: { h: 190, n: { r: [60, 95, "Router", "h"], a: [210, 40, "ACS (TR-069)"], b: [210, 150, "Controllers (TR-369)"] }, l: [["r", "a"], ["r", "b"]] },
+    body: "<p>Both are standards of the <b>Broadband Forum</b> for managing home devices from far away.</p><table><tr><th></th><th>TR-069</th><th>TR-369 (USP)</th></tr><tr><td>Managed by</td><td>One ACS</td><td>One or more controllers</td></tr><tr><td>Connection</td><td>The device opens a session when needed</td><td>Can stay connected</td></tr><tr><td>Good for</td><td>Settings, firmware, checks</td><td>The same, plus live data and smart homes</td></tr></table><p>With TR-069 the device always opens the session. The <b>ACS</b>, auto configuration server, can only ask it to do so. The device starts with a message called <b>Inform</b>.</p>",
+    fail: "A device behind another router may not hear the ACS calling. Then changes wait until its next regular Inform.",
+    note: "TR-069: the device calls the ACS. TR-369: an open line, several controllers." },
+  { t: "Walk the chain",
+    scene: "The street light is dark. Before replacing the lamp, a good electrician asks: does the next lamp work? Then they check the middle of the line, not every metre from the start.",
+    pic: { h: 250, n: { a: [90, 28, "1  Order"], b: [90, 78, "2  Account"], c: [90, 128, "3  ONT online", "h"], d: [90, 178, "4  AAA login", "h"], e: [90, 228, "5  IP and DNS"], x: [260, 78, "BSS", "x"], y: [260, 153, "Start in the middle"], z: [260, 228, "Network", "x"] }, l: [["y", "c"], ["y", "d"]] },
+    body: "<p>New fibre customer: I paid, but I have no internet. The chain is order, account, port, ONT, login, IP address.</p><p>Start with a question that <b>cuts the chain in half</b>: has the AAA seen a login from this line?</p><ul><li><b>No login</b>: the fault is before it. Look at the ONT, the VLAN, the router and the BNG. If many customers are affected, check the link from BNG to AAA</li><li><b>Login refused</b>: the request reached the AAA. Check the AAA profile, the order data and the line ID</li><li><b>Login accepted</b>: look after it. IP address, DNS, speed rule or quota</li></ul><p>One question removes half of the suspects.</p>",
+    arch: "Give the care agent this one screen: order, account, ONT, last login, IP. It can save more visits than any new feature.",
+    note: "Ask the middle first. Has the AAA seen a login?" },
+  { t: "Reading the evidence",
+    scene: "A detective doesn't ask who looks guilty. They ask what must have happened for this cup to be here.",
+    pic: { h: 190, n: { a: [85, 35, "What do I see?"], b: [85, 95, "What must be true?", "h"], c: [85, 155, "What is left?"], d: [255, 95, "One test to prove it"] }, l: [["a", "b"], ["b", "c"], ["c", "d"]] },
+    body: "<table><tr><th>Evidence</th><th>Look at</th></tr><tr><td>ONT never seen by the OLT</td><td>ONT power, fibre, light level, wrong port</td></tr><tr><td>ONT seen, but not accepted</td><td>Serial number doesn't match the order</td></tr><tr><td>ONT online, no RADIUS request</td><td>VLAN, router settings, BNG port, BNG to AAA link</td></tr><tr><td>Access-Reject</td><td>User or line not in the AAA, wrong line ID, barred, wrong password</td></tr><tr><td>Access-Accept, but no internet</td><td>IP pool, DNS, routing, redirect rule</td></tr><tr><td>Works, but slow</td><td>Speed profile on the OLT or BNG, light level, then WiFi</td></tr></table><p>Each line shows how far the connection got. It doesn't prove that every earlier setting was right: a wrong port can still reach the AAA, with the wrong line ID.</p>",
+    note: "Every sign shows how far it got." },
+  { t: "The loop that repairs itself",
+    scene: "An air conditioner measures, decides, cools and measures again. It also has a limit, so a broken sensor can't freeze the room.",
+    pic: { h: 215, n: { a: [80, 45, "1  Measure"], b: [260, 45, "2  Decide"], c: [260, 165, "3  Act", "h"], d: [80, 165, "4  Check"] }, l: [["a", "b"], ["b", "c"], ["c", "d"], ["d", "a"]] },
+    body: "<p>A <b>closed loop</b> fixes known problems without a person. Example: a crowded WiFi channel is found at night, changed, and measured again.</p><p>Every loop needs brakes:</p><ul><li>A limit on how many devices it changes in an hour</li><li>A stop if the result is worse</li><li>A record of what it did, and why</li><li>A person for anything it hasn't seen before</li></ul>",
+    arch: "Start with a loop that only advises. When people have accepted its advice many times without a change, let it act alone on that one case.",
+    note: "Measure, decide, act, check. And always a brake." },
+  { t: "Fix the reason, not the case",
+    scene: "The same pothole is filled every monsoon. Someone finally asks where the water comes from, and repairs a drain.",
+    pic: { h: 190, n: { a: [85, 35, "One failed order"], b: [85, 95, "80 of the same kind"], c: [85, 155, "One shared cause", "h"], d: [260, 155, "Change the process"] }, l: [["a", "b"], ["b", "c"], ["c", "d"]] },
+    body: "<p>Repairing a case helps one customer. Finding the shared cause helps the next thousand. Give each failure a <b>reason code</b> that is easy to choose and honest, then count.</p><p>Numbers that show OSS health:</p><ul><li><b>Right first time</b>: orders that need no repair</li><li><b>Repeat faults</b>: the same customer again within 30 days</li><li><b>Visits avoided</b>: problems solved from far away</li><li><b>Inventory accuracy</b>: checked by sampling</li></ul>",
+    arch: "Exit test for this phase: take one failed activation and tell its story across BSS, OSS and network, with the evidence at each step. Try it aloud with the family order from lesson 11.",
+    note: "Solve the case today, remove the cause this month." }
+]});
+
+Object.assign(FLOWS, {
+plug: { t: "The ONT that installs itself", s: "Zero-touch fibre activation", n: ["Installer", "ONT", "OLT", "OSS", "AAA", "Router"], st: [
+  [3, 3, "Reserve a port", "Inventory", "The order arrives. A free port is reserved and the speed profile is chosen."],
+  [0, 3, "Scan the serial", "Field app", "The installer scans the ONT in the home. Now this box belongs to this order.", "The installer scans the wrong label, so the OLT waits for a box that never comes."],
+  [3, 2, "Expect this ONT", "NETCONF", "The OLT is told which serial will appear on which port, and with which profile."],
+  [0, 1, "Plug in", "Fibre and power", "The fibre is connected and the ONT is switched on.", "A dirty or bent connector: the light is too weak, and the ONT comes and goes."],
+  [1, 2, "I am here", "PON", "The ONT shows its serial, and the OLT recognises it."],
+  [2, 1, "Service profile", "OMCI", "The OLT configures the ONT: ports, VLAN and speed classes."],
+  [2, 3, "ONT is online", "Notification", "The OSS hears that the expected box has arrived on the expected port."],
+  [5, 4, "Login", "RADIUS via BNG", "The router starts its connection, and the BNG asks the AAA.", "The AAA has no record of this line, so it answers with a reject. Fibre and ONT are fine."],
+  [4, 5, "Accept + speed", "RADIUS via BNG", "The AAA accepts and returns the speed. The BNG gives the router its IP address."],
+  [5, 3, "First contact", "TR-069", "The router introduces itself to the operator's ACS, which is part of the OSS here."],
+  [3, 5, "WiFi settings", "TR-069", "Name, password and firmware rules are sent to the router."],
+  [3, 3, "Test and finish", "Service test", "A real test passes. Only now is the order complete.", "The order is marked complete without a test, and billing starts for a dead line."]
+]},
+fault: { t: "One fibre cut, one ticket", s: "From alarm to happy customers", n: ["OLT", "Monitor", "Inventory", "Ticket", "Field", "Customer"], st: [
+  [0, 1, "64 ONTs lost", "Alarms", "Within seconds, every ONT on one port is lost. None sent a dying gasp."],
+  [1, 1, "Group alarms", "Correlation", "Same time and same port, so this is one event and not 64.", "No grouping: 64 tickets are opened, and three teams travel to the same street."],
+  [1, 2, "Who is on it?", "TMF639, TMF638", "Monitoring asks which fibre, splitter and customers belong to this port."],
+  [2, 1, "63 homes, 1 clinic", "TMF639, TMF638", "The alarm becomes a list of people. The clinic raises the priority.", "The list is old. The clinic was moved here last month, and nobody knows it is affected."],
+  [1, 3, "Open one ticket", "TMF621", "One ticket, one owner, with the place and the affected customers attached."],
+  [3, 5, "We know", "SMS or app", "Customers hear it from you first, with an expected time. Calls drop."],
+  [3, 4, "Send a team", "Workforce app", "The team gets the fibre route and brings the right tools."],
+  [4, 0, "Repair the fibre", "On site", "The break is found with a light test, and the fibre is joined."],
+  [0, 1, "Signal is back", "Alarms", "The alarms clear as the ONTs return."],
+  [1, 3, "All 64 online", "Service check", "Monitoring compares the returned ONTs with the affected list.", "Only the main alarm is checked. Two homes stay offline, and their ticket is already closed."],
+  [3, 5, "It works again", "SMS or app", "Customers are told, and can answer if it still doesn't work for them."],
+  [3, 3, "Learn and close", "Review", "Cause, time and place are recorded. A third cut on this street means a different route is needed."]
+]},
+remote: { t: "Slow WiFi, repaired from a chair", s: "A home visit avoided with TR-069", n: ["Customer", "Care", "ACS", "Router"], st: [
+  [0, 1, "Internet is slow", "Call or chat", "The customer sees slow video in the evening."],
+  [1, 2, "Check the router", "Care screen", "The agent opens the customer's home view and starts a check."],
+  [2, 3, "Please call me", "Connection request", "The ACS can't open the session itself. It asks the router to do it.", "The router sits behind another router and never hears the request."],
+  [3, 2, "Inform", "TR-069 session", "The router opens the session and says who it is and why it is calling."],
+  [2, 3, "Read WiFi values", "Get parameters", "The ACS asks for channel, signal, connected devices and the router's last scan of nearby networks. A new scan takes extra messages."],
+  [3, 2, "Crowded channel", "Get parameters", "The scan shows many neighbours on the same channel. The OLT separately shows a healthy fibre."],
+  [2, 1, "Result and advice", "Care screen", "The agent sees the cause in plain words, not 200 values.", "The agent sees only raw values, can't judge them, and books a visit anyway."],
+  [1, 0, "May I change it?", "Call or chat", "The WiFi will drop for a moment, so the agent asks first."],
+  [0, 1, "Yes", "Call or chat", "The customer agrees."],
+  [1, 2, "Change channel", "Care action", "The agent chooses the suggested action. If the session has closed, the ACS asks the router to call again."],
+  [2, 3, "Set the channel", "Set parameters", "The new channel is written to the router."],
+  [3, 2, "Done", "Set parameters", "The router confirms the change."],
+  [1, 0, "Is it better?", "Call or chat", "The agent checks the new values and asks the customer to try a video.", "The case is closed without asking, and the same customer calls again tomorrow."]
+]}});
+
+BREAK.push(
+["Inventory system", "OSS", "c", "Nothing changes. The network doesn't ask the inventory how to carry packets.", "New orders can't find or reserve ports. Repairs are slower, because nobody can see who is affected.", "A read-only copy for care and repair teams, orders that wait safely, and a comparison with the network after it returns."],
+["ACS", "FTTH and FWA", "c", "They keep their settings and stay online.", "New routers don't get their settings from the operator, so new homes may start with default WiFi or none at all.", "Safe default settings in the router, spread-out retry times, and enough capacity for the moment all devices call back."],
+["Feeder fibre", "FTTH", "d", "Every home behind it drops at the same moment, without a dying gasp.", "Nobody behind it can connect until it is repaired or a second route takes over.", "A second route to the splitter where the promise justifies it, a separate duct, and mobile backup for customers such as clinics."]);
+
+QUIZ.push([
+["A VLAN number belongs to which layer of the inventory?", "Logical", "Physical", "Product", "Customer", "You configure it, you can't touch it."],
+["Main and backup links fail together. Which record would have shown the risk?", "The physical route of the fibres", "The list of customer invoices", "The names of the VLANs in use", "The speed profile on each link", "They shared a duct. Only the physical layer shows that."],
+["Reconciliation finds a port in the inventory that the network no longer shows. What is the safest reaction?", "Check why before you correct it", "Delete the record straight away", "Ignore it until the next audit", "Close the customer's account", "It could be a fault on a paying customer's line."],
+["You replace the OLT supplier. In a good design, what changes?", "The OLT activation part only", "The whole service recipe", "The product catalog and prices", "The customers' bills and plans", "Orchestration stays. Only the player changes."],
+["What is a main advantage of NETCONF over typed commands?", "A change can apply fully or not at all", "It needs no login to the network device", "It works only on very old equipment", "It makes the fibre itself carry more data", "Many devices support preparing, checking and then applying a change as one step."],
+["What links a real ONT to a customer's order?", "Its serial number", "Its WiFi password", "The colour of its light", "The customer's phone model", "That is why scanning it on site matters so much."]
+], [
+["All 64 ONTs on a port vanish together, with no dying gasp. What is most likely?", "A shared fibre is cut", "64 homes switched off", "The AAA is overloaded", "The WiFi is crowded", "A power cut would normally bring dying gasps."],
+["Three systems in a row are each 99.9% available. Together they give about...", "99.7%", "99.9%", "99.99%", "97%", "0.999 x 0.999 x 0.999 is about 0.997."],
+["How long may a 99.9% service be down in a 30-day month?", "About 43 minutes", "About 4 minutes", "About 7 hours", "About 3 days", "0.1% of 43,200 minutes is 43.2 minutes."],
+["What turns an alarm into a business priority?", "Knowing which customers are affected", "The colour that the device gives to it", "The age of the equipment in the rack", "The number of lines in the log file", "Inventory gives the link from the port to the people."],
+["Evening complaints, but the 5-minute average load is only 60%. What do you suspect?", "Short peaks hidden by the average", "A wrong tax rule in the billing run", "Too many ports in the inventory list", "A missing record in the CRM system", "Streaming telemetry would show the seconds."],
+["When should a trouble ticket be closed?", "When the customer's service is confirmed", "When the repair team has left the street", "When the first alarm has disappeared from view", "When the ticket has been open for one day", "The alarm can clear while some homes stay offline."]
+], [
+["Who opens a TR-069 session?", "The device in the home", "The ACS", "The care agent", "The OLT", "The ACS can only ask the device to call."],
+["What is a clear difference in TR-369?", "Several controllers can be used", "It works only over a phone line", "It replaces the ONT with a SIM", "It can't change any settings", "It can also stay connected for live data."],
+["New customer, no internet. Which first question cuts the chain in half?", "Has the AAA seen a login?", "Which colour is the router?", "When was the OLT installed?", "Is the tax on the bill right?", "It separates the line side from the policy and IP side."],
+["The AAA answers Access-Reject. What does that prove?", "The line works as far as the AAA", "The fibre is cut near the home", "The ONT has no electrical power", "The customer's WiFi is crowded", "A request arrived, so the path to the AAA works."],
+["ONT online, but no RADIUS request arrives. Where do you look?", "VLAN, router or BNG port", "The invoice of last month", "The price in the catalog", "The power at the ONT", "The light works, but the login doesn't reach the AAA."],
+["What must every closed loop have?", "A limit and a way to stop", "A separate slice for its data", "A person to approve each step", "A new router in every home", "Without a brake, one bad measurement changes the whole network."]
+]);
+
+WORDS.push(...`ACS|Auto configuration server. Manages home routers with TR-069.
+Activation|Making one change on one kind of system, such as a profile on an OLT.
+Orchestration|Runs all steps of a service in the right order and handles failures.
+Reconciliation|Comparing the inventory with the real network.
+Correlation|Grouping alarms that share one cause.
+Dying gasp|Last message from an ONT when its power fails.
+NETCONF / YANG|A protocol, and the language for its models, for changing network devices safely.
+SNMP|Older, common way to ask devices for numbers and receive alarms.
+Telemetry|Devices send their data continuously, without being asked.
+SLA|A promise to the customer, with a penalty.
+MTTR|Mean time to repair.
+Closed loop|Measure, decide, act and check without a person.
+Service impact|Which customers a fault affects, and how much.
+TMF621|Trouble ticket API.`.split("\n").map(x => x.split("|")));
+WORDS.sort((a, b) => a[0].localeCompare(b[0], "en"));
+
 // Build the flow: why each message can't come earlier, one line per step of the same flow in FLOWS.
 const NEED = Object.fromEntries(Object.entries({
 attach: `This is the first message.
@@ -1013,11 +1217,48 @@ There is nothing to restore until the customer has been suspended and has paid.
 The bar is lifted only after a restore order arrives.
 The record is cleared only after the service side is told to lift the bar.
 The UDM reports the change only after the record is cleared.
-Service returns only after the AMF knows that the bar is gone.`
+Service returns only after the AMF knows that the bar is gone.`,
+plug: `This is the first message.
+The scan links a box to an order, so the order must be prepared first.
+The OSS can't name the ONT until its serial has been scanned.
+The home is connected only after a port has been reserved for it.
+The ONT can't show itself until it is connected and has power.
+The OLT configures an ONT only after it has appeared.
+The OLT can't report the ONT before it has appeared.
+The router can't log in until the ONT has its service profile.
+The AAA answers only after a login request.
+The router needs an IP address before it can reach the ACS.
+The ACS can send settings only after the router has made contact.
+The order is finished only when everything is set up and tested.`,
+fault: `This is the first message.
+There is nothing to group until the alarms arrive.
+Monitoring first groups the alarms, so that it asks about one place.
+The inventory answers only when it is asked.
+The ticket is opened once the affected place and customers are known.
+Customers are told once there is a ticket with an owner.
+A team is sent only when there is a ticket.
+Nobody can repair the fibre until a team has been sent.
+The signal returns only after the repair.
+Monitoring can't confirm the homes until the signal is back.
+Customers are told only after the service has been confirmed.
+The ticket is closed only after the service has been confirmed.`,
+remote: `This is the first message.
+The agent starts a check only after the customer reports a problem.
+The ACS contacts the router only when a check is started.
+The router opens this session only after the ACS asks for it.
+The ACS can read values only inside a session that the router has opened.
+The router sends values only when the ACS asks for them.
+There is no result until the router has sent its values.
+The agent needs to see the result before suggesting a change.
+The customer can't agree before being asked.
+The agent waits for the customer's agreement.
+The ACS writes the channel only after the agent orders it.
+The router confirms only after it receives the new setting.
+There is nothing to compare until the change is done.`
 }).map(([k, t]) => [k, t.split("\n")]));
 // Steps that may happen in either order, or that repeat. They are never offered against each other.
-const EITHER = { order: [[5, 6], [5, 7], [5, 8], [5, 9], [10, 11]], unpaid: [[0, 1], ...[1, 2, 3, 4, 5, 6].map(i => [i, 7])], attach: [[10, 11]], volte: [[2, 3], [3, 4, 5], [5, 6]], fupa: [[4, 5]], fupb: [[9, 10]], ftth: [[6, 7], [7, 8]], disc: [[0, 1], [1, 2, 3, 5], [4, 5]], reg5: [[11, 12]], pdu5: [[5, 6, 7, 8]], fallback: [[4, 5]] };
-const REPEATS = { fupb: [4, 5], disc: [2] };
+const EITHER = { plug: [[1, 3], [2, 3], [5, 6], [6, 7], [6, 8], [6, 9], [6, 10]], fault: [[2, 4], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8], [5, 9], [10, 11]], order: [[5, 6], [5, 7], [5, 8], [5, 9], [10, 11]], unpaid: [[0, 1], ...[1, 2, 3, 4, 5, 6].map(i => [i, 7])], attach: [[10, 11]], volte: [[2, 3], [3, 4, 5], [5, 6]], fupa: [[4, 5]], fupb: [[9, 10]], ftth: [[6, 7], [7, 8]], disc: [[0, 1], [1, 2, 3, 5], [4, 5]], reg5: [[11, 12]], pdu5: [[5, 6, 7, 8]], fallback: [[4, 5]] };
+const REPEATS = { remote: [2, 3, 4, 5], fupb: [4, 5], disc: [2] };
 
 // Design desk. d: decisions [question, [[choice, 2 strongest / 1 workable / 0 risky, what follows]...]].
 // later: what happens afterwards, decided by the choice in decision `by`: [strongest, workable, risky]. ask: a hard question, a model answer and points to tick.
@@ -1055,7 +1296,7 @@ const DESK = [
   ],
   later: { t: "Final match: three trains arrive within five minutes", by: 2, r: ["Logins climb, queues stay short, and 4G breathes again.", "Many phones wait or try twice. Retries make the peak worse, then it slowly recovers.", "The AAA is overwhelmed. Phones give up and return to a 4G network that was already full."] },
   ask: ["Farah asks: why not send WiFi traffic through our core, so that everything looks the same?", "We could, and we would gain the same policy and charging. But on match days most of this traffic is video, and the whole reason for WiFi is to relieve the network. Sending it all back through the core moves the problem instead of solving it. So internet traffic leaves locally, and only services that need the core, such as WiFi calling, go there. If charging by the core becomes a requirement later, we can add it for selected services.", ["I admitted what the other option does well", "I linked my choice to the original goal", "I separated internet traffic from operator services", "I left a path open for later"]] },
-{ t: "Eight in a hundred fail", who: "Anita, head of fibre operations", les: 4,
+{ t: "Eight in a hundred fail", who: "Anita, head of fibre operations", les: 13,
   brief: "We activate 1,000 fibre homes a day, and 80 of them fail. The field team blames the network, the network team blames the orders. I just want it fixed.",
   facts: ["80 failures a day out of 1,000", "Each repeat visit costs about 1,000 rupees", "Order, inventory and network data are in three systems", "Nobody records why an activation failed"],
   d: [
