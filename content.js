@@ -583,6 +583,270 @@ URSP|Rules that tell a phone which slice and DNN an app should use.
 VoNR|Voice calls that stay on 5G.`.split("\n").map(x => x.split("|")));
 WORDS.sort((a, b) => a[0].localeCompare(b[0], "en"));
 
+// Phase 3: charging and BSS
+LESSONS.push(
+{ ph: 3, t: "Where the rupee lives", s: "Rating, balances, CHF", flow: "recharge", parts: [
+  { t: "Usage, price, bill",
+    scene: "At a sweet shop, the weighing scale knows the weight. The price board knows the price. The khata knows who owes how much. The scale has no idea whose sweets they are.",
+    pic: { h: 235, n: { a: [170, 25, "Network: how much was used"], b: [170, 85, "Rating: what it costs", "h"], c: [170, 145, "Balance: can they pay now"], d: [170, 205, "Billing: what they owe"] }, l: [["a", "b"], ["b", "c"], ["c", "d"]] },
+    body: "<p>Money questions in telecom become easy when you split them into four jobs:</p><ul><li><b>Network</b>: the SMF and UPF, or the PGW, count seconds and bytes</li><li><b>Rating</b>: turns that usage into a price</li><li><b>Balance</b>: checks and reserves money or data while the service runs</li><li><b>Billing</b>: collects everything for the month, adds rent and tax, and asks for payment</li></ul><p>You already know the first line well. This phase is about the other three.</p>",
+    arch: "When someone says the bill is wrong, ask which of the four is wrong. A counting error, a price error and an invoice error go to three different teams.",
+    note: "Count, price, check, bill. Four jobs, four owners." },
+  { t: "Rating: the auto meter",
+    scene: "An auto meter knows the minimum fare, the rate per kilometre and the extra charge at night. The same trip costs more at midnight, because the rule changed, not the road.",
+    pic: { h: 190, n: { a: [80, 30, "What was used"], b: [80, 95, "When and where"], c: [80, 160, "Which plan"], r: [215, 95, "Rating", "h"], p: [300, 95, "Price"] }, l: [["a", "r"], ["b", "r"], ["c", "r"], ["r", "p"]] },
+    body: "<p>The rating function takes facts and returns a price:</p><table><tr><th>Fact</th><th>Example</th></tr><tr><td>Rating group</td><td>Normal data, or a free app</td></tr><tr><td>Time</td><td>Free from midnight to 6 am</td></tr><tr><td>Place</td><td>Home network or roaming</td></tr><tr><td>Plan</td><td>Family plan, or pay per use</td></tr></table><p>The network must <b>separate</b> the traffic first. If a free app isn't detected as its own rating group, rating can't make it free.</p>",
+    fail: "A free app eats the main balance? Check detection and the rating group in the network before you blame the price table.",
+    note: "Rating can only price what the network tells apart." },
+  { t: "One customer, many pockets",
+    scene: "In your bag you have cash, a canteen coupon book and a gift card that expires on Sunday. At the counter you use the gift card first, because it dies first.",
+    pic: { h: 215, n: { u: [60, 105, "Usage"], a: [225, 30, "1  Bonus 1 GB, ends today", "h"], b: [225, 105, "2  Plan 50 GB, ends 30th"], c: [225, 180, "3  Main balance, rupees"] }, l: [["u", "a"], ["u", "b"], ["u", "c"]] },
+    body: "<p>A customer rarely has one balance. There are pockets for data, minutes and money, each with its own expiry.</p><ul><li><b>Order of use</b> is a product decision. Earliest expiry first is common and feels fair</li><li>A quota grant is a <b>reservation</b>, not yet spent</li></ul><p>Example: 1 GB is left and two family phones each hold a grant of 100 MB. Only <b>800 MB</b> can still be granted to others, although nothing may have been used.</p>",
+    arch: "Write the order of use in the product description, not only in the system. Most balance complaints are about this order.",
+    note: "Available is what is left minus what is reserved." },
+  { t: "CHF: one door for charging",
+    scene: "The old office had one window for cash and another for monthly accounts, and they argued at month end. The new office has a single window that handles both.",
+    pic: { h: 190, n: { s: [55, 45, "SMF"], p: [55, 145, "PCF"], c: [190, 95, "CHF", "h"], b: [295, 95, "Billing"] }, l: [["s", "c", "N40"], ["p", "c", "N28"], ["c", "b"]] },
+    body: "<p>In 5G the <b>CHF</b> takes over from two older systems, the OCS (live credit) and the OFCS (records for later).</p><table><tr><th>4G</th><th>5G</th></tr><tr><td>Gy, credit</td><td rowspan='2'>N40, one conversation</td></tr><tr><td>Gz, records</td></tr><tr><td>Sy, spending limits</td><td>N28</td></tr></table><p>On N40 the SMF uses three requests: <b>Create</b>, <b>Update</b> and <b>Release</b>. They feel like CCR-I, CCR-U and CCR-T. The CHF can also start: <b>Notify</b> asks the SMF to come back and check again, like RAR. It can also tell the SMF to end the charging session.</p><p>Behind the CHF sit rating and balance management.</p>",
+    note: "Create, Update, Release, and Notify from the CHF side." },
+  { t: "A recharge in the middle of a video",
+    scene: "The canteen card is empty, so you get only water. A friend adds money at the counter. You don't leave and queue again: the next plate simply arrives.",
+    pic: { h: 295, n: { a: [170, 25, "Recharge system"], b: [170, 85, "CHF: new balance", "h"], c: [170, 148, "PCF: new decision"], d: [170, 211, "SMF"], e: [170, 274, "UPF: full speed"] }, l: [["a", "b"], ["b", "c", "N28"], ["c", "d", "N7"], ["d", "e", "N4"]] },
+    body: "<p>The customer used all data and now runs at 64 kbps. They buy 10 GB. For full speed without a restart:</p><ol><li>The recharge system adds the pack in the CHF</li><li>The CHF tells the PCF that the limit status changed</li><li>The PCF makes a new decision and sends it to the SMF</li><li>The SMF tells the UPF to raise the speed</li></ol><p>Each arrow is a promise between teams. The customer sees only one thing: I paid, so is it fast now?</p>",
+    fail: "Paid, but still slow until the phone restarts? The balance is fine. The chain after the CHF is broken: N28, N7 or N4.",
+    note: "Money changes first. Speed changes only if the news travels." },
+  { t: "Never add the same money twice",
+    scene: "You press the lift button three times because you're in a hurry. The lift still comes once. It understands that this is the same request.",
+    pic: { h: 170, n: { r: [65, 85, "Recharge"], c: [205, 85, "CHF", "h"], o: [270, 30, "Add once"], x: [270, 142, "Same ID: skip"] }, l: [["r", "c", "ID 7781"], ["c", "o"], ["c", "x"]] },
+    body: "<p>The recharge system sends add 10 GB and hears nothing back. Was it added or not? It must try again, or a paying customer gets nothing.</p><p>So every request carries a <b>unique ID</b>. If the CHF has already seen that ID, it answers success and adds nothing. This is called <b>idempotent</b>: doing it twice has the effect of doing it once.</p><p>The same rule protects orders, payments and refunds.</p>",
+    arch: "Ask every supplier: what happens if I send you the same request twice? If they need time to think, you've found next year's incident.",
+    note: "Retry safely: same ID, one effect." }
+]},
+{ ph: 3, t: "From usage to a paid bill", s: "Records, bill run, collections", flow: "bill", parts: [
+  { t: "Pay first, pay later, or both",
+    scene: "One family buys a milk packet each morning. Another takes milk all month and settles the khata on the 1st. The milk is the same. The difference is who carries the risk.",
+    pic: { h: 190, n: { a: [80, 35, "Prepaid"], b: [80, 95, "Hybrid"], c: [80, 155, "Postpaid"], x: [240, 35, "Customer pays first"], y: [240, 95, "Bill with a hard limit", "h"], z: [240, 155, "Operator trusts first"] }, l: [["a", "x"], ["b", "y"], ["c", "z"]] },
+    body: "<table><tr><th></th><th>Prepaid</th><th>Postpaid</th></tr><tr><td>Money</td><td>Before use</td><td>After use</td></tr><tr><td>Risk</td><td>Customer</td><td>Operator</td></tr><tr><td>At the limit</td><td>Stop or slow down</td><td>Credit limit, then act</td></tr><tr><td>Document</td><td>Receipt</td><td>Invoice</td></tr></table><p><b>Hybrid</b> mixes them: a monthly bill for the plan, and prepaid balance for extras.</p><p>Many operators now check postpaid use live as well, so a customer never gets a shocking bill.</p>",
+    arch: "Don't build two separate worlds. One charging system can serve both, with a different rule for what happens at the limit.",
+    note: "Prepaid and postpaid differ in risk, not in network." },
+  { t: "Mediation: the sorting office",
+    scene: "Letters arrive at the post office from every village: some torn, some without a PIN code, some posted twice. The sorting office cleans this up, so the postman gets one neat bag.",
+    pic: { h: 215, n: { a: [70, 30, "4G records"], b: [70, 105, "5G records"], c: [70, 180, "Partner files"], m: [200, 105, "Mediation", "h"], d: [298, 105, "Billing"] }, l: [["a", "m"], ["b", "m"], ["c", "m"], ["m", "d"]] },
+    body: "<p>Usage is written in <b>CDRs</b>, charging data records. <b>Mediation</b> stands between the network and billing:</p><ol><li><b>Collect</b> files and check that none is missing</li><li><b>Validate</b> and set aside bad records</li><li><b>Remove duplicates</b></li><li><b>Join</b> partial records of one long session</li><li><b>Convert</b> to the format each system needs</li></ol><p>With a CHF, records can arrive already rated. Mediation gets smaller, but it stays for older systems, partners and reports.</p>",
+    fail: "A gap in the file numbers means lost usage. If nobody watches the gaps, nobody notices the lost money.",
+    note: "Collect, check, remove doubles, join, convert." },
+  { t: "What the bill run adds up",
+    scene: "A restaurant bill isn't only the food. There's a cover charge, a discount from your coupon, and tax at the end. Change the order of these lines and the total changes.",
+    pic: { h: 250, n: { a: [170, 25, "Rent for the month"], b: [170, 80, "+ usage outside the plan"], c: [170, 135, "- discounts"], d: [170, 190, "+ tax"] , e: [170, 232, "= amount to pay", "x"] }, l: [["a", "b"], ["b", "c"], ["c", "d"]] },
+    body: "<p>Someone joins a 600 rupee plan on the 11th of a 30-day month. They have it for 20 days:</p><table><tr><td>Rent: 600 x 20 / 30</td><td>400</td></tr><tr><td>Tax at 18%</td><td>72</td></tr><tr><td><b>To pay</b></td><td><b>472</b></td></tr></table><p>Charging only part of the month is <b>proration</b>. Now imagine they change plan twice, pause for a week and get a discount. That is why billing is hard: not the sums, but the dates.</p>",
+    arch: "For every new plan, write three sample bills by hand: a normal month, joining mid-month, and changing plan mid-month. Agree on them before anyone builds.",
+    note: "Rent, usage, discount, tax. The dates are the hard part." },
+  { t: "Bill cycles and the test run",
+    scene: "A ration shop doesn't call the whole city on the 1st. Each street gets its own day, so the queue stays short and a mistake in one street doesn't reach the others.",
+    pic: { h: 235, n: { a: [170, 25, "Close the period"], b: [170, 85, "Calculate"], c: [170, 145, "Check samples and totals", "h"], d: [170, 205, "Send the bills"] }, l: [["a", "b"], ["b", "c"], ["c", "d"]] },
+    body: "<p>Customers are split into <b>bill cycles</b>, for example the 1st, 8th, 15th and 22nd. This spreads the load on systems, call centre and payments.</p><p>Before sending, a good team compares:</p><ul><li>Total amount against last month</li><li>Number of bills against number of customers</li><li>Unusual ones: zero, negative, or ten times normal</li></ul><p>A wrong bill is cheap to fix before sending. Afterwards it needs a correction, an apology and often a refund.</p>",
+    fail: "Usage that arrives after the period closed goes on the next bill. Tell customers, or it looks like a mistake.",
+    note: "Calculate, check, then send. Never skip the middle." },
+  { t: "When someone doesn't pay",
+    scene: "The housing society doesn't cut the water on the first day. First a notice, then a call, then a meeting. And before any step, someone checks whether the cheque already came.",
+    pic: { h: 250, n: { a: [170, 25, "Reminder"], b: [170, 85, "Limit the service"], c: [170, 145, "Suspend"], d: [170, 205, "End the contract"], p: [295, 115, "Paid", "h"] }, l: [["a", "b"], ["b", "c"], ["c", "d"], ["b", "p"], ["c", "p"]] },
+    body: "<p>Following up unpaid bills is called <b>collections</b>, or <b>dunning</b>. Good design includes:</p><ul><li>Steps by customer type. A hospital isn't treated like a new SIM</li><li>A check for payments and open disputes before each step</li><li>A payment page that still works while the service is limited</li><li><b>Fast return</b>: paid means restored within minutes</li></ul><p>Rules on notice and on what must stay open, such as emergency calls, come from the regulator.</p>",
+    arch: "Suspending is an order like any other. It goes from billing through order management to the network, and it needs a way back.",
+    note: "Check the payment first. Restore as fast as you suspend." },
+  { t: "Revenue assurance: finding the leak",
+    scene: "The shopkeeper compares three numbers each night: what left the shelf, what the till says, and what is in the cash box. If they differ, something leaks.",
+    pic: { h: 190, n: { a: [70, 35, "Network used"], b: [70, 95, "System charged"], c: [70, 155, "Bank received"], x: [245, 65, "Not charged?", "h"], y: [245, 125, "Not collected?", "h"] }, l: [["a", "x"], ["b", "x"], ["b", "y"], ["c", "y"]] },
+    body: "<p><b>Revenue assurance</b> compares systems that should agree:</p><ul><li>Customers active in the network, but not in billing: <b>free service</b></li><li>Customers billed, but not active: <b>complaints and refunds</b></li><li>Usage counted by the network against usage charged</li><li>Amount billed against amount received</li></ul><p>Small shares matter. If 1 crore records arrive each day and 0.5% are lost, that is 50,000 records a day.</p>",
+    arch: "Design these comparisons with the product, not after the first loss. Every new plan needs one line: how will we know it's charged correctly?",
+    note: "Compare what was used, charged and paid." }
+]},
+{ ph: 3, t: "From a click to a connection", s: "Catalog, order, activation", flow: "order", parts: [
+  { t: "The menu, the dish, the stove",
+    scene: "The menu says Special Thali, 250 rupees. The kitchen sees dal, rice, sabzi and roti. Behind that are gas, pans and a cook. The guest orders the first, and never sees the third.",
+    pic: { h: 190, n: { a: [170, 30, "Product: Home Fibre 200", "h"], b: [170, 95, "Service: internet access"], c: [170, 160, "Resource: port, ONT, IP"] }, l: [["a", "b"], ["b", "c"]] },
+    body: "<p>A <b>catalog</b> describes what you sell, in three layers:</p><ul><li><b>Product</b>: what the customer buys, with price and terms</li><li><b>Service</b>: what must work, such as internet access or voice</li><li><b>Resource</b>: what it uses, such as an OLT port, a SIM or an IP address</li></ul><p>Marketing changes products every month. Services change slowly. If the layers are mixed, each new price needs a network project.</p>",
+    arch: "Test for a good catalog: can marketing launch a Diwali offer with a new price and no change in the network systems?",
+    note: "Product is sold, service works, resource is used." },
+  { t: "Can we, how much, yes",
+    scene: "A good tailor measures you before taking money. A bad one takes the money, then finds there isn't enough cloth.",
+    pic: { h: 235, n: { a: [170, 25, "Is it possible here?", "h"], b: [170, 85, "What can this customer have?"], c: [170, 145, "Choose and price"], d: [170, 205, "Order"] }, l: [["a", "b"], ["b", "c"], ["c", "d"]] },
+    body: "<p>Before an order comes a set of checks:</p><ol><li><b>Service qualification</b>: is there a free fibre port, or room in the cell for FWA?</li><li><b>Offer eligibility</b>: is this plan open to this customer?</li><li><b>CPQ</b>, configure, price, quote: options, discounts and approval. Mostly for business customers</li></ol><p>The <b>CRM</b> holds the customer: who they are, what they asked and what was promised.</p>",
+    fail: "Sold but not possible is the most expensive error in the chain. The customer waits, then leaves, then tells others.",
+    note: "Measure first, sell second." },
+  { t: "One order becomes many",
+    scene: "You tell the wedding planner one thing: 300 guests on the 12th. By evening there are orders for the tent, the food, the flowers and the band. You will never see most of them.",
+    pic: { h: 250, n: { o: [170, 28, "Family: fibre + 2 SIMs", "h"], a: [65, 100, "Fibre"], b: [170, 100, "SIM 1"], c: [275, 100, "SIM 2"], d: [65, 165, "Port, ONT"], e: [222, 165, "UDM, number"], f: [170, 228, "One charging account"] }, l: [["o", "a"], ["o", "b"], ["o", "c"], ["a", "d"], ["b", "e"], ["c", "e"], ["d", "f"], ["e", "f"]] },
+    body: "<p>Splitting a customer's order into service orders, and those into resource orders, is called <b>decomposition</b>. The catalog holds the recipe.</p><p><b>Order management</b> keeps the whole picture: what is done, what waits, what failed. The customer should see one simple status, not nine internal ones.</p>",
+    arch: "Decide what may arrive separately. If the SIMs are ready today and fibre next week, should the customer wait for both? That is a product decision, so ask early.",
+    note: "One order outside, many orders inside." },
+  { t: "The right sequence, and the way back",
+    scene: "You can't paint before the plaster is dry. And if the wall falls down, someone has to cancel the painter too.",
+    pic: { h: 250, n: { a: [100, 28, "Reserve port"], b: [100, 92, "Create account"], c: [100, 156, "Configure"], d: [100, 220, "Start billing"], x: [265, 156, "Failed", "h"], y: [265, 60, "Undo or resume"] }, l: [["a", "b"], ["b", "c"], ["c", "d"], ["c", "x"], ["x", "y"]] },
+    body: "<p>Some steps depend on others. Create the charging account <b>before</b> the first session, or the first session finds no balance.</p><p>An order that stops in the middle is called <b>fallout</b>. Every step needs an answer to three questions:</p><ul><li>Can it be tried again safely?</li><li>Can it be undone?</li><li>After which step is there no way back?</li></ul>",
+    arch: "Ask for the fallout rate before you ask for new features. An order system that handles 95% well and hides the other 5% is a call centre problem.",
+    note: "Retry, undo, or resume. Never leave it half done." },
+  { t: "Three lists that must agree",
+    scene: "A library has a list of members with their books, a list of what each shelf should hold, and the shelf itself. When they disagree, somebody goes home without a book.",
+    pic: { h: 235, n: { a: [170, 28, "Product inventory: what they bought"], b: [170, 92, "Service inventory: what is running"], c: [170, 156, "Resource inventory: what it uses"], d: [170, 215, "The real network", "h"] }, l: [["a", "b"], ["b", "c"], ["c", "d"]] },
+    body: "<ul><li><b>Product inventory</b>: this customer has Home Fibre 200 since March</li><li><b>Service inventory</b>: internet access is active, 200 Mbps</li><li><b>Resource inventory</b>: OLT 4, port 7, this ONT serial, this VLAN</li></ul><p>When a customer calls, the agent needs all three linked: from the person, to the service, to the port. Without the link, every fault starts with a search.</p>",
+    fail: "Changes made by hand in the network never reach the lists. After a year the lists describe a network that no longer exists.",
+    note: "Bought, running, used. Linked, and compared with reality." },
+  { t: "When does the bill start?",
+    scene: "You join a gym on the 1st, but it opens on the 10th. If they charge from the 1st, you'll argue with them before your first exercise.",
+    pic: { h: 170, n: { a: [55, 45, "Ordered"], b: [170, 45, "Working", "h"], c: [285, 45, "Billed"], d: [170, 130, "Tested by us or used by them"] }, l: [["a", "b"], ["b", "c"], ["d", "b"]] },
+    body: "<p>Billing should start when the service <b>works</b>, not when it was ordered. So the message <b>service active</b> from the network side starts the bill.</p><p>This whole chain, from order to money received, is called <b>order-to-cash</b>. Two numbers show its health:</p><ul><li>Time from order to working service</li><li>Share of orders that go through without a human touching them</li></ul>",
+    arch: "If activation says done too early, billing starts for a dead line. Define active as a test that passed, not a command that was sent.",
+    note: "Working starts the bill. A sent command isn't working." }
+]},
+{ ph: 3, t: "Designing with the whole map", s: "TM Forum, partners, new tariffs", flow: "unpaid", parts: [
+  { t: "Front office, back office, network",
+    scene: "In a restaurant, waiters face the guests and the kitchen faces the stove. Trouble starts at the small window between them, where orders are passed.",
+    pic: { h: 250, n: { a: [170, 25, "Customer: app, shop, call centre"], b: [170, 88, "BSS: sell, charge, bill", "h"], c: [170, 156, "OSS: build, watch, repair", "h"], d: [170, 220, "Network"] }, l: [["a", "b"], ["b", "c", "orders"], ["c", "d"]] },
+    body: "<p><b>BSS</b> handles the customer and the money: CRM, catalog, orders, charging, billing.</p><p><b>OSS</b> handles the network's work: inventory, activation, monitoring, repair.</p><p>The hard problems sit between them. A customer order becomes a service order, and the answer must come back. Charging is special: it is a BSS job, but the network waits for its answer in real time.</p>",
+    arch: "Your background covers the network edge of this map: AAA, PCRF, charging links. Few people can explain both sides of that window. That is your strength as an architect.",
+    note: "BSS sells and charges. OSS builds and repairs. Watch the window between." },
+  { t: "TM Forum in four words",
+    scene: "Trains from different builders run on the same track because someone fixed the width once. Nobody discusses it again at every station.",
+    pic: { h: 225, n: { a: [90, 40, "eTOM"], b: [250, 40, "SID"], c: [90, 160, "Open APIs"], d: [250, 160, "ODA", "h"], e: [90, 80, "the activities", "x"], f: [250, 80, "the shared words", "x"], g: [90, 200, "the doors", "x"], h: [250, 200, "the building plan", "x"] }, l: [] },
+    body: "<p><b>TM Forum</b> is the industry group for this area, as 3GPP is for the mobile network. Four of its results matter to you:</p><ul><li><b>eTOM</b>: a map of the activities an operator does, such as order handling</li><li><b>SID</b>: agreed names for things, so that customer or product means the same everywhere</li><li><b>Open APIs</b>: standard REST interfaces between systems</li><li><b>ODA</b>: an architecture of replaceable components that use those APIs</li></ul><p>You don't need to memorise them. Use them as a checklist, and as a shared language with suppliers.</p>",
+    note: "Activities, words, doors, building plan." },
+  { t: "The APIs you'll meet first",
+    scene: "Two sockets have the same shape. That doesn't promise the same voltage. A wise person checks the label before plugging in.",
+    pic: { h: 235, n: { a: [170, 25, "620  Product catalog"], b: [170, 85, "622  Product order", "h"], c: [170, 145, "641  Service order"], d: [170, 205, "638  Service inventory"] }, l: [["a", "b"], ["b", "c"], ["c", "d"]] },
+    body: "<table><tr><th>API</th><th>Question it answers</th></tr><tr><td>TMF620</td><td>What do we sell?</td></tr><tr><td>TMF679, TMF645</td><td>Can they have it? Can we build it?</td></tr><tr><td>TMF622</td><td>Please deliver this product</td></tr><tr><td>TMF641</td><td>Please set up this service</td></tr><tr><td>TMF637, 638, 639</td><td>What exists? Product, service, resource</td></tr><tr><td>TMF654</td><td>Prepaid balance and top-up</td></tr><tr><td>TMF678</td><td>Show the customer's bill</td></tr></table><p>The standard fixes the shape. Which optional fields and which status values are used still has to be agreed.</p>",
+    arch: "In a tender, don't accept supports TMF622. Ask for the version, the fields used, and a live test with your real product.",
+    note: "Same shape isn't the same meaning. Test with your own product." },
+  { t: "Partners who use your network",
+    scene: "The biscuits carry the supermarket's name but come from a big factory. Some shops only print the label. Others bring their own recipe.",
+    pic: { h: 190, n: { a: [85, 35, "Reseller"], b: [85, 95, "Light MVNO"], c: [85, 155, "Full MVNO", "h"], x: [235, 35, "Brand and shops"], y: [235, 95, "+ own plans and bills"], z: [235, 155, "+ own core and SIMs"] }, l: [["a", "x"], ["b", "y"], ["c", "z"]] },
+    body: "<p>An <b>MVNO</b> sells mobile service without its own radio network. The more it owns, the more freedom and cost it has. The exact names and lines differ by country.</p><p>Money now flows twice:</p><ul><li><b>Retail</b>: the MVNO charges its customers</li><li><b>Wholesale</b>: the host operator charges the MVNO, often at volume prices</li></ul><p><b>Roaming</b> works in a similar way: the visited network records usage and sends it to the home operator for settlement, traditionally in <b>TAP</b> files.</p>",
+    arch: "Keep partners apart in every system: their customers, prices, reports and data access. Adding that separation later is far harder than starting with it.",
+    note: "Two bills for one usage: retail and wholesale." },
+  { t: "A new tariff: who must change?",
+    scene: "The chef says it's only one new dish. Then someone must print the menu, buy the fish, teach the waiters, set the price in the till and think about allergies.",
+    pic: { h: 250, n: { t: [170, 28, "Free video on weekends", "h"], a: [70, 105, "Catalog, app"], b: [170, 105, "CHF"], c: [275, 105, "PCF, UPF"], d: [70, 185, "Bill, tax"], e: [170, 185, "Care"], f: [275, 185, "Assurance"] }, l: [["t", "a"], ["t", "b"], ["t", "c"], ["a", "d"], ["b", "e"], ["c", "f"]] },
+    body: "<p>Idea: <b>video is free on weekends</b>. Walk through the map:</p><table><tr><th>System</th><th>Change</th></tr><tr><td>Catalog, app</td><td>New offer, clear terms</td></tr><tr><td>UPF, SMF, PCF</td><td>Detect video, own rating group</td></tr><tr><td>CHF</td><td>Zero price from Saturday 00:00 to Sunday 24:00</td></tr><tr><td>Billing</td><td>How it appears on the bill</td></tr><tr><td>Care</td><td>Answers for: why was this video charged?</td></tr><tr><td>Revenue assurance</td><td>Check that only video is free</td></tr></table><p>Also ask what happens to a video that runs past midnight on Sunday. And check that local net neutrality rules allow it at all.</p>",
+    arch: "This table is the job. An architect who brings it to the first meeting saves months. Try it with any advertisement you see on the street.",
+    note: "Walk the map: catalog, network, charging, bill, care, check." },
+  { t: "One owner for every fact",
+    scene: "Two cousins each keep a guest list for the same wedding. Both are careful. On the day, forty people have no chair.",
+    pic: { h: 250, n: { a: [80, 28, "Customer"], b: [80, 78, "Offer"], c: [80, 128, "Balance"], d: [80, 178, "Running service"], e: [80, 228, "Invoice"], v: [255, 28, "CRM", "h"], w: [255, 78, "Catalog", "h"], x: [255, 128, "CHF", "h"], y: [255, 178, "Service inventory", "h"], z: [255, 228, "Billing", "h"] }, l: [["a", "v"], ["b", "w"], ["c", "x"], ["d", "y"], ["e", "z"]] },
+    body: "<p>Every important fact needs <b>one owner</b>. Others may keep a copy, but they ask the owner or listen for changes. They never edit their copy.</p><p>This rule solves most convergence problems: who is the customer, which plan do they have, how much is left?</p><p>When you replace a system, move ownership <b>one fact at a time</b>, and compare old and new before you switch.</p>",
+    arch: "First question in any BSS project: who owns this fact today? If two teams raise their hands, start there.",
+    note: "One fact, one owner, many readers." }
+]});
+
+Object.assign(FLOWS, {
+recharge: { t: "A recharge brings back full speed", s: "From payment to packets, without a restart", n: ["App", "Recharge", "CHF", "PCF", "SMF", "UPF"], st: [
+  [0, 1, "Buy 10 GB", "HTTPS", "The customer is slowed to 64 kbps and buys a pack in the app."],
+  [1, 1, "Take payment", "Payment gateway", "The recharge system collects the money first.", "Money is taken but no answer arrives. Check the payment status before asking the customer to pay again."],
+  [1, 2, "Add 10 GB", "Balance API", "The request carries a unique ID. The CHF side adds the pack and confirms.", "No answer, so it is sent again. With the same ID the pack is still added only once."],
+  [2, 2, "Limit cleared", "Inside the CHF", "The spending limit status changes from reached to not reached."],
+  [2, 3, "Status changed", "N28", "The PCF had subscribed to this limit, so the CHF notifies it. In 4G this was Sy.", "The PCF never hears about it: the balance is right, but the customer stays slow."],
+  [3, 3, "New decision", "Inside the PCF", "The slow-speed rule no longer applies. The PCF chooses the full-speed rule."],
+  [3, 4, "New policy", "N7", "The PCF sends the new rule to the SMF without being asked. In 4G this was RAR on Gx."],
+  [4, 5, "Raise the speed", "N4", "The SMF changes the limit in the UPF. If the session's maximum speed changes, the gNB and phone are told too.", "The UPF refuses the change: every system above shows full speed, but packets are still slow."],
+  [5, 0, "Full speed", "User plane", "The video sharpens. The session was never restarted."]
+]},
+bill: { t: "One month becomes one bill", s: "Postpaid, from usage to payment", n: ["SMF", "CHF", "Mediation", "Billing", "Customer", "Bank"], st: [
+  [0, 1, "Usage report", "N40", "The SMF reports what was used in the session."],
+  [1, 1, "Rate and record", "Inside the CHF", "The CHF prices the usage and writes a charging record, a CDR."],
+  [1, 2, "CDR files", "File transfer", "Records leave in numbered files.", "One file number is missing. Usage is lost unless someone watches for gaps."],
+  [2, 2, "Check and clean", "Inside mediation", "Bad records are set aside, duplicates removed, partial records joined.", "Duplicates slip through, so customers are charged twice for the same usage."],
+  [2, 3, "Clean usage", "Usage feed", "Billing receives usage in the format it needs."],
+  [3, 3, "Close the period", "Bill run", "On the cycle date the month is closed. Later usage goes on the next bill."],
+  [3, 3, "Add rent and tax", "Bill run", "Rent, extra usage, discounts and tax are combined. Part months are prorated."],
+  [3, 3, "Check samples", "Quality check", "Totals and unusual bills are checked before anything is sent.", "Nobody checks, and a wrong discount reaches every customer in the cycle."],
+  [3, 4, "Send the bill", "Email or app", "The customer sees one amount and one date."],
+  [4, 5, "Pay", "UPI or card", "The customer pays with the bill number as reference."],
+  [5, 3, "Payment received", "Bank file or API", "The payment is matched to the customer and the bill is closed.", "The payment has no usable reference. A customer who has paid gets a reminder."]
+]},
+order: { t: "Fibre order to first bill", s: "One click, six systems", n: ["App", "Order", "Service", "Network", "Charging", "Billing"], st: [
+  [0, 1, "Can I get it?", "TMF679", "The customer enters the address and asks for available offers."],
+  [1, 2, "Check address", "TMF645", "The service side checks for coverage and a free port.", "Inventory says a port is free when it isn't. The order is accepted and fails on the day of the visit."],
+  [2, 1, "Yes, possible", "TMF645", "A port is available at this address."],
+  [1, 0, "Offer and price", "TMF679", "The customer sees only offers that can really be delivered."],
+  [0, 1, "Order it", "TMF622", "This is the product order. The promise starts now."],
+  [1, 4, "Create account", "Charging API", "The account and data limit are ready before the first session."],
+  [1, 2, "Service order", "TMF641", "Order management splits the product into services and asks for internet access at 200 Mbps."],
+  [2, 3, "Configure", "Network API", "The ONT, the OLT port and the speed profile are set up.", "It stops halfway: the port is taken, but the profile is missing. Undo or resume, never leave it."],
+  [3, 2, "Test passed", "Network API", "The line is up and a test confirms the speed."],
+  [2, 1, "Service active", "TMF641", "The service order is completed. This message is worth money.", "It is lost: the customer enjoys fibre, and no bill ever starts."],
+  [1, 5, "Start billing", "Billing API", "The bill starts today, from the working service."],
+  [1, 0, "Welcome", "TMF622", "The order is shown as complete, with the first bill date."]
+]},
+unpaid: { t: "Unpaid bill: suspend and restore", s: "Billing reaches the network, and comes back", n: ["Customer", "Billing", "Order", "Service", "UDM", "AMF"], st: [
+  [1, 0, "Reminder", "SMS or email", "The due date has passed. The first step is always a message."],
+  [1, 1, "Check payments", "Inside billing", "After the notice period, billing looks for payments and open disputes.", "A payment is waiting unmatched, so a customer who has paid is suspended."],
+  [1, 2, "Suspend", "TMF622", "Suspending is an order, so it is tracked like any other."],
+  [2, 3, "Bar service", "TMF641", "Order management asks the service side to bar this customer."],
+  [3, 4, "Set barring", "Provisioning", "The bar is written in the subscriber record. In 4G this was the HSS."],
+  [4, 5, "Profile changed", "N8", "The UDM notifies the AMF that serves the phone.", "The AMF isn't told: sessions already running continue, although the SMF can refuse new ones."],
+  [5, 0, "Service limited", "N1", "The AMF ends the running data sessions, and new ones are refused. Emergency calls follow local rules."],
+  [0, 1, "Pay", "UPI or card", "The customer pays over WiFi, on another phone or in a shop. With a full bar, this phone has no mobile data."],
+  [1, 2, "Restore", "TMF622", "The payment is matched, and a restore order starts at once."],
+  [2, 3, "Lift the bar", "TMF641", "The same path is used in the other direction.", "It waits in a nightly batch. The customer has paid, and stays cut off until morning."],
+  [3, 4, "Clear barring", "Provisioning", "The subscriber record allows service again."],
+  [4, 5, "Profile restored", "N8", "The AMF learns this, or reads it when the phone registers again."],
+  [5, 0, "Service is back", "N1", "Minutes after paying, the customer is online."]
+]}});
+
+BREAK.push(
+["CHF", "5G charging", "c", "They use the quota they already hold. When it runs out, the SMF follows its failure rule: continue for a limited time, or stop.", "New sessions can't get quota. They are allowed or refused by the same failure rule.", "A second CHF that can carry the full load, a failure rule approved by the business, and usage kept for charging later."],
+["Order management", "BSS", "c", "Nothing changes. Their service doesn't depend on it from day to day.", "New orders, plan changes, suspensions and restores all wait in the queue. Someone who has just paid may stay suspended.", "A durable queue, steps that can be repeated safely, and restores handled before new orders."],
+["Mediation", "BSS", "c", "Nothing changes for them. Records pile up behind the scenes.", "They connect normally. The risk is money: if the network side runs out of space, records are lost.", "Several days of storage at the source, alarms on file age and gaps, and a tested catch-up run."]);
+
+QUIZ.push([
+["A free app uses up the main balance. Where do you look first?", "Traffic detection and the rating group", "The date on which the bill was last closed", "The number of SIMs on the account", "The tax rule in the billing system", "Rating can only make traffic free if the network reports it separately."],
+["1 GB is left, and two phones hold grants of 100 MB each. How much can still be granted?", "800 MB", "1 GB", "900 MB", "200 MB", "Grants are reserved, even if they aren't used yet."],
+["Which two older systems does the CHF take over from?", "OCS and OFCS", "PCRF and HSS", "MME and SGW", "CRM and billing", "Live credit and offline records come together."],
+["The recharge worked, but the customer is still slow. The balance is right. What is most likely?", "The news didn't reach the PCF or UPF", "The bank has not yet confirmed the payment", "The phone needs a new SIM profile", "The recharge was added two times", "After the CHF the chain is N28, N7 and N4."],
+["Why does every recharge request carry a unique ID?", "So a repeat has no extra effect", "So the customer can choose a plan", "So the PCF can find the right rule", "So the UPF can count data faster", "This is idempotency: retry safely."]
+], [
+["What is the main difference between prepaid and postpaid?", "Who carries the payment risk", "Which radio network is used", "How the phone is authenticated", "Whether usage is counted at all", "The network can be exactly the same."],
+["What does mediation do with a record that arrives twice?", "Keeps one and removes the other", "Sends both on, so billing can choose", "Returns both of them to the phone", "Halves the price of each record", "Otherwise the customer pays twice."],
+["A 900 rupee plan starts on the 21st of a 30-day month. What is the rent before tax?", "300", "600", "270", "900", "The 21st to the 30th is 10 days: 900 x 10 / 30."],
+["Why are customers split into bill cycles?", "To spread load and limit mistakes", "To charge a different tax each week", "To give every city its own price", "To avoid keeping usage records", "It also spreads calls and payments."],
+["What must be checked just before suspending someone?", "Payments and open disputes", "The signal strength at home", "The age of the customer's phone", "The number of bills sent so far", "Suspending someone who has paid is the worst mistake here."],
+["Active in the network, but missing in billing. What is this?", "Revenue leakage", "A dunning step", "A prorated bill", "Order decomposition", "They get service for free until someone compares the lists."]
+], [
+["Home Fibre 200 at 799 rupees. Which catalog layer is this?", "Product", "Service", "Resource", "Inventory", "It has a name, a price and terms. That is what the customer buys."],
+["What is order decomposition?", "Splitting one order into smaller ones", "Cancelling an order that is too old", "Joining the bills of a whole family", "Removing duplicate usage records", "The catalog holds the recipe."],
+["Why create the charging account before activating the line?", "The first session needs a balance", "The OLT can't start without a bill", "The customer must pay the tax first", "The ONT stores the account number", "Without it, the first session may be refused."],
+["What should start the bill?", "A confirmed working service", "The moment the order is placed", "The first visit to the website", "The command sent to the network", "A sent command isn't proof that it works."],
+["What is fallout?", "An order that stops partway", "A bill that isn't paid on time", "A customer who changes operator", "A file that arrives out of order", "Each step needs a retry, an undo or a resume."],
+["Which list says that this customer uses OLT 4, port 7?", "Resource inventory", "Product inventory", "Product catalog", "Customer record in the CRM", "Ports, serials and VLANs are resources."]
+], [
+["Which of these is an OSS job?", "Network inventory", "Monthly invoice", "Customer quote", "Price of a plan", "OSS builds, watches and repairs. The others are BSS."],
+["Which TM Forum result gives shared names for things like customer and product?", "SID", "eTOM", "ODA", "TMF622", "eTOM maps activities. SID defines the words."],
+["Which API carries a customer's product order?", "TMF622", "TMF620", "TMF641", "TMF678", "620 is the catalog, 641 the service order, 678 the bill."],
+["A supplier says they support TMF622. What do you ask next?", "Which version and fields, with a live test", "Whether they also support the Gx interface", "How many towers they have installed", "Nothing, because a standard is enough", "The standard fixes the shape. Meaning still has to be agreed."],
+["A full MVNO, compared with a reseller, usually has...", "its own core and SIMs", "its own radio towers in every city", "no customers of its own", "no need for a host network", "It still uses the host operator's radio."],
+["The catalog and billing both let staff change a plan's price. What is wrong?", "The price has two owners", "The price is stored too safely", "Billing should own every fact", "The catalog can't hold prices", "One fact, one owner. Others read or listen."]
+]);
+
+WORDS.push(...`BSS|Systems for the customer and the money: CRM, catalog, orders, charging, billing.
+OSS|Systems that build, watch and repair the network.
+CDR|Charging data record. One piece of recorded usage.
+Mediation|Collects, checks and converts usage records before billing.
+Rating|Turning usage into a price.
+Proration|Charging only part of a month.
+Dunning|Following up unpaid bills, step by step. Also called collections.
+eTOM|TM Forum's map of the activities an operator does.
+SID|TM Forum's agreed names for things such as customer, product and service.
+ODA|TM Forum's architecture of replaceable components.
+CPQ|Configure, price, quote. Used mostly for business sales.
+MVNO|Sells mobile service on another operator's radio network.
+TAP|File format used between operators to settle roaming usage.
+OFCS|Offline charging system in 4G. Collects records for a later bill.
+Decomposition|Splitting a customer order into service and resource orders.
+Fallout|An order that stops partway and needs help.
+Idempotent|Sent twice, done once.
+Revenue assurance|Comparing used, charged and paid to find lost money.
+TMF622|Product order API.
+TMF641|Service order API.`.split("\n").map(x => x.split("|")));
+WORDS.sort((a, b) => a[0].localeCompare(b[0], "en"));
+
 // Build the flow: why each message can't come earlier, one line per step of the same flow in FLOWS.
 const NEED = Object.fromEntries(Object.entries({
 attach: `This is the first message.
@@ -704,10 +968,55 @@ The MME doesn't know about this phone until it arrives on 4G.
 The AMF hands over the details only when the MME asks.
 The MME needs the phone's details before it can move the session.
 The voice bearer is requested on 4G only after the session has moved.
-The MME must first receive the voice bearer request.`
+The MME must first receive the voice bearer request.`,
+recharge: `This is the first message.
+The recharge system takes a payment only after the customer buys something.
+The pack is added only after the payment is taken.
+The limit clears only when the new pack is in the balance.
+The CHF has no change to report until the limit is cleared.
+The PCF changes its decision only after the CHF tells it about the new status.
+The PCF has nothing new to send until it has made a new decision.
+The SMF raises the speed only after it receives the new policy.
+Packets speed up only after the UPF has the new limit.`,
+bill: `This is the first message.
+The CHF can't price usage that nobody has reported.
+A file can be sent only after the CHF has written the records.
+Mediation can't clean files it hasn't received.
+Billing gets usage only after mediation has cleaned it.
+The period closes at the end of the cycle, once the month's usage has been fed in.
+Rent and tax are added in the bill run, after the period is closed.
+There is no bill to check until everything has been added up.
+Bills are sent only after the samples have been checked.
+The customer pays after receiving the bill.
+The bank can't report a payment that hasn't been made.`,
+order: `This is the first message.
+The address is checked only after a customer asks.
+The service side answers only after it is asked to check.
+An offer is shown only after the address has been found possible.
+The customer orders after seeing an offer.
+An account is created only for a real order.
+There is nothing to deliver until the customer has placed an order.
+The network is configured only when a service order arrives.
+There is no line to test until the network has been configured.
+The service counts as active only after the test has passed.
+The bill starts only after order management hears that the service is active.
+The order is complete only after order management hears that the service is active.`,
+unpaid: `This is the first message.
+Billing first sends a reminder and gives the customer time to pay.
+Nobody is suspended before billing has checked for payments and disputes.
+Order management acts only after billing asks for a suspension.
+The service side writes the bar only after it receives the order.
+The UDM has no change to report until the bar is written in the record.
+The network can't apply a bar that the AMF hasn't heard about.
+In this flow the customer pays only after the service is limited.
+There is nothing to restore until the customer has been suspended and has paid.
+The bar is lifted only after a restore order arrives.
+The record is cleared only after the service side is told to lift the bar.
+The UDM reports the change only after the record is cleared.
+Service returns only after the AMF knows that the bar is gone.`
 }).map(([k, t]) => [k, t.split("\n")]));
 // Steps that may happen in either order, or that repeat. They are never offered against each other.
-const EITHER = { attach: [[10, 11]], volte: [[2, 3], [3, 4, 5], [5, 6]], fupa: [[4, 5]], fupb: [[9, 10]], ftth: [[6, 7], [7, 8]], disc: [[0, 1], [1, 2, 3, 5], [4, 5]], reg5: [[11, 12]], pdu5: [[5, 6, 7, 8]], fallback: [[4, 5]] };
+const EITHER = { order: [[5, 6], [5, 7], [5, 8], [5, 9], [10, 11]], unpaid: [[0, 1], ...[1, 2, 3, 4, 5, 6].map(i => [i, 7])], attach: [[10, 11]], volte: [[2, 3], [3, 4, 5], [5, 6]], fupa: [[4, 5]], fupb: [[9, 10]], ftth: [[6, 7], [7, 8]], disc: [[0, 1], [1, 2, 3, 5], [4, 5]], reg5: [[11, 12]], pdu5: [[5, 6, 7, 8]], fallback: [[4, 5]] };
 const REPEATS = { fupb: [4, 5], disc: [2] };
 
 // Design desk. d: decisions [question, [[choice, 2 strongest / 1 workable / 0 risky, what follows]...]].
@@ -768,7 +1077,7 @@ const DESK = [
   ],
   later: { t: "A digger cuts the fibre between the factory and the city", by: 0, r: ["Running robots keep working on the local UPF and server. Check in advance what new connections need while the central core can't be reached.", "Robots stop safely and wait for three hours. Mr Rao asks why his factory depends on a road 50 km away.", "Everything stops. This was also true on every slow day before it, but now it is visible."] },
   ask: ["Mr Rao asks: my cousin has good WiFi in his factory. Why should I pay for 5G?", "WiFi may well be right for tablets and offices, and you should keep it there. Your robots move across the whole plant, and need a steady response while they move. Licensed 5G gives controlled radio, smooth handover and quality you can put in a contract. But I don't want you to decide on my word. Let us test both in one hall for a month, with your robots, and measure delay and lost connections. If WiFi passes, you save money.", ["I agreed where WiFi is good enough", "I linked 5G to what his robots need", "I proposed a test with his own robots", "I was ready to lose the sale honestly"]] },
-{ t: "One customer, one bill", who: "Vikram, CEO of a growing operator", les: 4,
+{ t: "One customer, one bill", who: "Vikram, CEO of a growing operator", les: 12,
   brief: "We bought a fibre company. Now I have two brands, two apps and two bills for the same family. I want one customer, one bill and one shared data limit by next year.",
   facts: ["Mobile: PCRF, OCS, HSS", "Fibre: BNG, AAA with its own usage counters", "About 300,000 families have both", "Both billing systems are old but working"],
   d: [
