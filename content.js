@@ -603,12 +603,12 @@ The SGW must first hear back from the PGW.
 The MME needs the IP address and tunnel details before it sets up the radio side.
 The eNB has nothing to deliver until the MME sends the Attach Accept.
 The phone can't confirm before it receives the Attach Accept.
-The MME must first learn the eNB's tunnel, which it gets once the radio side is set up.`,
+The MME waits for two things: the eNB's tunnel address and the phone's Attach Complete.`,
 volte: `This is the first message.
 The P-CSCF has nothing to describe until a call has started and the media is agreed.
 The PCRF builds this rule only when the P-CSCF asks.
 The PCRF can't answer a request it hasn't received.
-The PCRF has no rule to push until the P-CSCF has asked for one.
+The PCRF can't push a rule before it has made one.
 The PGW confirms only after it receives the rule.
 The PGW doesn't ask for a voice bearer until it has the rule.
 The SGW can't pass on a request that the PGW hasn't sent yet.
@@ -668,16 +668,16 @@ reg5: `This is the first message.
 The gNB can't forward a request it hasn't received.
 The AMF has nobody to authenticate until the request reaches it.
 The AUSF asks the UDM only after the AMF asks the AUSF.
-The UDM opens the SUCI only when it reaches the home network.
+The UDM can't open the SUCI until the AUSF sends it.
 The UDM must identify the customer before it can build a challenge.
 The AUSF has no challenge to pass on until the UDM supplies one.
 The AMF has no challenge to send yet.
 The SIM can't answer before it receives the challenge.
 The AMF has nothing to confirm until the phone answers.
 Keys are used only after the SIM's answer has been accepted.
-The AMF registers itself only after the phone is proved genuine.
-The AMF asks for access rules only after the phone is authenticated.
-The phone is accepted only after authentication, security and profile are done.`,
+The AMF turns on security with the phone before it registers itself.
+The AMF turns on security with the phone before it asks for access rules.
+The phone is accepted only after authentication, security, profile and any access rules are done.`,
 pdu5: `This is the first message.
 The AMF can't choose an SMF before the phone asks for a session.
 The SMF checks the profile only when a session request reaches it.
@@ -707,7 +707,78 @@ The voice bearer is requested on 4G only after the session has moved.
 The MME must first receive the voice bearer request.`
 }).map(([k, t]) => [k, t.split("\n")]));
 // Steps that may happen in either order, or that repeat. They are never offered against each other.
-const EITHER = { volte: [[3, 4, 5], [5, 6]], fupa: [[4, 5]], fupb: [[9, 10]], ftth: [[6, 7]], disc: [[0, 1], [1, 2, 3]], reg5: [[11, 12]], pdu5: [[5, 6, 7, 8]], fallback: [[4, 5]] };
+const EITHER = { attach: [[10, 11]], volte: [[2, 3], [3, 4, 5], [5, 6]], fupa: [[4, 5]], fupb: [[9, 10]], ftth: [[6, 7], [7, 8]], disc: [[0, 1], [1, 2, 3, 5], [4, 5]], reg5: [[11, 12]], pdu5: [[5, 6, 7, 8]], fallback: [[4, 5]] };
 const REPEATS = { fupb: [4, 5], disc: [2] };
 
-if (typeof module !== "undefined") module.exports = { LESSONS, FLOWS, BREAK, QUIZ, WORDS, PHASES, LAB, NEED, EITHER, REPEATS };
+// Design desk. d: decisions [question, [[choice, 2 strongest / 1 workable / 0 risky, what follows]...]].
+// later: what happens afterwards, decided by the choice in decision `by`: [strongest, workable, risky]. ask: a hard question, a model answer and points to tick.
+const DESK = [
+{ t: "The family plan that never cuts off", who: "Meera, product head of a mobile operator", les: 3,
+  brief: "We want one plan for a family of five: 200 GB shared. At the limit everyone slows to 2 Mbps, and any member can buy a 10 GB booster. Nobody should ever be disconnected.",
+  facts: ["2 million families, 10 million SIMs", "The OCS already holds all balances", "The PCRF has never counted usage", "Launch in four months"],
+  d: [
+    ["Who counts the 200 GB?", [["The OCS, which tells the PCRF over Sy", 2, "The shared balance and boosters already live there. One counter, one owner."], ["The PCRF, using usage reports over Gx", 1, "This suits a simple single-user plan. Here you must build shared balances and boosters in the PCRF as well."], ["Both, so they can check each other", 0, "They drift apart. Customers see one number in the app and feel another in the speed."]]],
+    ["How large is each quota chunk on Gy?", [["Large at first, smaller near the limit", 2, "Light load for most of the month and good accuracy when it matters."], ["A fixed 10 MB all the time", 1, "Accurate, but 200 GB means 20,000 requests per family. The OCS must be sized for that."], ["A fixed 5 GB, so that the OCS stays quiet", 0, "Five phones can hold 25 GB between them. The family looks finished while quota sits unused."]]],
+    ["What does the OCS answer when 200 GB is used?", [["Keep granting, at zero price", 2, "The session lives on while the PCRF lowers the speed."], ["Redirect to a booster page", 1, "Good for selling, but normal browsing stops until they act. That isn't a slowdown."], ["Final unit, then terminate", 0, "Everyone is disconnected at the limit. The PCRF's 2 Mbps rule never gets a chance."]]],
+    ["If the OCS can't be reached, what should the PGW do?", [["Try the second OCS, then allow briefly", 2, "Customers stay online and the lost revenue has a ceiling that the business has approved."], ["Always allow, so that nobody is disturbed", 1, "Customers are happy. But a long failure means free data with no ceiling."], ["Always block at once", 0, "One system failure disconnects 10 million SIMs."]]]
+  ],
+  later: { t: "Diwali night, 9 pm: the main OCS site fails for 40 minutes", by: 3, r: ["Traffic moves to the second OCS. A few sessions run on temporary permission. The news never hears about it.", "Nobody complains, but finance finds 40 minutes of uncounted data and asks who approved that.", "Millions lose data on the busiest night of the year. The regulator asks for a report."] },
+  ask: ["The CFO asks: why should I pay for a second OCS site that does nothing on most days?", "Because the OCS decides whether 10 million SIMs can use data. Without a second site we have two bad choices: block everyone, or give data away without counting. The second site isn't idle: both can share daily traffic, as long as either one can carry the full load alone. Compare its yearly cost with the revenue and penalties of one bad evening.", ["I named the business effect, not only the technical one", "I said what happens without it", "I explained that both sites can share the work", "I offered a number to compare"]] },
+{ t: "Home internet without digging", who: "Imran, regional manager in a small town", les: 4,
+  brief: "Fibre here will take two years. I want to sell 4G home internet from next month. We have coverage everywhere, so let's sell to everyone who asks.",
+  facts: ["Each cell carries about 300 Mbps in the busy hour", "Mobile users already need about 180 Mbps of it", "A home uses about 3 Mbps on average in the busy hour", "These are Imran's figures. A real design uses measured ones"],
+  d: [
+    ["How many homes per cell will you allow at launch?", [["About 30", 2, "300 minus 180 leaves 120 Mbps, which is 40 homes. Holding back a quarter leaves room for growth and bad days."], ["About 40, everything that is spare", 1, "The sum is right, but one popular cricket match uses up the margin you didn't keep."], ["No limit, since coverage is good", 0, "Coverage says a signal exists. It says nothing about spare capacity."]]],
+    ["Where is that limit enforced?", [["In the order check, before the sale", 2, "The customer hears no before paying, and the count is right for each cell."], ["In a monthly report to the sales team", 1, "Better than nothing, but a cell can be oversold within a week."], ["In the PCRF, by slowing everyone down", 0, "The homes are already sold. Now you are managing complaints instead of capacity."]]],
+    ["How do you separate home users from mobile users?", [["Their own APN, with lower priority when busy", 2, "Separate policy, addresses and reports. Mobile users stay protected in the busy hour."], ["The same APN, with a different speed plan for homes", 1, "It works at first. Reporting, priority and later changes become harder."], ["No separation, since a SIM is a SIM", 0, "One home can use what dozens of phones do. Mobile customers pay for it with slow evenings."]]],
+    ["A customer takes the router to a wedding hall in another area. What should happen?", [["Policy checks the location and restricts use", 2, "The cell limit stays true, because homes stay where they were sold."], ["Allow it, and charge extra for use outside the area", 1, "It earns a little, but the crowded cell suffers tonight."], ["Nothing, because it still works", 0, "Your careful count per cell stops meaning anything."]]]
+  ],
+  later: { t: "Three months later, a cricket final fills every screen at 8 pm", by: 0, r: ["Homes stream, phones work, and Imran asks to open the next town.", "Most homes are fine, but a few cells crawl. You add a margin to the rule the next morning.", "Whole areas slow down, for mobile users too. Customers with years of loyalty start to leave."] },
+  ask: ["Imran asks: my rival sells to everyone. Why are you stopping my sales?", "I'm not stopping sales, I'm choosing where they are safe. Each cell has about 120 Mbps spare, and a home needs about 3 Mbps in the busy hour. Beyond that, every new home slows down the ones already paying, and the mobile users too. The order check shows you exactly which cells are open today, and which need more capacity first. That gives you a list for the investment request.", ["I used the numbers for one cell", "I showed who suffers when we oversell", "I gave a way forward, not only a no", "I kept it free of technical terms"]] },
+{ t: "Sixty thousand people, one stadium", who: "Farah, venue partnerships at an operator", les: 4,
+  brief: "Our 4G struggles on match days. The stadium will let us install WiFi. I want our subscribers to move to it without doing anything.",
+  facts: ["60,000 seats", "About 24,000 of our phones expected on WiFi", "Most people arrive within 20 minutes", "Fast upload matters: everyone shares videos"],
+  d: [
+    ["How do subscribers log in?", [["With the SIM, through Passpoint", 2, "Phones join by themselves and the link is encrypted. Exactly what Farah asked for."], ["A portal with a code by SMS", 1, "It works for visitors from other operators. But thousands of codes at once and extra steps mean few will bother."], ["One shared password on the big screen", 0, "No idea who is connected, and anyone can copy the network name."]]],
+    ["Where should the internet traffic leave?", [["Locally, straight to the internet", 2, "Videos take the short way out, and the packet core is spared on its busiest day."], ["Through the ePDG and the packet core", 1, "You keep mobile policy and charging, but all that video now loads the core too."], ["Through the stadium's office connection", 0, "It was sized for tickets and office mail, and it isn't yours to manage."]]],
+    ["What login rate do you size the AAA for?", [["Well above 20 a second, tested with a burst", 2, "24,000 phones in 20 minutes is 20 a second on average. Trains and gates create peaks, and each login takes several messages."], ["20 a second, the calculated average", 1, "The sum is right, but arrivals are never even. The first full train beats it."], ["The daily average of an office with as many people", 0, "A match day isn't a normal day. Logins fail exactly when people arrive."]]],
+    ["What do you use as the customer's identity in reports?", [["The subscriber identity from the login", 2, "It is stable and ties to one customer. Protect it and keep it only as long as needed."], ["The seat number typed by the user", 1, "Interesting for the venue, but people skip it or type anything."], ["The phone's MAC address, since every phone has one", 0, "Phones use random MAC addresses, so one person can look like several."]]]
+  ],
+  later: { t: "Final match: three trains arrive within five minutes", by: 2, r: ["Logins climb, queues stay short, and 4G breathes again.", "Many phones wait or try twice. Retries make the peak worse, then it slowly recovers.", "The AAA is overwhelmed. Phones give up and return to a 4G network that was already full."] },
+  ask: ["Farah asks: why not send WiFi traffic through our core, so that everything looks the same?", "We could, and we would gain the same policy and charging. But on match days most of this traffic is video, and the whole reason for WiFi is to relieve the network. Sending it all back through the core moves the problem instead of solving it. So internet traffic leaves locally, and only services that need the core, such as WiFi calling, go there. If charging by the core becomes a requirement later, we can add it for selected services.", ["I admitted what the other option does well", "I linked my choice to the original goal", "I separated internet traffic from operator services", "I left a path open for later"]] },
+{ t: "Eight in a hundred fail", who: "Anita, head of fibre operations", les: 4,
+  brief: "We activate 1,000 fibre homes a day, and 80 of them fail. The field team blames the network, the network team blames the orders. I just want it fixed.",
+  facts: ["80 failures a day out of 1,000", "Each repeat visit costs about 1,000 rupees", "Order, inventory and network data are in three systems", "Nobody records why an activation failed"],
+  d: [
+    ["What do you do in the first week?", [["Sort one week of failures by the step where they stopped", 2, "560 real cases show the pattern. Now both teams look at the same facts."], ["Interview the most experienced engineers", 1, "Useful clues, but you mostly hear each team's opinion of the other."], ["Buy a new activation system that handles more orders a day", 0, "A faster system will repeat the same wrong data faster."]]],
+    ["Most failures turn out to be a wrong ONT serial number. What is the best fix?", [["The installer scans it on site into the order", 2, "The true serial is captured where it is certain, at the moment it matters."], ["A daily report of mismatches to correct by hand", 1, "It finds the errors, but a day late. The customer has already waited."], ["Let the OLT accept any serial number", 0, "It hides the error and lets unknown devices onto the network."]]],
+    ["Inventory says a splitter port is free, but it is in use. Which system should be believed?", [["The network, with differences checked regularly", 2, "Inventory is a picture of the network. Compare them often and correct the picture."], ["Inventory, since all planning and new orders depend on it", 1, "Planning needs it to be right, but trusting it without checks caused this problem."], ["Whichever team shouts first", 0, "That is today's process. It gives you 80 failures a day."]]],
+    ["What should happen when an activation fails halfway?", [["Show the failed step and undo or resume safely", 2, "The next person knows where to start, and nothing half-built is left behind."], ["Restart the whole order from the beginning", 1, "Sometimes it works, but it can reserve a second port and leave the first one blocked."], ["Mark it complete and let support handle it", 0, "Billing starts for a service that doesn't work. Trust is gone on the first day."]]]
+  ],
+  later: { t: "Two months later Anita opens the failure report", by: 1, r: ["Serial number failures have almost disappeared. The report now shows the next problem, and both teams work on it together.", "Errors are found every day and corrected every day. The team is busy, but the number barely moves.", "Failures look low. Then security finds devices on the network that nobody ordered."] },
+  ask: ["Anita's director asks: what does this cost us, and when will I see a result?", "Eighty failures a day at about 1,000 rupees each is around 80,000 rupees a day, before counting unhappy customers. The first result comes in one week: a list of where activations stop. The scan at installation targets the biggest cause first. I suggest one city as a trial, with one number to watch: the share of homes activated on the first visit. If it doesn't improve there, we stop before spending more.", ["I turned failures into money", "I named one number to watch", "I proposed a small trial first", "I said when we would stop"]] },
+{ t: "The factory that wants its own 5G", who: "Mr Rao, plant director", les: 8,
+  brief: "We are adding 200 moving robots. Everyone tells me I need a 5G slice. Safety stops must never wait, and our production data must not leave the site.",
+  facts: ["Robots need an answer within about 20 ms", "The operator's central core is 1,000 km away", "The operator runs NSA today and plans SA", "Mr Rao wants a contract with penalties"],
+  d: [
+    ["Where should the UPF be?", [["At the factory, with the robot server on site", 2, "Data stays local, and distance adds almost nothing to the delay."], ["In the nearest big city, 200 km away", 1, "Fibre adds only about 2 ms. But the data leaves the site, so this works only if Mr Rao agrees to change that rule."], ["In the central core, 1,000 km away", 0, "Distance alone uses 10 of your 20 ms, before radio and routers. And the data leaves the site."]]],
+    ["The operator offers a slice on today's NSA network. What do you say?", [["Plan it on SA, and prove the site first", 2, "5G slicing needs the 5G core. A trial shows real delay and coverage before any promise."], ["Start with a separate APN and QoS until SA is ready", 1, "An honest step to begin with, but be clear about what it can't guarantee."], ["Accept, since NSA already shows 5G", 0, "The core is still 4G. The word on the phone isn't a slice."]]],
+    ["How do you handle the safety stop?", [["Keep it independent of the network", 2, "A robot must stop safely by itself when the signal is lost. The network improves work, it doesn't carry safety alone."], ["Two separate radio paths to every robot", 1, "It lowers the risk, but both can still fail together. Safety needs a local answer too."], ["Send it over the slice with top priority", 0, "Priority shortens the queue. It can't help when there is no signal at all."]]],
+    ["What do you promise in the contract?", [["Measured delay and availability at agreed points", 2, "Both sides can see the same numbers, so a penalty is fair and provable."], ["Average speed over each month", 1, "Easy to measure, but a robot doesn't care about the monthly average."], ["The best possible service at all times", 0, "Nobody can measure it, so nobody can keep it or claim it."]]]
+  ],
+  later: { t: "A digger cuts the fibre between the factory and the city", by: 0, r: ["Running robots keep working on the local UPF and server. Check in advance what new connections need while the central core can't be reached.", "Robots stop safely and wait for three hours. Mr Rao asks why his factory depends on a road 50 km away.", "Everything stops. This was also true on every slow day before it, but now it is visible."] },
+  ask: ["Mr Rao asks: my cousin has good WiFi in his factory. Why should I pay for 5G?", "WiFi may well be right for tablets and offices, and you should keep it there. Your robots move across the whole plant, and need a steady response while they move. Licensed 5G gives controlled radio, smooth handover and quality you can put in a contract. But I don't want you to decide on my word. Let us test both in one hall for a month, with your robots, and measure delay and lost connections. If WiFi passes, you save money.", ["I agreed where WiFi is good enough", "I linked 5G to what his robots need", "I proposed a test with his own robots", "I was ready to lose the sale honestly"]] },
+{ t: "One customer, one bill", who: "Vikram, CEO of a growing operator", les: 4,
+  brief: "We bought a fibre company. Now I have two brands, two apps and two bills for the same family. I want one customer, one bill and one shared data limit by next year.",
+  facts: ["Mobile: PCRF, OCS, HSS", "Fibre: BNG, AAA with its own usage counters", "About 300,000 families have both", "Both billing systems are old but working"],
+  d: [
+    ["What do you unify first?", [["The customer record: who is the same person", 2, "Bill, app and limit all depend on it. Without it you may join the wrong families."], ["The app, so people see progress", 1, "A quick visible win, but behind it there are still two customers with two truths."], ["The core networks, for a clean start", 0, "The most expensive and risky part, and the customer sees nothing for years."]]],
+    ["Who owns the shared data limit?", [["One charging system for both networks", 2, "One balance, one owner. The networks report use and receive decisions."], ["Each network keeps half of the limit", 1, "Simple to build. But a family with fibre left can be slowed on mobile, and that isn't one limit."], ["Both count, and compare every night", 0, "By morning a family can be far over the limit, and nobody knows whose number is right."]]],
+    ["At the limit, how is the speed lowered on both?", [["Each network uses its own method, on one decision", 2, "The PCRF sends RAR to the PGW, the AAA sends CoA to the BNG. Two hands, one brain."], ["Only mobile is slowed for now", 1, "An honest first release, if the product terms say so clearly."], ["Replace the BNG, so that both use Gx", 0, "A large network project just to change one message."]]],
+    ["How do you move 300,000 families to one bill?", [["In groups, comparing old and new bills first", 2, "Errors show up on paper, not in the customer's bank account."], ["New customers first, old ones later", 1, "Safe and quick to start, but the families Vikram cares about wait longest."], ["All in one night, to finish quickly", 0, "One wrong rule becomes 300,000 wrong bills in a single morning."]]]
+  ],
+  later: { t: "The first month of the shared limit", by: 1, r: ["A family streams on fibre and mobile, reaches the limit once, and both slow down together. The app shows the same number.", "Support explains all week why there is data left on one side and none on the other.", "The two numbers disagree for thousands of families. Refunds cost more than the project saved."] },
+  ask: ["Vikram asks: why can't I have it all in six months?", "You can have something real in six months: one customer record, one app view and one bill for a first group of families. The shared limit follows, because it needs one owner for the balance and both networks connected to it. Moving everyone at once would put 300,000 bills at risk to save a few months. I suggest three releases, each useful by itself, and you decide after each one whether to continue.", ["I offered something real within his time", "I said what comes later, and why", "I named the risk in customer terms", "I gave him decision points"]] }
+];
+
+if (typeof module !== "undefined") module.exports = { LESSONS, FLOWS, BREAK, QUIZ, WORDS, PHASES, LAB, NEED, EITHER, REPEATS, DESK };
