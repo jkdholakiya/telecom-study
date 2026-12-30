@@ -159,7 +159,7 @@ function seq(f, at) {
 const DAY = 864e5, stepText = (f, i) => { const [a, b, l] = f.st[i]; return a === b ? esc(f.n[a]) + ": " + l : esc(f.n[a]) + " to " + esc(f.n[b]) + ": " + l; };
 const mixed = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function choices(k, at) { // the right step and two others that can't come now
-  const f = FLOWS[k], ok = i => stepText(f, i) !== stepText(f, at) && !(EITHER[k] || []).some(g => g.includes(i) && g.includes(at)), all = f.st.map((_, i) => i).filter(ok), out = [];
+  const f = FLOWS[k], ok = i => stepText(f, i) !== stepText(f, at) && (i < at || !(EITHER[k] || []).some(g => g.includes(i) && g.includes(at))), all = f.st.map((_, i) => i).filter(ok), out = [];
   const take = l => { for (const i of l) if (out.length < 2 && !out.some(j => stepText(f, j) === stepText(f, i))) out.push(i); };
   take(mixed(all.filter(i => i > at && i <= at + 6))); take(all.filter(i => i > at + 6)); take(mixed(all.filter(i => i < at && !(REPEATS[k] || []).includes(i))));
   return mixed([at, ...out]); }

@@ -1051,6 +1051,207 @@ Service impact|Which customers a fault affects, and how much.
 TMF621|Trouble ticket API.`.split("\n").map(x => x.split("|")));
 WORDS.sort((a, b) => a[0].localeCompare(b[0], "en"));
 
+// Phase 5: convergence and the architect's craft
+LESSONS.push(
+{ ph: 5, t: "One customer, many networks", s: "Convergence of identity, balance, policy", flow: "shared", parts: [
+  { t: "One person, five names",
+    scene: "At home she is Mummy, at work Mrs Shah, at the bank an account number, at the gym card 4471. If the four places ever need to help her together, someone must know that they are all the same person.",
+    pic: { h: 250, n: { p: [270, 125, "One customer", "h"], a: [75, 25, "SIM: IMSI, SUPI"], b: [75, 90, "Phone number"], c: [75, 155, "Fibre: line ID"], d: [75, 220, "WiFi: user name"] }, l: [["a", "p"], ["b", "p"], ["c", "p"], ["d", "p"]] },
+    body: "<p>Each network knows the customer by its own name. Convergence starts with a table that links them:</p><table><tr><th>Where</th><th>Name used</th></tr><tr><td>Mobile</td><td>SUPI (the IMSI), and the phone number</td></tr><tr><td>Fibre</td><td>Line ID, ONT serial, login name</td></tr><tr><td>WiFi</td><td>SIM identity, or a user name</td></tr><tr><td>BSS</td><td>Customer and account number</td></tr></table><p>A <b>family</b> adds one more level: several people, one payer, one shared limit.</p>",
+    fail: "Matching by name and address joins two people called R. Patel in the same building. One of them now sees the other's bill.",
+    note: "Link the names first. Everything else builds on it." },
+  { t: "One decision, many hands",
+    scene: "The captain says: defend. The bowler, the keeper and the fielders each do something different. Nobody asks the keeper to bowl.",
+    pic: { h: 215, n: { a: [170, 28, "Limit reached", "h"], b: [70, 105, "PCF"], c: [270, 105, "AAA"], d: [70, 185, "SMF, UPF: rule"], e: [270, 185, "BNG: CoA"] }, l: [["a", "b"], ["a", "c"], ["b", "d"], ["c", "e"]] },
+    body: "<p>You don't need one protocol everywhere. You need <b>one decision</b>, carried out by each network in its own way.</p><ul><li>Mobile: CHF to PCF to SMF to UPF</li><li>Fibre: CHF, or a policy layer, to AAA to BNG</li></ul><p>The plan should say <b>what</b> the customer gets at the limit. The networks decide <b>how</b>.</p>",
+    arch: "Describe the product without node names first: at the limit, 2 Mbps on every access within one minute. Then map it. If the text already says CoA, you've started in the wrong place.",
+    note: "One brain, several hands, each with its own tool." },
+  { t: "WiFi that enters the 5G core",
+    scene: "The office has a main gate and a side gate. Both have a guard with the same visitor list. It doesn't matter which one you use.",
+    pic: { h: 215, n: { a: [70, 35, "5G radio"], b: [70, 105, "Untrusted WiFi"], c: [70, 175, "Trusted WiFi"], n: [195, 105, "N3IWF"], t: [195, 175, "TNGF"], m: [295, 105, "AMF", "h"] }, l: [["a", "m"], ["b", "n"], ["n", "m"], ["c", "t"], ["t", "m"]] },
+    body: "<p>In 4G, WiFi came in through the ePDG or TWAG, beside the radio. The 5G core accepts other access types more directly:</p><ul><li><b>N3IWF</b> for WiFi that the operator doesn't trust. The phone builds an encrypted tunnel to it, as it did to the ePDG</li><li><b>TNGF</b> for trusted WiFi</li></ul><p>Both speak N2 and N3 to the core, as a gNB does. So the same AMF, SMF and PCF can serve the phone.</p>",
+    arch: "The standard allows it. Whether phones on sale support it is a separate question, so ask for a list of tested devices.",
+    note: "Another gate, the same guard." },
+  { t: "Fibre that enters the 5G core",
+    scene: "A family business has two shops with two cash books. You can compare the books every night, or put both shops on one till. The till is better, but someone has to close each shop for a day.",
+    pic: { h: 190, n: { a: [60, 45, "Home router"], b: [175, 45, "BNG + AAA"], c: [290, 45, "Internet"], d: [60, 145, "Home router"], e: [175, 145, "W-AGF", "h"], f: [290, 145, "5G core", "h"] }, l: [["a", "b"], ["b", "c"], ["d", "e"], ["e", "f"]] },
+    body: "<p>3GPP and the Broadband Forum defined <b>wireline access to the 5G core</b>. A gateway, the <b>W-AGF</b>, connects fixed lines to the AMF (N2) and the UPF (N3), as a gNB does.</p><table><tr><th>Path</th><th>Good when</th></tr><tr><td>Keep BNG and AAA, join only the BSS</td><td>The BNG is healthy and you need results soon</td></tr><tr><td>W-AGF and one core</td><td>The BNG is near its end, and one policy system saves real cost</td></tr></table><p>The router can be a normal one, or a <b>5G-RG</b> that speaks to the 5G core itself.</p>",
+    arch: "Customers buy one bill and one limit. They never ask for one core. Do it for cost and simplicity, not as a feature.",
+    note: "Join the money first. Join the cores when the old one is due." },
+  { t: "Using both at the same time",
+    scene: "Two taps fill one bucket. If one runs dry, the other continues. If you need water fast, you open both.",
+    pic: { h: 170, n: { p: [45, 85, "Phone"], a: [160, 35, "5G"], b: [160, 135, "WiFi"], u: [285, 85, "Same UPF", "h"] }, l: [["p", "a"], ["p", "b"], ["a", "u"], ["b", "u"]] },
+    body: "<p><b>ATSSS</b> lets one session use 5G and WiFi together. The letters stand for three things:</p><ul><li><b>Steering</b>: choose the better path for new traffic</li><li><b>Switching</b>: move traffic without breaking it</li><li><b>Splitting</b>: use both paths at once</li></ul><p>It needs support in the phone or router and in the core. Both paths must enter the 5G core, so fibre needs a W-AGF. With a separate BNG, the router can still switch to 5G, but the IP address changes and calls may drop. When that is in place, the story is easy to sell: the fibre is cut, and the video call continues.</p>",
+    note: "Steer, switch, split: two paths, one session." },
+  { t: "The convergence ladder",
+    scene: "Nobody jumps to the fifth floor. And if the lift stops at the third, you still have a good view.",
+    pic: { h: 285, n: { a: [170, 262, "1  One customer record"], b: [170, 204, "2  One bill"], c: [170, 146, "3  One shared balance", "h"], d: [170, 88, "4  One policy decision"], e: [170, 30, "5  One core"] }, l: [["a", "b"], ["b", "c"], ["c", "d"], ["d", "e"]] },
+    body: "<p>Each step is useful even if you stop there:</p><ol><li><b>Record</b>: care sees everything the family has</li><li><b>Bill</b>: one payment, one discount</li><li><b>Balance</b>: one limit across fibre and mobile</li><li><b>Policy</b>: the same treatment on every access</li><li><b>Core</b>: fewer systems to run</li></ol><p>The customer feels steps 1 to 4. The operator's cost feels step 5.</p>",
+    arch: "For each step write the benefit, the cost and the way back. A plan that pays only at step 5 will be stopped at step 2.",
+    note: "Climb one step at a time, and earn on each one." }
+]},
+{ ph: 5, t: "Sizing it, and surviving", s: "Load, redundancy, failure rules, security", flow: "failover", parts: [
+  { t: "From customers to messages per second",
+    scene: "A caterer doesn't ask how many people live in the city. They ask how many will eat between 1 and 2 o'clock, and how many rotis each will take.",
+    pic: { h: 235, n: { a: [170, 25, "Active sessions in the busy hour"], b: [170, 85, "x exchanges per session"], c: [170, 145, "/ 3600 seconds"], d: [170, 205, "x headroom = size", "h"] }, l: [["a", "b"], ["b", "c"], ["c", "d"]] },
+    body: "<p>Example for Gx. In the busy hour there are 30 lakh sessions, and each makes 2 request-answer exchanges:</p><table><tr><td>3,000,000 x 2</td><td>6,000,000 an hour</td></tr><tr><td>/ 3600</td><td>about 1,670 a second</td></tr><tr><td>x 1.5 headroom</td><td><b>about 2,500 a second</b></td></tr></table><p>The most uncertain number is the 2. It depends on triggers, such as location changes. Measure it in your own network. Don't take it from a brochure.</p>",
+    arch: "Show your sum with every assumption written beside it. A customer can correct an assumption. They can't correct a bare number.",
+    note: "Busy hour, exchanges, seconds, headroom." },
+  { t: "The return rush",
+    scene: "The cinema has five doors and works well all evening. Then the film ends, and everyone wants to leave in the same three minutes.",
+    pic: { h: 170, n: { a: [85, 40, "All at once"], b: [85, 130, "Spread over an hour"], c: [255, 40, "1,670 devices a second"], d: [255, 130, "280 devices a second", "h"] }, l: [["a", "c"], ["b", "d"]] },
+    body: "<p>After a failure, all devices come back together. If 10 lakh devices return in 10 minutes, that is about <b>1,670 a second</b>. Each one needs several messages to the HSS, PCRF and AAA. Spread over an hour it's only about 280.</p><p>Ways to protect the core:</p><ul><li>Devices wait a <b>random time</b> before trying again</li><li>Systems accept only what they can handle, and refuse the rest <b>quickly</b></li><li>Traffic returns in steps, not all at once</li></ul>",
+    fail: "A slow answer is worse than a quick refusal. Devices repeat the request, and the load doubles while nothing gets done.",
+    note: "Size for the return, not only for the evening." },
+  { t: "Two sites are not double",
+    scene: "Two brothers carry a sofa. If each uses 60% of his strength and one lets go, the other needs 120%. The sofa falls.",
+    pic: { h: 190, n: { a: [80, 40, "Site A: 60%"], b: [80, 140, "Site B: 60%"], c: [240, 40, "A fails"], d: [240, 140, "B needs 120%", "h"] }, l: [["a", "c"], ["b", "d"], ["c", "d"]] },
+    body: "<p>With two sites that share the work, each must stay <b>below 50%</b>. Otherwise the second one falls after the first.</p><p>With three sites, each can go up to about 66%, because two others take the load. That uses hardware better, but costs one more site.</p><p>Redundancy is real only if the sites don't share power, a fibre route, a software fault or the same administrator's mistake.</p>",
+    arch: "Watch the growth. A design that was safe at 45% in year one isn't safe at 55% in year two, and nothing will turn red to tell you.",
+    note: "Two sites: under half each. Check it every quarter." },
+  { t: "Decide the failure before it happens",
+    scene: "A lift that loses power can stop where it is, or go gently to the ground floor. Someone chose that years before, at a desk, and not in the dark.",
+    pic: { h: 190, n: { a: [80, 95, "No answer", "h"], b: [240, 35, "Continue, with a limit"], c: [240, 95, "Use a local rule"], d: [240, 155, "Refuse"] }, l: [["a", "b"], ["a", "c"], ["a", "d"]] },
+    body: "<table><tr><th>What can't be reached</th><th>A common choice</th></tr><tr><td>Policy (PCRF, PCF)</td><td>A default local rule</td></tr><tr><td>Charging (OCS, CHF)</td><td>Continue for a limited time or amount</td></tr><tr><td>Identity (HSS, UDM, AAA)</td><td>Refuse new logins, keep existing sessions</td></tr></table><p>These are <b>business decisions</b> with a technical switch. Being generous costs money. Being strict costs customers. The architect prepares the choice, and the business signs it.</p>",
+    arch: "Put this table in every design. Then test it once a year in the real network, at a quiet hour, with the team watching.",
+    note: "Continue, local rule, or refuse. Choose it in daylight." },
+  { t: "Where the memory lives",
+    scene: "One waiter keeps all orders in his head. If he goes home, dinner is lost. Another writes them on the kitchen board, so any waiter can continue.",
+    pic: { h: 190, n: { a: [70, 45, "PCF 1"], b: [170, 45, "PCF 2"], c: [270, 45, "PCF 3"], d: [170, 145, "Shared session data", "h"] }, l: [["a", "d"], ["b", "d"], ["c", "d"]] },
+    body: "<p><b>State</b> is what a system remembers about running sessions. If it lives inside one server, it dies with that server.</p><p>A modern design keeps it in a shared, copied store, so any instance can continue. In 5G this role belongs to the <b>UDSF</b>, or to a store from the supplier.</p><p>Two questions for every system:</p><ul><li><b>RTO</b>: how long may it be away?</li><li><b>RPO</b>: how much recent data may be lost?</li></ul><p>For a balance, losing even one minute means real money. For statistics, an hour may be fine.</p>",
+    note: "Keep state outside the server. RTO is time, RPO is data." },
+  { t: "Locks on every door",
+    scene: "The building has a strong front gate, but the back door is open for the milkman. Thieves don't choose the strong gate.",
+    pic: { h: 235, n: { a: [170, 25, "Partners and roaming"], b: [170, 85, "Between core functions"], c: [170, 145, "Administrators", "h"], d: [170, 205, "Customer data"] }, l: [] },
+    body: "<ul><li><b>Partners</b>: filter signalling from outside. A Diameter firewall in 4G, the SEPP in 5G</li><li><b>Inside the core</b>: encrypt with TLS and check permission with tokens. The inside isn't automatically safe</li><li><b>Administrators</b>: personal accounts, two-step login, and a record of every action</li><li><b>Data</b>: keep only what is needed, for as long as the law and the business require. Mask identities in logs that are shared</li></ul>",
+    arch: "Ask in every review: who can see one customer's location or browsing records today, and would we know if they looked?",
+    note: "Partners, inside, administrators, data. Check all four." }
+]},
+{ ph: 5, t: "From a request to a proposal", s: "Requirements, options, decisions, cost", flow: "cutover", parts: [
+  { t: "The need behind the request",
+    scene: "A man asks the shop for a drill. He doesn't want a drill. He wants a shelf on the wall by Sunday, because his mother is coming.",
+    pic: { h: 235, n: { a: [170, 25, "We want a 5G slice"], b: [170, 85, "Why? Robots stop working"], c: [170, 145, "Why? WiFi loses them"], d: [170, 205, "Need: steady coverage", "h"] }, l: [["a", "b"], ["b", "c"], ["c", "d"]] },
+    body: "<p>Customers often bring a solution instead of a problem. Good first questions:</p><ul><li>What happens today that shouldn't?</li><li>Who feels it, and what does it cost?</li><li>What would be better in six months, and how would we see it?</li><li>What has already been tried?</li></ul><p>Then say it back in one sentence. When the customer answers yes, exactly, you may start designing.</p>",
+    arch: "Write that sentence at the top of page one. When the discussion gets lost in month four, it will bring everyone back.",
+    note: "Ask why until you find something that hurts." },
+  { t: "Words you can test",
+    scene: "Come early means 9 o'clock to one person and 11 to another. Come at 9:15 needs no discussion afterwards.",
+    pic: { h: 170, n: { a: [70, 40, "It must be fast"], b: [70, 130, "Always available"], c: [245, 40, "95% within 200 ms", "h"], d: [245, 130, "99.95% a month", "h"] }, l: [["a", "c"], ["b", "d"]] },
+    body: "<p>There are two kinds of requirement:</p><ul><li><b>Functional</b>: what it does. A member can buy a booster</li><li><b>Quality</b>: how well. Speed, availability, capacity, security, time to recover</li></ul><p>Projects often fail on the second kind, because nobody wrote it down. A testable one has a <b>number, a condition and a place</b>:</p><p>95% of policy answers within 200 ms, at 2,500 a second, measured at the PGW.</p>",
+    fail: "Real time, scalable, user-friendly: three words that can mean anything and will be argued about on delivery day.",
+    note: "Number, condition, place. Then it can be tested." },
+  { t: "Three options, one recommendation",
+    scene: "A good doctor doesn't list twelve treatments and leave. They say: there are three ways, here is what each costs you, and in your place I'd choose this one.",
+    pic: { h: 190, n: { a: [90, 35, "A  Change nothing"], b: [90, 95, "B  Extend what exists", "h"], c: [90, 155, "C  Replace it"], d: [270, 95, "Recommend one"] }, l: [["a", "d"], ["b", "d"], ["c", "d"]] },
+    body: "<p>Compare options by what the customer cares about, usually four or five things: benefit, cost over five years, time, risk, and the way back.</p><ul><li>Always include <b>change nothing</b>. It has a cost too</li><li>Every option must be one that you could really build. A fake option is noticed, and costs trust</li><li>Say clearly when your recommendation would be <b>wrong</b></li></ul>",
+    arch: "The last point is the strongest one in the room: if you expect more than 50 lakh customers within two years, choose C instead.",
+    note: "Three honest options, one clear choice, and when it would change." },
+  { t: "Write down why",
+    scene: "A house has a step in a strange place, and everyone trips on it. One day someone removes it, and rain comes in. The builder knew. He never wrote it down.",
+    pic: { h: 235, n: { a: [170, 25, "Situation"], b: [170, 85, "Decision", "h"], c: [170, 145, "Reason, and what we refused"], d: [170, 205, "What it costs us"] }, l: [["a", "b"], ["b", "c"], ["c", "d"]] },
+    body: "<p>A <b>decision record</b> is half a page:</p><ul><li><b>Situation</b>: the shared limit needs one owner</li><li><b>Decision</b>: the charging system owns it, not the PCRF</li><li><b>Reason</b>: boosters and family balances are already there</li><li><b>Refused</b>: counting in both, because the numbers drift apart</li><li><b>Price</b>: every fibre session now depends on the charging system, so it needs two sites</li></ul><p>Ten of these explain a design better than a hundred slides.</p>",
+    arch: "Never leave out the price. A decision without a disadvantage is either obvious or not understood.",
+    note: "Situation, decision, reason, refused, price." },
+  { t: "What it really costs",
+    scene: "The cheap printer costs 3,000 rupees. The ink costs 1,500 every two months. After a year, the expensive printer next to it was the cheap one.",
+    pic: { h: 190, n: { a: [80, 40, "A: low price"], b: [80, 140, "B: high price"], c: [245, 40, "7 crore in 5 years"], d: [245, 140, "6 crore in 5 years", "h"] }, l: [["a", "c"], ["b", "d"]] },
+    body: "<table><tr><th></th><th>A</th><th>B</th></tr><tr><td>To buy</td><td>2 crore</td><td>4 crore</td></tr><tr><td>Each year</td><td>1 crore</td><td>40 lakh</td></tr><tr><td><b>5 years</b></td><td><b>7 crore</b></td><td><b>6 crore</b></td></tr></table><p>Look for costs that hide: integration, moving the data, training, the second site, test systems, price per customer as you grow, and <b>leaving</b> the supplier one day.</p>",
+    arch: "Ask what happens to the price when customers double. Some licences are cheap exactly until you succeed.",
+    note: "Buy, run, grow, leave. Add all four." },
+  { t: "Three listeners, and your capstone",
+    scene: "You tell the same holiday to your mother, your boss and your best friend. Same trip, three stories, and none of them is a lie.",
+    pic: { h: 190, n: { a: [80, 35, "CEO"], b: [80, 95, "Product head"], c: [80, 155, "Engineers"], x: [240, 35, "Money, risk, date"], y: [240, 95, "What customers feel"], z: [240, 155, "Flows and failures"] }, l: [["a", "x"], ["b", "y"], ["c", "z"]] },
+    body: "<p>Start with the conclusion, then the reason, then the proof. For a CEO, one page and one picture. For engineers, the failure cases.</p><p><b>Your capstone:</b> an operator with mobile, fibre and WiFi wants one customer, one bill and one shared limit. Prepare:</p><ol><li>The need in one sentence</li><li>One picture of the whole solution</li><li>Three flows, one of them a failure</li><li>A sizing sum with assumptions</li><li>Five decision records</li><li>A plan in steps, with a way back</li></ol>",
+    arch: "You've practised every piece in this app. Do a rough version in one weekend. A rough whole teaches more than a perfect half.",
+    note: "Conclusion first. Then defend it." }
+]});
+
+Object.assign(FLOWS, {
+shared: { t: "One limit slows fibre and mobile", s: "One balance, two networks", n: ["UPF", "SMF", "PCF", "CHF", "AAA", "BNG", "App"], st: [
+  [1, 3, "Mobile usage", "N40", "The family's phones report their usage."],
+  [5, 4, "Fibre usage", "Accounting", "The BNG sends a regular usage update for the home line.", "Updates come only once an hour: the family can go far over the limit before anyone knows."],
+  [4, 3, "Fibre usage", "Charging API", "The AAA side passes it to the one place that owns the balance."],
+  [3, 3, "Limit reached", "Inside the CHF", "Both are taken from the same balance. Now it is used up."],
+  [3, 2, "Limit reached", "N28", "The PCF hears it, for the mobile side.", "The PCF isn't subscribed to this shared counter: fibre slows down, and mobile stays fast."],
+  [2, 1, "Slow rule", "N7", "The PCF sends the 2 Mbps rule for each active phone."],
+  [1, 0, "2 Mbps", "N4", "The phones are slowed, without losing their sessions."],
+  [3, 4, "Limit reached", "Charging API", "The same news goes to the fibre side."],
+  [4, 5, "New speed", "CoA", "The AAA asks the BNG to change the running session.", "The AAA uses an old session ID and gets a NAK: mobile slows down, and fibre stays fast."],
+  [5, 4, "CoA-ACK", "CoA", "The home line is slowed. Both networks now agree."],
+  [3, 6, "Tell the family", "Notification", "One message, one number, and a button for a booster."]
+]},
+failover: { t: "A PCRF fails, and comes back", s: "The DRA protects both moments", n: ["PGW", "DRA", "PCRF A", "PCRF B", "Monitor"], st: [
+  [0, 1, "CCR-I", "Gx", "A new session needs policy."],
+  [1, 2, "CCR-I", "Gx", "It is this server's turn, so the DRA forwards the request to A."],
+  [1, 1, "No answer", "Timer", "The waiting time ends without an answer."],
+  [1, 2, "Are you there?", "DWR", "The DRA sends a watchdog message to A, and hears nothing.", "The watchdog timer is far too long. For minutes, half of all new sessions wait for a dead server."],
+  [1, 1, "Mark A as down", "Routing table", "From now on, A gets no traffic."],
+  [1, 3, "CCR-I again", "Gx, T flag", "The waiting request goes to B, marked as a possible repeat. Many DRAs do this as soon as the waiting time ends.", "B was already at 60% load. It now gets everything, and slows down too."],
+  [3, 1, "CCA-I", "Gx", "B answers with the policy."],
+  [1, 0, "CCA-I", "Gx", "The customer noticed only a short delay."],
+  [1, 4, "A is lost", "Alarm", "People are told, while the service continues."],
+  [2, 1, "I am back", "CER / CEA", "A has restarted. The connection is set up again, and A must answer a few watchdogs before it gets traffic."],
+  [1, 2, "A small share", "Gx", "The DRA gives A a few new sessions first.", "A gets its full share at once, with an empty memory, and falls over again."],
+  [1, 2, "Normal share", "Gx", "A is stable, so the load is shared again."]
+]},
+cutover: { t: "Moving families to one bill", s: "In groups, with proof and a way back", n: ["Architect", "Old", "New", "Compare", "Family"], st: [
+  [1, 2, "Copy group 1", "Data copy", "A small, simple group first. The old system still owns everything."],
+  [2, 2, "Make test bills", "Bill run", "The new system calculates last month again. Nobody receives these."],
+  [1, 3, "Old bills", "Report", "The real bills from last month."],
+  [2, 3, "New bills", "Report", "The test bills for the same month and the same families."],
+  [3, 3, "Compare all", "Comparison", "Every bill is compared, not a sample.", "Only the totals are compared. Two opposite errors cancel each other, and nobody sees them."],
+  [3, 0, "14 differences", "Report", "Each difference needs a reason. Sometimes the old bill was wrong."],
+  [0, 2, "Fix the rule", "Change", "The rule is corrected, not the 14 bills.", "The bills are corrected by hand. The next group has 1,400 of the same error."],
+  [2, 3, "New test bills", "Report", "The same month is calculated again."],
+  [3, 0, "All explained", "Report", "Every remaining difference is understood and approved."],
+  [0, 4, "What changes", "Letter or app", "Families hear what is new, from when, and whom to ask."],
+  [1, 2, "Hand over", "Switch", "The new system becomes the owner for this group. The old data stays readable.", "Both systems stay active for the same family, so they get two bills."],
+  [2, 4, "First real bill", "Email or app", "One family, one bill."],
+  [0, 0, "Go on or stop?", "Decision", "Complaints and errors are counted before the next group moves."]
+]}});
+
+BREAK.push(
+["DRA", "4G", "c", "Their data continues. But policy and charging messages can't travel, so when quota runs out, the failure rule decides.", "If the nodes have no second DRA to use, new sessions can't get policy, and logins can't reach the HSS.", "At least two DRAs in different places, each node connected to both, and each one able to carry everything."],
+["A whole core site", "4G and 5G", "d", "Sessions whose PGW or UPF was in that site drop, because their IP address lived there.", "Devices connect again through the other site, all in the same few minutes.", "A second site under half load, limits on how fast devices return, address pools for both groups, and a rehearsal every year."]);
+
+QUIZ.push([
+["What should a convergence project build first?", "A link between the customer's identities", "One core network for fibre and mobile", "One router model for all of the homes", "A new app with a better design", "Bill, balance and policy all need to know who is who."],
+["At the shared limit, how are fibre and mobile slowed?", "Each in its own way, on one decision", "Both through a Gx message to the BNG", "Both through a CoA message to the SMF", "Only by restarting both connections", "One brain, several hands."],
+["Which function brings untrusted WiFi into the 5G core?", "N3IWF", "NRF", "W-AGF", "SEPP", "The phone builds an encrypted tunnel to it, as it did to the ePDG."],
+["What does the W-AGF connect to the 5G core?", "Fixed lines", "Roaming partners", "Billing systems", "Base stations", "It is the gateway for wireline access."],
+["A session moves from WiFi to 5G without breaking. Which ATSSS word is that?", "Switching", "Splitting", "Slicing", "Sizing", "Steering chooses for new traffic, switching moves it, splitting uses both."],
+["The BNG works well and has years left. What is a sensible path?", "Join the BSS and keep the BNG", "Replace the BNG in the first month", "Move mobile users onto the BNG", "Wait until the BNG breaks down", "The customer gains one bill and one limit without touching the network."]
+], [
+["1,800,000 sessions in the busy hour, 2 exchanges each. How many a second?", "1,000", "500", "3,600", "60,000", "3,600,000 / 3,600 = 1,000, before headroom."],
+["Two sites share the load, each at 60%. One fails. What happens?", "The other one is overloaded", "Nothing, since there are two", "The load drops by one half", "Each session gets faster", "It would need 120%."],
+["Why should devices wait a random time before trying again?", "To spread the load after a failure", "To save battery during the night", "To hide their identity from others", "To get a better IP address", "Otherwise everyone returns in the same minute."],
+["Who should decide whether data continues when charging is down?", "The business, prepared by the architect", "The engineer who is on duty that night", "The supplier of the charging system", "The customer, in the app's settings", "It is a choice between lost revenue and lost customers."],
+["What does RPO describe?", "How much recent data may be lost", "How long a repair is allowed to take", "How many sites are needed in total", "How many users can log in at once", "RTO is about time away. RPO is about data lost."],
+["Why can a slow answer be worse than a quick refusal?", "Devices repeat, and the load grows", "The refusal costs more to bill", "Slow answers use a different port", "Customers prefer an error message", "Repeats add load exactly when there is none to spare."]
+], [
+["A customer asks for a 5G slice. What is the best first question?", "What goes wrong today?", "How many slices do you want?", "Which supplier do you prefer?", "When can you sign the order?", "Find the need behind the requested solution."],
+["Which requirement can be tested?", "95% of answers in 200 ms at 2,500 a second", "The system must be modern, fast and scalable", "Answers must arrive in real time for all users", "The platform should be easy to use every day", "It has a number and a condition. Add where it is measured."],
+["Which option should every comparison include?", "Change nothing", "The most expensive one", "The newest technology", "One that can't be built", "Doing nothing also has a cost and a risk."],
+["What is often missing from a decision record, although it matters most later?", "The price of the decision", "The logo of the supplier", "The name of the meeting room", "The number of pages", "Every real decision has a disadvantage."],
+["A costs 1 crore plus 80 lakh a year. B costs 3 crore plus 30 lakh a year. Which is cheaper over 5 years?", "B, with 4.5 crore", "A, with 4 crore", "A, with 1.8 crore", "Both are the same", "A: 1 + 5 x 0.8 = 5 crore. B: 3 + 5 x 0.3 = 4.5 crore."],
+["In a migration, 14 of 1,000 test bills differ. What do you do?", "Find the reason and fix the rule", "Correct the 14 bills by hand", "Accept it, since 14 is few", "Move everyone and wait for calls", "The same rule will fail again in the next group."]
+]);
+
+WORDS.push(...`5G-RG|Home router that connects to the 5G core itself.
+ATSSS|One session that can use 5G and WiFi: steering, switching, splitting.
+Decision record|Half a page that says what was decided, why, and at what price.
+DWR / DWA|Diameter watchdog: are you still there?
+Fail open / fail closed|When a system can't be reached: continue, or refuse.
+Headroom|Capacity kept free for growth and bad days.
+RPO|How much recent data may be lost in a failure.
+RTO|How long a system may be away after a failure.
+State|What a system remembers about running sessions.
+TNGF|Brings trusted WiFi into the 5G core.
+TPS|Transactions per second.
+UDSF|5G store where functions can keep their session data.
+W-AGF|Gateway that connects fixed lines to the 5G core.`.split("\n").map(x => x.split("|")));
+WORDS.sort((a, b) => a[0].localeCompare(b[0], "en"));
+
 // Build the flow: why each message can't come earlier, one line per step of the same flow in FLOWS.
 const NEED = Object.fromEntries(Object.entries({
 attach: `This is the first message.
@@ -1254,11 +1455,47 @@ The customer can't agree before being asked.
 The agent waits for the customer's agreement.
 The ACS writes the channel only after the agent orders it.
 The router confirms only after it receives the new setting.
-There is nothing to compare until the change is done.`
+There is nothing to compare until the change is done.`,
+shared: `This is the first message.
+This is the BNG's own report, and something else comes before it here.
+The AAA can pass on fibre usage only after the BNG has reported it.
+In this flow, the fibre usage is what finishes the balance, so it must reach the CHF first.
+The CHF has no news for the PCF until the limit is reached.
+The PCF sends the slow rule only after it hears about the limit.
+The SMF slows the phones only after it receives the rule.
+The CHF has no news for the fibre side until the limit is reached.
+The AAA changes the speed only after it hears about the limit.
+The BNG confirms only after it receives the CoA.
+The family is told only when the limit is really reached.`,
+failover: `This is the first message.
+The DRA can't forward a request it hasn't received.
+Nobody waits for an answer until the request has been forwarded.
+In this flow, the missing answer comes first and makes the DRA suspicious.
+The DRA marks A as down only after the watchdog also gets no answer.
+The request goes to B only after A has failed to answer in time.
+B answers only after it receives the request.
+The PGW gets its answer only after B has replied.
+There is no alarm until the DRA knows that A is down.
+A can't come back before it has been lost.
+A gets traffic again only after its connection is restored.
+A gets its normal share only after it has handled a small one.`,
+cutover: `This is the first message.
+The new system can't make bills until it has the data.
+The comparison starts only once there is a group to compare.
+The new bills must be calculated before they can be sent for comparison.
+Both sets of bills are needed before you can compare them.
+Differences are known only after the comparison.
+You can't fix a rule before you know what differs.
+The test bills are made again only after the rule is fixed.
+The result is clean only after the second calculation.
+In this flow, families are told only when the numbers are proved.
+Ownership moves only after the families have been told.
+The new system sends a real bill only after it owns the group.
+You judge the first group only after its first real bill.`
 }).map(([k, t]) => [k, t.split("\n")]));
 // Steps that may happen in either order, or that repeat. They are never offered against each other.
-const EITHER = { plug: [[1, 3], [2, 3], [5, 6], [6, 7], [6, 8], [6, 9], [6, 10]], fault: [[2, 4], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8], [5, 9], [10, 11]], order: [[5, 6], [5, 7], [5, 8], [5, 9], [10, 11]], unpaid: [[0, 1], ...[1, 2, 3, 4, 5, 6].map(i => [i, 7])], attach: [[10, 11]], volte: [[2, 3], [3, 4, 5], [5, 6]], fupa: [[4, 5]], fupb: [[9, 10]], ftth: [[6, 7], [7, 8]], disc: [[0, 1], [1, 2, 3, 5], [4, 5]], reg5: [[11, 12]], pdu5: [[5, 6, 7, 8]], fallback: [[4, 5]] };
-const REPEATS = { remote: [2, 3, 4, 5], fupb: [4, 5], disc: [2] };
+const EITHER = { shared: [[0, 1], [0, 2], ...[4, 5, 6].flatMap(a => [7, 8, 9, 10].map(b => [a, b])), [7, 10], [8, 10], [9, 10]], failover: [[3, 5], [4, 5], [5, 8], [6, 8], [7, 8], [5, 9], [6, 9], [7, 9], [8, 9]], cutover: [[0, 2], [1, 2], [2, 3]], plug: [[1, 3], [2, 3], [5, 6], [6, 7], [6, 8], [6, 9], [6, 10]], fault: [[2, 4], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8], [5, 9], [10, 11]], order: [[5, 6], [5, 7], [5, 8], [5, 9], [10, 11]], unpaid: [[0, 1], ...[1, 2, 3, 4, 5, 6].map(i => [i, 7])], attach: [[10, 11]], volte: [[2, 3], [3, 4, 5], [5, 6]], fupa: [[4, 5]], fupb: [[9, 10]], ftth: [[6, 7], [7, 8]], disc: [[0, 1], [1, 2, 3, 5], [4, 5]], reg5: [[11, 12]], pdu5: [[5, 6, 7, 8]], fallback: [[4, 5]] };
+const REPEATS = { failover: [0, 1, 3], shared: [0, 1, 2], remote: [2, 3, 4, 5], fupb: [4, 5], disc: [2] };
 
 // Design desk. d: decisions [question, [[choice, 2 strongest / 1 workable / 0 risky, what follows]...]].
 // later: what happens afterwards, decided by the choice in decision `by`: [strongest, workable, risky]. ask: a hard question, a model answer and points to tick.
@@ -1318,7 +1555,7 @@ const DESK = [
   ],
   later: { t: "A digger cuts the fibre between the factory and the city", by: 0, r: ["Running robots keep working on the local UPF and server. Check in advance what new connections need while the central core can't be reached.", "Robots stop safely and wait for three hours. Mr Rao asks why his factory depends on a road 50 km away.", "Everything stops. This was also true on every slow day before it, but now it is visible."] },
   ask: ["Mr Rao asks: my cousin has good WiFi in his factory. Why should I pay for 5G?", "WiFi may well be right for tablets and offices, and you should keep it there. Your robots move across the whole plant, and need a steady response while they move. Licensed 5G gives controlled radio, smooth handover and quality you can put in a contract. But I don't want you to decide on my word. Let us test both in one hall for a month, with your robots, and measure delay and lost connections. If WiFi passes, you save money.", ["I agreed where WiFi is good enough", "I linked 5G to what his robots need", "I proposed a test with his own robots", "I was ready to lose the sale honestly"]] },
-{ t: "One customer, one bill", who: "Vikram, CEO of a growing operator", les: 12,
+{ t: "One customer, one bill", who: "Vikram, CEO of a growing operator", les: 16,
   brief: "We bought a fibre company. Now I have two brands, two apps and two bills for the same family. I want one customer, one bill and one shared data limit by next year.",
   facts: ["Mobile: PCRF, OCS, HSS", "Fibre: BNG, AAA with its own usage counters", "About 300,000 families have both", "Both billing systems are old but working"],
   d: [
