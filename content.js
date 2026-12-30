@@ -1252,6 +1252,379 @@ UDSF|5G store where functions can keep their session data.
 W-AGF|Gateway that connects fixed lines to the 5G core.`.split("\n").map(x => x.split("|")));
 WORDS.sort((a, b) => a[0].localeCompare(b[0], "en"));
 
+// Phase 2 in depth: every 5G node, end to end (lessons 19 to 23, shown after lesson 8)
+LESSONS.push(
+{ ph: 2, g: "5G in depth: every node, end to end", t: "The nodes that carry you", s: "gNB, AMF, SMF, UPF", flow: "wake", parts: [
+  { t: "The whole 5G map on one page",
+    scene: "A big hospital looks confusing until you see the board at the entrance: reception, doctors, records, pharmacy, billing. After that, every corridor makes sense.",
+    pic: { h: 275, n: { d: [170, 25, "UDM  AUSF  PCF  CHF"], a: [110, 100, "AMF", "h"], s: [250, 100, "SMF", "h"], p: [40, 185, "Phone"], g: [140, 185, "gNB", "h"], u: [250, 185, "UPF", "h"], i: [250, 250, "Internet"] }, l: [["a", "d"], ["s", "d"], ["a", "s", "N11"], ["p", "g"], ["g", "a", "N2"], ["s", "u", "N4"], ["g", "u", "N3"], ["u", "i", "N6"]] },
+    body: "<p>Group the nodes by job, and the map becomes small:</p><table><tr><th>Job</th><th>Nodes</th></tr><tr><td>Carry you</td><td>gNB, AMF, SMF, UPF</td></tr><tr><td>Know you</td><td>UDM, UDR, AUSF</td></tr><tr><td>Decide for you</td><td>PCF, CHF, NSSF</td></tr><tr><td>Help the others</td><td>NRF, SCP, BSF</td></tr><tr><td>Guard the doors</td><td>SEPP, NEF</td></tr></table><p>The <b>data path</b> is only phone, gNB, UPF, internet. Everything else is <b>control</b>: it decides how that path behaves.</p>",
+    arch: "When someone shows you a diagram with thirty boxes, ask one question first: which of these does a customer's packet really pass through?",
+    note: "Three nodes carry the packet: phone, gNB, UPF. The rest give orders." },
+  { t: "gNB: the only node that touches the air",
+    scene: "A traffic policeman at a busy crossing decides, second by second, who moves and who waits. He doesn't know where you're going or who pays for your petrol.",
+    pic: { h: 205, n: { p: [45, 100, "Phone"], d: [135, 100, "DU", "h"], c: [225, 45, "CU control", "h"], u: [225, 155, "CU data", "h"], a: [315, 45, "AMF"], f: [315, 155, "UPF"] }, l: [["p", "d"], ["d", "c", "F1"], ["d", "u", "F1"], ["c", "a"], ["u", "f"]] },
+    body: "<p>The <b>gNB</b> is the 5G base station. It:</p><ul><li>decides who sends and who waits, a thousand times a second or more</li><li>encrypts the radio link</li><li>puts each QoS flow into a radio lane, called a <b>DRB</b></li><li>decides on handovers</li></ul><p>It can be split: the <b>DU</b> stays near the antenna for fast work, the <b>CU</b> can sit further away and serve many DUs. The link between them is <b>F1</b>.</p><p>It speaks <b>N2</b> to the AMF for control and <b>N3</b> to the UPF for data.</p>",
+    fail: "The phones in that area lose service or move to a neighbour cell. The core is healthy, so core alarms alone may show only a lost N2 link.",
+    note: "The gNB shares the air. It doesn't know the plan or the balance." },
+  { t: "AMF: the front desk that never carries bags",
+    scene: "A hotel receptionist checks your ID, gives you a key card and knows if you're in or out. She calls the porter for your bags. She never carries them.",
+    pic: { h: 225, n: { a: [170, 110, "AMF", "h"], p: [45, 60, "Phone"], g: [45, 160, "gNB"], u: [170, 28, "AUSF, UDM"], s: [295, 60, "SMF"], c: [295, 160, "PCF"], n: [170, 195, "NSSF"] }, l: [["p", "a", "N1"], ["g", "a", "N2"], ["a", "u"], ["a", "s", "N11"], ["a", "c", "N15"], ["a", "n"]] },
+    body: "<p>The <b>AMF</b> looks after access and movement:</p><ul><li>registration, and starting the identity check</li><li>encryption of its own talk with the phone (<b>N1</b>, called <b>NAS</b>)</li><li>knowing the area where the phone is, and paging it</li><li>choosing an SMF, then passing session messages on <b>without handling them itself</b></li></ul><p>One phone has <b>one AMF</b>, even with several sessions. Each session can have its own SMF.</p>",
+    fail: "Open data sessions can continue for a while. But nobody can join, sleeping phones can't be paged, and some moves fail. An <b>AMF set</b> lets another member take over.",
+    note: "AMF: who you are, where you are, awake or asleep." },
+  { t: "SMF: the planner of every session",
+    scene: "A wedding planner books the hall, the menu and the cars, and tells each team what to do. On the day, she serves no food and drives no car.",
+    pic: { h: 235, n: { s: [170, 115, "SMF", "h"], a: [45, 115, "AMF"], d: [75, 30, "UDM"], p: [170, 30, "PCF"], c: [265, 30, "CHF"], u: [170, 205, "UPF"] }, l: [["a", "s", "N11"], ["s", "d", "N10"], ["s", "p", "N7"], ["s", "c", "N40"], ["s", "u", "N4"]] },
+    body: "<p>The <b>SMF</b> owns each data session from start to end:</p><ul><li>checks the session subscription in the UDM (<b>N10</b>)</li><li>gives the phone its IP address</li><li>asks the PCF for rules (<b>N7</b>) and the CHF for quota (<b>N40</b>)</li><li>chooses a UPF and programs it (<b>N4</b>)</li></ul><p>If you know the PGW, you know most of this. The SMF is the thinking half of the PGW, plus the session work of the MME.</p>",
+    fail: "Existing traffic keeps flowing on the rules that the UPF already has. New sessions and changes stop, and quota can't be renewed.",
+    arch: "The SMF has the most neighbours of any node. In a project, most integration problems appear here first. Plan its tests early.",
+    note: "SMF plans the session. UPF does the work." },
+  { t: "UPF: the only core node in the data path",
+    scene: "At a toll plaza, a worker follows a printed list: this lane, this price, this speed. He doesn't write the list. If it's empty, he can't let you through.",
+    pic: { h: 215, n: { s: [170, 28, "SMF"], g: [50, 115, "gNB"], u: [170, 115, "UPF", "h"], i: [290, 115, "Internet"], o: [170, 195, "Another UPF"] }, l: [["s", "u", "N4"], ["g", "u", "N3"], ["u", "i", "N6"], ["u", "o", "N9"]] },
+    body: "<p>The SMF gives the <b>UPF</b> four kinds of rules over N4:</p><table><tr><th>Rule</th><th>Question it answers</th></tr><tr><td><b>PDR</b></td><td>Which packets is this about?</td></tr><tr><td><b>FAR</b></td><td>Forward, hold or drop them?</td></tr><tr><td><b>QER</b></td><td>How fast, and with what marking?</td></tr><tr><td><b>URR</b></td><td>What to count, and when to report?</td></tr></table><p>So a speed limit is a <b>QER</b>, and a used-up quota is noticed through a <b>URR</b>.</p>",
+    fail: "Sessions anchored here lose data at once, because their IP address lives here. The phones must build new sessions through another UPF.",
+    note: "PDR finds, FAR sends, QER limits, URR counts." },
+  { t: "Five languages, and where to listen",
+    scene: "In one Mumbai office you hear Marathi, Hindi, Gujarati and English. If you know who speaks what, you know which desk is talking before you see it.",
+    pic: { h: 225, n: { p: [45, 40, "Phone"], a: [170, 40, "AMF", "h"], n: [295, 40, "Other NFs"], g: [45, 125, "gNB"], s: [295, 125, "SMF"], u: [170, 195, "UPF", "h"] }, l: [["p", "a", "NAS"], ["a", "n", "HTTP/2"], ["g", "a", "NGAP"], ["s", "u", "PFCP"], ["g", "u", "GTP-U"]] },
+    body: "<p>Five protocols cover almost every core trace:</p><table><tr><th>Where</th><th>Protocol</th><th>Runs on</th></tr><tr><td>N1</td><td>NAS</td><td>inside N2</td></tr><tr><td>N2</td><td>NGAP</td><td>SCTP 38412</td></tr><tr><td>N3, N9</td><td>GTP-U</td><td>UDP 2152</td></tr><tr><td>N4</td><td>PFCP</td><td>UDP 8805</td></tr><tr><td>Between core functions</td><td>HTTP/2, JSON</td><td>TCP, usually TLS</td></tr></table><p>N1 is encrypted after security starts, so a capture on N2 shows you NGAP but not always the NAS inside.</p>",
+    arch: "Ask for trace access in the design phase. With TLS everywhere, you can't simply capture between two functions, so agree how engineers will see the messages.",
+    note: "NAS, NGAP, GTP-U, PFCP, HTTP/2. Five languages, one core." }
+]},
+{ ph: 2, t: "The nodes that know and decide", s: "UDM, AUSF, PCF, CHF, NSSF and helpers", flow: "boost", parts: [
+  { t: "UDM and UDR: the clerk and the cupboard",
+    scene: "In a records office, the clerk checks who you are and what you may see. The papers are in the cupboard behind him. Change the clerk, and the papers stay.",
+    pic: { h: 230, n: { a: [50, 35, "AMF"], s: [50, 105, "SMF"], u: [170, 70, "UDM", "h"], r: [280, 125, "UDR", "h"], p: [170, 190, "PCF"] }, l: [["a", "u", "N8"], ["s", "u", "N10"], ["u", "r", "N35"], ["p", "r", "N36"]] },
+    body: "<p>Your HSS becomes two parts:</p><ul><li><b>UDM</b>: the logic. It opens the SUCI, creates the challenge, gives out the profile, and remembers which AMF and SMF serve you</li><li><b>UDR</b>: the store. Subscriptions for the UDM, policy data for the PCF</li></ul><p>The PCF reads the UDR directly over N36. This is your <b>SPR</b>, with a new name and a shared home.</p>",
+    fail: "UDM down: people already registered carry on. New registrations and new sessions fail. UDR down can hurt the UDM and the PCF together.",
+    arch: "Provisioning writes into the UDR. So \"the customer paid but nothing changed\" is often a provisioning question, not a core one.",
+    note: "UDM thinks, UDR remembers." },
+  { t: "AUSF, and the chain of keys",
+    scene: "A bank keeps the master key in a vault. The branch gets a key made for that branch, the cashier gets one for the drawer. Lose the drawer key, and the vault is still safe.",
+    pic: { h: 280, n: { k: [170, 25, "K: SIM and UDM only"], a: [170, 92, "Key at the AUSF", "h"], m: [170, 159, "Key at the AMF"], n: [85, 235, "NAS keys"], g: [255, 235, "Key at the gNB"] }, l: [["k", "a"], ["a", "m"], ["m", "n"], ["m", "g"]] },
+    body: "<p>The <b>AUSF</b> runs the check in the home network. After success, each level gets a key <b>made from</b> the one above:</p><ol><li><b>K</b> never leaves the SIM and the home network</li><li>A key for the AUSF</li><li>From it, a key for the serving network and its AMF</li><li>From that, keys for NAS and for the gNB</li></ol><p>Nobody can calculate upwards. And the phone makes the same keys by itself, so none of them travels over the air.</p>",
+    fail: "AUSF down: phones that are already in can stay. Anyone who needs a new full check can't get in.",
+    note: "Keys flow down, never up, and never over the air." },
+  { t: "PCF and BSF: who holds this customer's rules?",
+    scene: "A school has six counsellors. A parent calls about one child. The office keeps a list of which counsellor has which child, so the call goes to the right person.",
+    pic: { h: 245, n: { a: [50, 140, "App or IMS"], b: [170, 35, "BSF", "h"], p: [285, 35, "PCF 1"], q: [285, 140, "PCF 2", "h"], r: [285, 210, "PCF 3"] }, l: [["q", "b", "I have her"], ["a", "b", "who has her?"], ["a", "q", "request"]] },
+    body: "<p>The <b>PCF</b> gives rules for sessions (N7), for access and movement (N15), and for the phone itself (URSP).</p><p>With several PCFs, a new problem appears: IMS wants quality for one customer. <b>Which PCF has her session?</b></p><p>The <b>BSF</b> keeps that link: IP address and data network on one side, PCF on the other. In 4G, your <b>DRA</b> did this so that Rx reached the same PCRF as Gx.</p>",
+    fail: "No link in the BSF: the voice call starts, but the request for quality can't find the right PCF. Data works, voice doesn't. You've seen this with Rx.",
+    note: "BSF: the DRA's session binding, as its own node." },
+  { t: "CHF: the counter that never closes",
+    scene: "At a petrol pump you say: fill for 500. The pump stops at 500. If the meter is broken, the owner must decide: close, or trust people and write it down?",
+    pic: { h: 205, n: { s: [55, 65, "SMF"], c: [170, 65, "CHF", "h"], p: [285, 65, "PCF"], b: [170, 170, "Billing"] }, l: [["s", "c", "N40"], ["p", "c", "N28"], ["c", "b", "records"]] },
+    body: "<p>The <b>CHF</b> has two neighbours in the core and one outside:</p><ul><li><b>SMF, N40</b>: give quota, collect usage. Your Gy and Gz in one</li><li><b>PCF, N28</b>: tell it when a spending limit is reached. Your Sy</li><li><b>Billing</b>: the records for the invoice</li></ul><p>The chain for one counted megabyte: the UPF counts it (URR), the SMF reports it, the CHF prices it, billing bills it.</p>",
+    arch: "Decide the failure rule for each product, not for the whole network. Continuing free may be fine for home internet and wrong for international roaming.",
+    note: "UPF counts, SMF reports, CHF prices, billing bills." },
+  { t: "NSSF: which building do you belong to?",
+    scene: "A campus has one gate and several buildings. The guard at the gate looks at your card and sends you to the right building. Sometimes that building has its own reception, so he sends you there.",
+    pic: { h: 215, n: { p: [45, 105, "Phone"], a: [140, 105, "AMF"], n: [140, 28, "NSSF", "h"], x: [275, 60, "Slice 1: phones"], y: [275, 155, "Slice 2: factory"] }, l: [["p", "a"], ["a", "n", "N22"], ["a", "x"], ["a", "y"]] },
+    body: "<p>Three lists are easy to mix up:</p><table><tr><th>List</th><th>Meaning</th></tr><tr><td>Subscribed</td><td>What the customer has bought</td></tr><tr><td>Requested</td><td>What the phone asks for now</td></tr><tr><td><b>Allowed</b></td><td>What it gets, here, now</td></tr></table><p>The AMF can work this out itself, or ask the <b>NSSF</b>. If the first AMF can't serve those slices, the phone is passed to an AMF that can.</p>",
+    fail: "Subscribed but not allowed here: the slice was sold, but it isn't set up in this area. Check area by area before you sell it.",
+    note: "Bought, asked for, allowed. Only the third one works." },
+  { t: "The helpers and the guards",
+    scene: "Nobody visits a building to meet the lift operator, the guard or the notice board. Remove them for one day, and see how long the building works.",
+    pic: { h: 215, n: { o: [55, 60, "Partner app"], e: [170, 60, "NEF", "h"], v: [62, 155, "Other operator"], s: [170, 155, "SEPP", "h"], c: [285, 105, "Core"] }, l: [["o", "e", "N33"], ["e", "c"], ["v", "s", "N32"], ["s", "c"]] },
+    body: "<table><tr><th>Node</th><th>Job in one line</th></tr><tr><td><b>NRF</b></td><td>Register of all functions, and issuer of passes</td></tr><tr><td><b>SCP</b></td><td>Routes requests between functions, as a DRA did</td></tr><tr><td><b>NEF</b></td><td>Safe door for outside applications</td></tr><tr><td><b>SEPP</b></td><td>Safe door for other operators</td></tr><tr><td><b>AF</b></td><td>Any application that asks the core for something, such as IMS</td></tr><tr><td><b>NWDAF</b></td><td>Collects data and gives analytics</td></tr><tr><td><b>SMSF</b></td><td>Text messages over NAS</td></tr><tr><td><b>LMF</b></td><td>Works out the phone's position</td></tr></table>",
+    arch: "Not every network needs all of them on day one. For each box, ask which product needs it, and leave it out until you have an answer.",
+    note: "NEF faces applications. SEPP faces operators." }
+]},
+{ ph: 2, t: "One phone, from power-on to web page", s: "The full story in 27 steps", flow: "e2e", parts: [
+  { t: "The whole journey in six stops",
+    scene: "A train journey is easy to explain by its big stations. Nobody starts with the signals. When something goes wrong, you first ask: after which station?",
+    pic: { h: 295, n: { a: [90, 25, "1 Find a cell"], b: [250, 25, "2 Radio link"], c: [250, 110, "3 Prove who"], d: [90, 110, "4 Registered"], e: [90, 195, "5 Session"], f: [250, 195, "6 First packet", "h"], g: [250, 270, "Web page"] }, l: [["a", "b"], ["b", "c"], ["c", "d"], ["d", "e"], ["e", "f"], ["f", "g"]] },
+    body: "<table><tr><th>Stop</th><th>Who works</th><th>You have now</th></tr><tr><td>1 Find a cell</td><td>Phone, gNB</td><td>A place to knock</td></tr><tr><td>2 Radio link</td><td>Phone, gNB</td><td>A line to the gNB</td></tr><tr><td>3 Prove who</td><td>AMF, AUSF, UDM</td><td>Trust and keys</td></tr><tr><td>4 Registered</td><td>AMF, UDM, PCF</td><td>Temporary name, slices</td></tr><tr><td>5 Session</td><td>SMF, PCF, CHF, UPF</td><td>IP address, rules</td></tr><tr><td>6 First packet</td><td>gNB, UPF</td><td>Internet</td></tr></table><p>For any complaint, find <b>the last stop that worked</b>. The fault is just after it.</p>",
+    note: "Find, link, prove, register, session, packet." },
+  { t: "Stops 1 and 2: before the core knows you",
+    scene: "You arrive in a new city at night and listen for a language you know. You read the shop boards before you knock on a door. The people inside don't know yet that you exist.",
+    pic: { h: 235, n: { p: [60, 115, "Phone"], g: [270, 45, "Cell: my operator", "h"], h: [270, 115, "Cell: other one"], i: [270, 185, "Cell: barred"] }, l: [["g", "p"], ["h", "p"], ["i", "p"]] },
+    body: "<ol><li>The phone searches the frequencies it knows and locks on to a signal</li><li>It reads what the cell broadcasts: operator, area, and whether new phones may enter</li><li>It picks a suitable cell and knocks (<b>random access</b>)</li><li>The gNB opens a control link, called an <b>RRC connection</b></li></ol><p>The first core message, the Registration Request, travels inside this link. The gNB then chooses an AMF and passes it on.</p>",
+    fail: "Nothing in the core logs at all? Then the phone never got past stop 2. Look at coverage, barring and the phone's bands, not at the AMF.",
+    note: "No trace in the core means: look at the radio first." },
+  { t: "Stops 3 and 4: proof, keys, welcome",
+    scene: "At a company gate, the guard calls your head office to confirm you. Then you get a badge, a map of the floors you may enter, and a new visitor number.",
+    pic: { h: 230, n: { p: [45, 115, "Phone"], a: [155, 115, "AMF", "h"], u: [280, 22, "AUSF, UDM"], c: [280, 115, "PCF"], n: [280, 205, "NSSF"] }, l: [["p", "a"], ["a", "u", "1 proof"], ["a", "c", "3 rules"], ["a", "n", "2 slices"]] },
+    body: "<p>What the AMF gets done before it says Accept:</p><ol><li><b>Proof</b>: the challenge from the home network, answered by the SIM</li><li><b>Keys</b>: security on NAS starts</li><li><b>Profile</b>: the AMF signs in at the UDM and reads the subscription</li><li><b>Slices</b>: which ones are allowed here</li><li><b>Access rules</b>: from the PCF, if it is used</li></ol><p>The Accept brings the <b>5G-GUTI</b>, the allowed slices and the registration area. The phone is known, but it <b>can't open a web page yet</b>.</p>",
+    arch: "A meter that reports once a day and a phone with video both pass these stops. Millions of quiet devices load the AMF and UDM, not the UPF.",
+    note: "Registered means known. It doesn't mean connected." },
+  { t: "Stop 5: what a session really contains",
+    scene: "A hotel booking is more than a room number. It has the room type, the dates, breakfast or not, and the card that pays. Change one line, and it's a different stay.",
+    pic: { h: 240, n: { s: [170, 118, "PDU session", "h"], a: [70, 35, "DNN: internet"], b: [265, 35, "Slice"], c: [55, 118, "IP address"], d: [290, 118, "SSC mode"], e: [80, 205, "QoS flows"], f: [260, 205, "Session limit"] }, l: [["s", "a"], ["s", "b"], ["s", "c"], ["s", "d"], ["s", "e"], ["s", "f"]] },
+    body: "<ul><li><b>DNN and slice</b>: where to, and through which network part</li><li><b>Type</b>: IPv4, IPv6, both, Ethernet or unstructured</li><li><b>QoS flows</b>: always one default flow, more when needed</li><li><b>Session-AMBR</b>: the speed limit for ordinary traffic</li></ul><p><b>SSC mode</b> says what happens to the IP address when you move far away:</p><table><tr><th>Mode</th><th>Behaviour</th></tr><tr><td>1</td><td>Keep the same UPF anchor and address</td></tr><tr><td>2</td><td>Break, then make a new one</td></tr><tr><td>3</td><td>Make the new one, then break the old</td></tr></table>",
+    arch: "Voice needs mode 1. An app at the edge may prefer mode 3: a nearer UPF, if the app can live with a new address.",
+    note: "A session is an address plus promises." },
+  { t: "Stop 6: inside your first packet",
+    scene: "You put a letter in an envelope. The courier puts that envelope in his own bag with a route label. At the last office he removes the bag, and your envelope continues as it was.",
+    pic: { h: 230, n: { p: [45, 40, "Phone"], g: [155, 40, "gNB"], u: [300, 40, "UPF", "h"], x: [205, 115, "GTP-U: TEID + QFI", "h"], y: [205, 155, "Your IP packet"], i: [295, 210, "Internet"] }, l: [["p", "g"], ["g", "u", "N3"], ["u", "i"]] },
+    body: "<ol><li>The phone's app makes an IP packet. The phone picks the QoS flow with its <b>QoS rules</b></li><li>Over the air it travels in a radio lane, encrypted</li><li>The gNB wraps it: outer IP, UDP and <b>GTP-U</b>, with the <b>TEID</b> (whose tunnel) and the <b>QFI</b> (which flow)</li><li>The UPF finds the matching <b>PDR</b>, unwraps, counts, limits and sends it to N6</li></ol><p>The wrapping adds about <b>44 bytes</b> with IPv4. A full 1,500-byte packet needs 1,544 on N3.</p>",
+    fail: "The transport network allows only 1,500 bytes: small pages open, large ones hang, ping works. An old problem that you may know from GTP in 4G.",
+    note: "TEID says whose. QFI says how. The UPF unwraps both." },
+  { t: "The first second of a web page",
+    scene: "Before you visit a shop you look up its address, then you go, then you ask, then you pay. If the address book is slow, the shop looks slow.",
+    pic: { h: 235, n: { p: [50, 115, "Phone"], u: [165, 115, "UPF", "h"], d: [285, 22, "DNS"], w: [285, 115, "Web server"], c: [165, 205, "SMF, CHF"] }, l: [["p", "u"], ["u", "d", "1 where?"], ["u", "w", "2 page"], ["u", "c", "3 usage"]] },
+    body: "<ol><li><b>DNS</b>: the phone asks where the site is. This is usually the first real packet</li><li><b>TCP and TLS, or QUIC</b>: the connection is opened and secured</li><li><b>The page</b> arrives</li><li>In the background the UPF <b>counts</b>, and the SMF reports to the CHF when a limit is near</li></ol><p>The addresses of the DNS servers came with the session, from the SMF.</p>",
+    fail: "Wrong DNS address in the SMF: the phone shows 5G and has an IP address, ping to a number works, and no site opens. The core counters look fine.",
+    arch: "\"5G is slow\" is often DNS, the N6 firewall or the website. Measure each part before you add radio capacity.",
+    note: "The first packet is usually a question: where is it?" }
+]},
+{ ph: 2, t: "Moving, sleeping and signing off", s: "Handover, paging, release", flow: "hand5", parts: [
+  { t: "Two questions, four states",
+    scene: "A hotel guest can be checked in or checked out. And a guest who is checked in can be awake or asleep. The front desk needs to know both.",
+    pic: { h: 215, n: { o: [70, 105, "Not registered"], i: [255, 45, "Registered, idle"], c: [245, 165, "Registered, active", "h"] }, l: [["o", "c", "register"], ["c", "i", "quiet"], ["i", "c"]] },
+    body: "<p>The AMF keeps two facts about each phone:</p><table><tr><th>Question</th><th>Answers</th></tr><tr><td>Is it registered?</td><td><b>RM</b>: registered or deregistered</td></tr><tr><td>Is there a live signalling link?</td><td><b>CM</b>: connected or idle</td></tr></table><p>When a phone is quiet, the gNB asks to release the link. The phone goes <b>idle</b> and saves battery. Its session and IP address <b>stay</b>. Only the N3 tunnel to the gNB is removed.</p>",
+    note: "Idle phones keep their IP address and lose only their lane." },
+  { t: "Waking a sleeping phone",
+    scene: "A courier has a parcel, but the guest is asleep. Reception doesn't know which room, only which floor. So they call out on the whole floor.",
+    pic: { h: 225, n: { s: [285, 45, "Message"], u: [195, 45, "UPF"], m: [195, 115, "SMF, AMF", "h"], g: [70, 60, "gNB 1"], h: [70, 125, "gNB 2"], i: [70, 190, "gNB 3"] }, l: [["s", "u"], ["u", "m", "data waiting"], ["m", "g"], ["m", "h"], ["m", "i"]] },
+    body: "<p>You played this as the flow of lesson 19. The key points:</p><ul><li>The UPF (or the SMF) <b>holds</b> the first packets</li><li>The AMF knows only the <b>registration area</b>, so several gNBs call the phone. This is <b>paging</b></li><li>The phone answers with a <b>Service Request</b>, and the lane is built again</li></ul><p>If the phone itself has something to send, it simply starts with the Service Request. No paging is needed.</p>",
+    arch: "Large area: fewer location reports, more paging. Small area: the opposite. Moving trains and quiet meters need different answers.",
+    note: "Page the area, wake the phone, rebuild the lane." },
+  { t: "Inactive: a light sleep",
+    scene: "Deep sleep needs an alarm clock and tea. A nap on the sofa needs only: hey, wake up. You're back in the talk in a second.",
+    pic: { h: 240, n: { a: [170, 28, "Connected"], b: [170, 118, "Inactive", "h"], c: [170, 208, "Idle"] }, l: [["a", "b", "nap"], ["b", "c", "deep sleep"]] },
+    body: "<p>5G adds a third radio state, <b>RRC inactive</b>:</p><table><tr><th></th><th>Idle</th><th>Inactive</th></tr><tr><td>gNB remembers the phone</td><td>No</td><td>Yes</td></tr><tr><td>Core thinks</td><td>Idle</td><td>Still connected</td></tr><tr><td>Who starts paging</td><td>AMF</td><td>gNB</td></tr><tr><td>Return to data</td><td>Slower</td><td>Fast</td></tr></table><p>Phones wake up hundreds of times a day for tiny messages. Inactive saves most of those trips to the core.</p>",
+    arch: "It takes load off the AMF and SMF. When you size a core, ask how much the radio supplier really uses it, then look at measured numbers.",
+    note: "Inactive: the phone sleeps, and the core doesn't notice." },
+  { t: "Handover: the call that doesn't drop",
+    scene: "Two runners in a relay hold the stick together for a moment. The first lets go only when the second has it. The crowd sees one smooth run.",
+    pic: { h: 240, n: { p: [50, 115, "Phone"], a: [165, 45, "Old gNB"], b: [165, 185, "New gNB", "h"], u: [290, 115, "UPF"] }, l: [["p", "a"], ["p", "b"], ["a", "b", "Xn"], ["a", "u"], ["b", "u"]] },
+    body: "<p>Two ways to move an active phone:</p><table><tr><th></th><th>Xn handover</th><th>N2 handover</th></tr><tr><td>Who prepares it</td><td>The two gNBs directly</td><td>The AMF in the middle</td></tr><tr><td>Used when</td><td>A link between them exists</td><td>No such link, or a new AMF is needed</td></tr><tr><td>Speed</td><td>Quicker</td><td>More steps</td></tr></table><p>In both cases the <b>UPF anchor and the IP address stay</b>. The UPF only learns a new gNB tunnel.</p>",
+    fail: "After every move, voice becomes one-way or data stops: suspect the path switch. The phone has moved, and the UPF still sends to the old gNB.",
+    note: "The radio moves first. Then the UPF follows." },
+  { t: "The proof of life",
+    scene: "An old uncle who lives alone calls his niece every evening at eight. If the call doesn't come, she waits a few minutes, then she worries.",
+    pic: { h: 190, n: { p: [60, 95, "Phone"], a: [275, 95, "AMF", "h"], t: [168, 165, "No call: mark as away"] }, l: [["p", "a", "still here"]] },
+    body: "<p>An idle phone that doesn't move sends nothing. Is it there, or is it in the river? So it repeats its registration <b>periodically</b>. The standard default is <b>54 minutes</b>, and operators change it.</p><p>If the report doesn't come:</p><ol><li>The AMF waits a little longer than the timer</li><li>It marks the phone as not reachable and stops paging it</li><li>After more time, it removes the registration</li></ol>",
+    arch: "10 lakh meters with a 54-minute timer make about 310 registrations a second, and carry no data. For quiet devices, make this timer long.",
+    note: "Short timers: fresh facts, heavy load." },
+  { t: "Switching off properly",
+    scene: "When you leave a rented flat, you return the keys, stop the milk and settle the electricity. Forget one, and somebody keeps sending bills.",
+    pic: { h: 240, n: { p: [45, 60, "Phone"], a: [145, 60, "AMF"], s: [245, 60, "SMF", "h"], u: [65, 145, "UPF: rules off"], c: [165, 215, "PCF: closed"], h: [272, 160, "CHF: last usage"] }, l: [["p", "a", "bye"], ["a", "s"], ["s", "u"], ["s", "c"], ["s", "h"]] },
+    body: "<p>At switch-off the phone sends a <b>Deregistration Request</b> and doesn't wait. The core then cleans up:</p><ol><li>The AMF tells each SMF to release its session</li><li>The SMF removes the rules in the UPF and collects the <b>last usage</b></li><li>It closes the policy at the PCF and the charging at the CHF</li><li>The AMF closes its own policy link and the N2 link</li></ol><p>In 4G terms: CCR-T on Gx, and CCR-T on Gy.</p>",
+    fail: "The CHF never hears the end: quota stays reserved, and the customer sees less balance than he has. Look for sessions that exist in only one of two systems.",
+    note: "Every create needs a delete. Check that they match." }
+]},
+{ ph: 2, t: "When 5G says no, and when it travels", s: "Causes, faults, roaming", flow: "roam5", parts: [
+  { t: "First question: which stop, which node?",
+    scene: "A good doctor doesn't start with a brain scan. Where does it hurt, since when, and does it hurt others in the family too?",
+    pic: { h: 280, n: { a: [170, 25, "In the core logs?"], b: [170, 95, "Registered?"], c: [170, 165, "Has a session?"], d: [170, 235, "Packets both ways?", "h"], w: [285, 25, "no: radio", "x"], x: [285, 95, "no: AMF side", "x"], y: [285, 165, "no: SMF side", "x"] }, l: [["a", "b"], ["b", "c"], ["c", "d"]] },
+    body: "<p>Four questions, always in this order:</p><ol><li><b>Does the core see the phone?</b> No: radio, coverage, barring</li><li><b>Is it registered?</b> No: AMF, AUSF, UDM, slices</li><li><b>Does it have a session?</b> No: SMF, UDM, PCF, CHF, DNN</li><li><b>Do packets pass in both directions?</b> No: UPF, N3, N6, DNS</li></ol><p>Then ask about scope: one phone, one model, one area, one slice, or everyone? <b>Scope often names the node</b> before you open a trace.</p>",
+    note: "Last stop that worked, then who else is hurt." },
+  { t: "The AMF says no: registration causes",
+    scene: "\"You can't enter\" can mean wrong ticket, wrong gate, or the hall is full. The guard usually says which. People just don't listen to the number.",
+    pic: { h: 215, n: { p: [50, 105, "Phone"], a: [165, 105, "AMF", "h"], u: [285, 35, "UDM: may he?"], n: [285, 105, "Slices?"], l: [285, 175, "Load?"] }, l: [["a", "p", "reject"], ["a", "u"], ["a", "n"], ["a", "l"]] },
+    body: "<p>A Registration Reject carries a cause number. Worth knowing:</p><table><tr><th>Cause</th><th>Meaning</th><th>Look at</th></tr><tr><td>3</td><td>Illegal UE</td><td>SIM, authentication</td></tr><tr><td>7</td><td>5GS services not allowed</td><td>5G in the profile</td></tr><tr><td>11</td><td>PLMN not allowed</td><td>Roaming agreement</td></tr><tr><td>15</td><td>No suitable cells in this area</td><td>Area restriction</td></tr><tr><td>22</td><td>Congestion</td><td>AMF load</td></tr><tr><td>62</td><td>No network slices available</td><td>Slice set-up, area</td></tr></table>",
+    fail: "After some causes a phone doesn't try again until it is restarted or the SIM is changed. So you fix the profile, and the customer says: still not working.",
+    note: "Read the cause number before you read the logs." },
+  { t: "The SMF says no: session causes",
+    scene: "You're inside the restaurant, but the kitchen says no. The dish isn't on the menu, your coupon doesn't cover it, or the kitchen is full. Three different fixes.",
+    pic: { h: 215, n: { p: [50, 105, "Phone"], s: [165, 105, "SMF", "h"], u: [285, 35, "UDM: bought?"], c: [285, 105, "PCF, CHF"], f: [285, 175, "UPF: room?"] }, l: [["s", "p", "reject"], ["s", "u"], ["s", "c"], ["s", "f"]] },
+    body: "<table><tr><th>Cause</th><th>Meaning</th><th>Look at</th></tr><tr><td>26</td><td>Insufficient resources</td><td>Capacity, address pool</td></tr><tr><td>27</td><td>Missing or unknown DNN</td><td>DNN name, on the phone and in the core</td></tr><tr><td>29</td><td>User authentication failed</td><td>The company's AAA server</td></tr><tr><td>33</td><td>Service option not subscribed</td><td>The profile in the UDM</td></tr><tr><td>69</td><td>Insufficient resources for this slice</td><td>Slice limits</td></tr></table><p>Cause 29 is your home ground: a company's own <b>RADIUS or Diameter AAA</b> can still check a user during session set-up.</p>",
+    arch: "Suppliers don't always use the same cause for the same fault. In acceptance tests, make each failure happen and write down what you see.",
+    note: "Registered but no session: ask the SMF, not the AMF." },
+  { t: "Between functions: HTTP tells you",
+    scene: "A shop's shutter down, a shop that says \"we don't know you\", and a shop with a long queue. All three mean no tea, but only one gets better by waiting.",
+    pic: { h: 190, n: { s: [55, 95, "SMF"], u: [285, 95, "UDM", "h"], x: [170, 160, "404 + cause: user not found"] }, l: [["s", "u", "GET profile"]] },
+    body: "<p>In place of Diameter result codes you read an <b>HTTP status</b>, and a small JSON text with the <b>cause</b>:</p><table><tr><th>Status</th><th>Usually means</th></tr><tr><td>400</td><td>The request has a mistake</td></tr><tr><td>401, 403</td><td>No valid pass, or not allowed</td></tr><tr><td>404</td><td>This user or session isn't known here</td></tr><tr><td>429, 503</td><td>Too busy, try later or elsewhere</td></tr><tr><td>504</td><td>Somebody further on didn't answer</td></tr></table><p>So 5003 on Diameter feels like 403 here, and 3004 (too busy) feels like 503.</p>",
+    arch: "Repeat after 503, with a pause. Never repeat after 400 or 404, because the answer won't change and you only add load.",
+    note: "4xx: something is wrong with the request. 5xx: something is wrong with the server." },
+  { t: "One failure, one signature",
+    scene: "A mechanic hears the engine and says: fuel pump. He has no magic. He has heard each fault before, and he remembers the sound.",
+    pic: { h: 215, n: { a: [90, 40, "Nobody can join"], b: [90, 110, "No new sessions"], c: [90, 180, "Data stops at once"], x: [270, 40, "AMF, AUSF, UDM"], y: [270, 110, "SMF, PCF, UDM"], z: [270, 180, "UPF, N3, N6", "h"] }, l: [["a", "x"], ["b", "y"], ["c", "z"]] },
+    body: "<table><tr><th>What people see</th><th>First suspect</th></tr><tr><td>Everyone online is fine, nobody can join</td><td>AUSF or UDM</td></tr><tr><td>Messages arrive only when the screen is on</td><td>Paging, AMF</td></tr><tr><td>Registered, no IP address</td><td>SMF, or its neighbours</td></tr><tr><td>Data stopped for many at the same second</td><td>UPF</td></tr><tr><td>Data fine, voice calls fail</td><td>IMS, or PCF and BSF</td></tr><tr><td>Speed stays low after a recharge</td><td>CHF to PCF, N28</td></tr><tr><td>Only roamers are hurt</td><td>SEPP</td></tr></table>",
+    note: "Learn the sound of each node." },
+  { t: "5G abroad: two ways home",
+    scene: "In another city you can eat local food, or your mother can send a tiffin from home. Local is quicker. From home, she knows exactly what you eat and what it costs.",
+    pic: { h: 245, n: { p: [45, 60, "Phone"], v: [160, 60, "Visited UPF"], i: [285, 60, "Internet"], s: [160, 140, "Country border", "x"], h: [160, 215, "Home UPF"], j: [285, 215, "Internet"] }, l: [["p", "v"], ["v", "i"], ["v", "s"], ["s", "h"], ["h", "j"]] },
+    body: "<table><tr><th></th><th>Home routed</th><th>Local breakout</th></tr><tr><td>IP address from</td><td>Home</td><td>Visited network</td></tr><tr><td>Delay</td><td>Longer</td><td>Shorter</td></tr><tr><td>Home controls policy and charging</td><td>Fully</td><td>Needs more agreement</td></tr></table><p>Home routed uses <b>two SMFs</b> (link N16) and <b>two UPFs</b> (link N9). Control messages between the operators pass a <b>SEPP</b> on each side (N32).</p><p>The data itself doesn't go through the SEPP. It crosses the border on N9.</p>",
+    arch: "Most operators start with home routed, because control and billing stay simple. Price the delay honestly for customers who are far away.",
+    note: "Home routed: two SMFs, two UPFs, one home address." }
+]}
+);
+
+Object.assign(FLOWS, {
+wake: { t: "Waking a sleeping phone", s: "Paging and service request", n: ["Server", "UPF", "SMF", "AMF", "gNB", "Phone"], st: [
+  [0, 1, "Message", "N6", "A chat message arrives for a phone that is asleep. Its session and IP address still exist."],
+  [1, 1, "Hold the packet", "inside UPF", "There is no tunnel to a gNB now, so the UPF keeps the packet. Some networks let the SMF keep it.", "Holding isn't set up: the first message is lost, and the sender must repeat it."],
+  [1, 2, "Data is waiting", "N4", "The UPF tells the SMF that something has arrived for this session."],
+  [2, 3, "Please reach it", "N11", "The SMF doesn't know where the phone is. The AMF does, roughly. The SMF often sends the UPF tunnel and the QoS along already."],
+  [3, 4, "Paging", "N2", "The AMF asks the gNBs in the registration area to call the phone.", "The registration area is very large: every call goes to hundreds of cells, and paging fills up."],
+  [4, 5, "Paging", "radio", "The gNBs call the phone by its temporary name."],
+  [5, 3, "Service request", "NAS", "The phone wakes up, opens a radio link and answers the AMF through one gNB.", "Weak coverage or a phone in deep saving mode: no answer, and the message waits."],
+  [3, 2, "Phone is awake", "N11", "The AMF asks the SMF to make the session active again. If the details it got earlier are still valid here, this step and the next are skipped."],
+  [2, 3, "UPF tunnel", "N11", "The SMF gives the UPF's tunnel address and the QoS for the gNB."],
+  [3, 4, "Set up session", "N2", "The gNB learns the QoS flows and where to send uplink data."],
+  [4, 5, "Radio lane", "radio", "The gNB builds the radio lanes for this phone."],
+  [4, 3, "gNB tunnel", "N2", "The gNB returns its own tunnel address."],
+  [3, 2, "gNB tunnel", "N11", "The AMF passes it on."],
+  [2, 1, "Send it there", "N4", "The UPF learns where the phone is now.", "This update is missing: the phone can send, but nothing comes down."],
+  [1, 4, "Message", "N3", "The packet that waited goes to the gNB."],
+  [4, 5, "Message", "radio", "The phone shows the chat message. All this took a fraction of a second."]
+]},
+boost: { t: "An app asks for better quality", s: "NEF, BSF and PCF at work", n: ["App", "NEF", "BSF", "PCF", "SMF", "gNB", "UPF"], st: [
+  [0, 1, "Need quality", "N33", "A partner's game server asks for low delay for one player, identified by the IP address."],
+  [1, 1, "Is it allowed?", "inside NEF", "The NEF checks who is asking, and what the contract permits.", "No limit per partner: one app may ask for the best quality for everybody."],
+  [1, 2, "Which PCF?", "HTTP/2", "Several PCFs exist. Only one holds this player's session."],
+  [2, 1, "This PCF", "HTTP/2", "The link was stored when the session was set up. In 4G the DRA remembered this for Rx.", "The link was never stored: the request can't find the right PCF, although data works."],
+  [1, 3, "Need quality", "N30", "The NEF passes the request to the right PCF."],
+  [3, 3, "Make a rule", "inside PCF", "The PCF checks the subscription and turns the request into a rule with a 5QI."],
+  [3, 1, "Accepted", "N30", "The PCF says that the request is allowed. The lane isn't ready yet."],
+  [1, 0, "Accepted", "N33", "The partner knows that the request was accepted."],
+  [3, 4, "New rule", "N7", "The PCF sends the rule to the SMF. This is the old RAR."],
+  [4, 6, "New lane", "N4", "The UPF learns which packets belong to the new QoS flow."],
+  [4, 5, "New lane", "N2, via AMF", "The gNB is asked to reserve radio for it. The phone gets its own rule too."],
+  [5, 4, "Lane is ready", "N2, via AMF", "The gNB accepts.", "The cell is full: the gNB refuses the new flow, and ordinary data continues."],
+  [4, 3, "Lane is ready", "N7", "The SMF reports that the resources are in place."],
+  [3, 1, "In place", "N30", "The PCF informs the NEF, if it asked to be told."],
+  [1, 0, "In place", "N33", "Now the partner can tell the player: fast mode is on."]
+]},
+e2e: { t: "From power-on to a web page", s: "The whole 5G story in one flow", n: ["Phone", "gNB", "AMF", "UDM", "SMF", "PCF", "UPF"], st: [
+  [1, 0, "Cell information", "radio", "The phone listens first. The cell broadcasts its operator, its area and whether phones may enter.", "The cell is barred or its band isn't supported: the core never hears of this phone."],
+  [0, 1, "Radio link", "radio", "The phone knocks, and the gNB opens a control link, the RRC connection."],
+  [0, 2, "Registration", "NAS", "Inside that link: I want to join, and here is my sealed identity. The gNB chooses the AMF."],
+  [2, 3, "Who is this?", "N12 and N13", "The request goes to the AUSF, and from there to the UDM. In this picture the AUSF sits with the UDM."],
+  [3, 2, "Challenge", "N13 and N12", "The home network opens the identity and makes a challenge from the SIM key.", "The SIM isn't in the UDM, or its key is wrong: joining stops here."],
+  [2, 0, "RAND + AUTN", "NAS", "The SIM first checks that the network is genuine."],
+  [0, 2, "RES*", "NAS", "The SIM answers, and the AMF checks a hash of it."],
+  [2, 3, "Confirm RES*", "N12", "The AUSF checks the real answer. The home network has the last word."],
+  [2, 0, "Security on", "NAS", "Encryption and protection of the NAS messages start."],
+  [2, 3, "I serve this phone", "N8", "The AMF signs in at the UDM and reads the profile. It can also ask the PCF for access rules."],
+  [2, 0, "Accept", "NAS", "Temporary name, allowed slices, registration area. Registered, but still no IP address.", "No slice is allowed in this area: the phone gets a reject with cause 62."],
+  [0, 2, "Session request", "NAS", "Now the phone asks for data: this DNN, this slice."],
+  [2, 4, "Create session", "N11", "The AMF chooses an SMF and passes the request on."],
+  [4, 3, "Read the profile", "N10", "Has this customer bought this DNN on this slice?", "The DNN isn't in the profile: the phone is registered, but gets no session."],
+  [4, 5, "Create policy", "N7", "How should this session be treated?"],
+  [5, 4, "Rules + QoS", "N7", "Speed limit, 5QI, charging method."],
+  [4, 4, "Quota from CHF", "N40", "The SMF asks the CHF for a first chunk, now or at the first traffic."],
+  [4, 6, "Rules for packets", "N4", "PDR, FAR, QER and URR: find, send, limit, count. The UPF gives its tunnel address."],
+  [4, 2, "Session details", "N11", "IP address and QoS for the phone, tunnel address for the gNB."],
+  [2, 1, "Set up session", "N2", "The gNB learns the QoS flows and the UPF tunnel."],
+  [1, 0, "Session ready", "radio", "Radio lanes are built, and the phone learns its IP address. It can send now."],
+  [1, 2, "gNB tunnel", "N2", "Where should data for this phone go? The gNB answers."],
+  [2, 4, "gNB tunnel", "N11", "The AMF passes it on without reading it."],
+  [4, 6, "gNB tunnel", "N4", "The UPF can now send data down to the phone.", "The UPF never gets this address: packets go up, and nothing comes back."],
+  [0, 6, "DNS question", "N3", "The first real packet: where is this website? The UPF unwraps it, counts it and sends it out."],
+  [6, 0, "DNS answer", "N3", "The answer comes back through the UPF and the gNB."],
+  [0, 6, "Open the page", "N3", "The phone connects to the website. From power-on to here usually takes a few seconds."]
+]},
+hand5: { t: "Handover between two gNBs", s: "Xn handover and path switch", n: ["Phone", "Old gNB", "New gNB", "AMF", "SMF", "UPF"], st: [
+  [0, 1, "Measurements", "radio", "The phone reports that another cell is getting stronger."],
+  [1, 2, "Can you take it?", "Xn", "The old gNB asks the new one directly, and sends the session details.", "The new cell is missing from the neighbour list: the phone stays too long, and the link breaks."],
+  [2, 2, "Reserve room", "inside gNB", "The new gNB checks its load and keeps radio space free."],
+  [2, 1, "Yes, come", "Xn", "It answers with everything the phone needs to enter."],
+  [1, 0, "Go there", "radio", "The old gNB orders the phone to move."],
+  [1, 2, "Forward data", "Xn", "Packets that still arrive at the old gNB are sent on, so nothing is lost."],
+  [0, 2, "I have arrived", "radio", "The phone is now on the new cell. Uplink works at once."],
+  [2, 3, "Switch the path", "N2", "The new gNB tells the AMF, with its own tunnel address. The core learns of the move only now."],
+  [3, 4, "New gNB tunnel", "N11", "The AMF passes it to the SMF of each session."],
+  [4, 5, "New gNB tunnel", "N4", "The UPF now sends downlink data to the new gNB. The IP address hasn't changed.", "The UPF isn't updated: downlink stops soon after each move."],
+  [5, 1, "End marker", "N3", "The last packet on the old path. The new gNB then knows that it has everything in order."],
+  [4, 3, "Done", "N11", "The SMF confirms."],
+  [3, 2, "Path switched", "N2", "The AMF confirms to the new gNB."],
+  [2, 1, "Forget this phone", "Xn", "The old gNB can free its radio space."]
+]},
+roam5: { t: "A 5G session abroad", s: "Home routed, with two SMFs", n: ["Phone", "AMF", "V-SMF", "V-UPF", "SEPPs", "H-SMF", "H-UPF"], st: [
+  [0, 1, "Session request", "NAS", "Your customer is abroad and already registered. V means visited, H means home."],
+  [1, 1, "Choose two SMFs", "with the NRF", "One SMF here, and one at home."],
+  [1, 2, "Create session", "N11", "The visited AMF starts with its own SMF, and names the home SMF."],
+  [2, 3, "Prepare tunnel", "N4", "The visited UPF gets ready and gives a tunnel address."],
+  [2, 4, "Ask the home", "N16", "The request goes to the border. The two SEPPs protect it between the operators, on N32.", "A certificate at the border has expired: only roamers fail, and home customers notice nothing."],
+  [4, 5, "Ask the home", "N16", "The home SMF receives it."],
+  [5, 5, "Profile and policy", "home UDM, PCF", "The home network decides, as for a customer at home."],
+  [5, 6, "Rules for packets", "N4", "The home UPF is programmed. The IP address belongs to the home network."],
+  [5, 4, "Yes, like this", "N16", "The answer brings the IP address, the QoS and the home tunnel address."],
+  [4, 2, "Yes, like this", "N16", "It passes the border back to the visited SMF."],
+  [2, 3, "Home tunnel", "N4", "The visited UPF learns where the home UPF is.", "This tunnel can't pass a firewall between the operators: the session is up, but nothing loads."],
+  [2, 1, "Session details", "N11", "Details for the visited gNB and the phone."],
+  [1, 0, "Session ready", "N2 and radio", "Through the visited gNB, which isn't drawn. The phone has a home IP address."],
+  [1, 2, "gNB tunnel", "N11", "The gNB's tunnel address comes back through the AMF."],
+  [2, 3, "gNB tunnel", "N4", "The visited UPF can now send data down to the phone."],
+  [0, 3, "Web request", "N3", "The packet enters the visited UPF."],
+  [3, 6, "Web request", "N9", "It travels home and goes to the internet from there. That is why roaming can feel slow."]
+]}});
+
+BREAK.push(
+["AMF", "5G", "c", "Open data sessions can carry on for a while. But sleeping phones can't be paged, so messages wait.", "Nobody can join, and new session requests have nowhere to go.", "AMFs in a set that share phone data, spare capacity, and a limit on how fast phones return."],
+["UDM", "5G", "c", "People who are registered and have a session notice nothing at first.", "New registrations and new sessions fail, since the profile can't be read.", "Copies on two sites, with the UDR data copied between them. Test the loss of the UDR too."],
+["gNB", "5G", "d", "Everyone in its cells loses the link. The session and IP address can survive if a neighbour cell takes over.", "Phones try the next cell, which may be weak or full.", "Overlap between cells, battery backup, two transport links, and an alarm on lost N2."],
+["SEPP", "5G roaming", "c", "Roamers with an open session keep their data, because it doesn't pass through the SEPP.", "Roamers can't register or open new sessions. Home customers notice nothing.", "Two SEPPs, a watch on certificate dates, and a test SIM from a partner that tries every hour."]
+);
+
+QUIZ.push([
+["Which nodes does a customer's data packet pass through?", "gNB and UPF", "gNB, AMF and SMF", "AMF, SMF and UPF", "SMF, PCF and UPF", "All the others only control how this path behaves."],
+["Who gives the phone its IP address?", "SMF", "AMF", "UDM", "PCF", "The SMF owns the session, and the address belongs to the session."],
+["A phone has three data sessions. How many AMFs serve it on 5G radio?", "One", "Three", "Two", "None", "One AMF per phone. Each session can have its own SMF."],
+["Which N4 rule sets a speed limit?", "QER", "PDR", "FAR", "URR", "PDR finds, FAR sends, QER limits, URR counts."],
+["The SMF fails. What happens first?", "Traffic flows, new sessions fail", "All traffic stops at once", "All phones are deregistered", "Nothing, it is never needed again", "The UPF still has its rules. But quota can't be renewed later."],
+["You see UDP port 8805 in a capture. What is it?", "PFCP between SMF and UPF", "GTP-U between gNB and UPF", "NGAP between gNB and AMF", "RADIUS between AMF and AUSF", "GTP-U uses 2152. NGAP uses SCTP 38412."]
+], [
+["Where does the PCF read its policy data?", "UDR", "AUSF", "NSSF", "SEPP", "Over N36. It is the SPR of 4G in a shared home."],
+["IMS wants quality for a customer. How does it find the right PCF?", "It asks the BSF", "It asks every PCF in turn", "It asks the CHF", "It asks the UPF for the address", "The BSF links the session to its PCF, as the DRA did for Rx."],
+["Which key never leaves the SIM and the home network?", "K", "The NAS key", "The gNB key", "The AMF key", "All others are made from it, step by step."],
+["A slice is in the profile, but the phone doesn't get it. What is a likely reason?", "It isn't set up in this area", "The slice was sold too cheaply", "The phone has a 4G SIM number", "The CHF has no invoice for it", "Subscribed isn't the same as allowed here and now."],
+["Which node is the safe door for outside applications?", "NEF", "SEPP", "NRF", "SMSF", "The SEPP is the door for other operators."],
+["Who tells the PCF that a spending limit is reached?", "CHF, over N28", "UPF, over N4", "UDM, over N10", "AMF, over N15", "This is your Sy from 4G."]
+], [
+["The core has no trace of the phone at all. Where do you look?", "Radio: coverage, barring, bands", "SMF: address pool and DNN", "CHF: balance and quota", "UPF: rules and tunnels", "It never got past the first two stops."],
+["The phone is registered. What does it still not have?", "An IP address", "A temporary identity", "Its allowed slices", "Encryption of NAS", "The address comes with the data session."],
+["What does the QFI in the GTP-U header say?", "Which QoS flow it is", "Which customer it is", "Which gNB sent it", "Which website it is for", "The TEID says whose tunnel, the QFI says which flow."],
+["Ping works, small pages open, large ones hang. What do you suspect?", "Packets too large for N3", "A wrong SIM key", "A missing slice", "An empty balance", "GTP-U adds about 44 bytes. The transport must allow for it."],
+["The phone has an IP address, ping to a number works, no website opens. First suspect?", "DNS", "Paging", "AUSF", "Handover", "The number works, so the path is fine. Finding the name isn't."],
+["Which SSC mode keeps the same address wherever you go?", "Mode 1", "Mode 2", "Mode 3", "Mode 5", "Voice needs it. Modes 2 and 3 change the anchor."]
+], [
+["A phone goes idle. What happens to its IP address?", "It stays", "It is given to someone else", "It changes at each wake-up", "It moves to the gNB", "Only the N3 tunnel to the gNB is removed."],
+["Where is a sleeping phone paged?", "In its registration area", "Only in its last cell", "In the whole country", "In the UPF's area", "The AMF knows the area, not the exact cell."],
+["In RRC inactive, what does the core believe?", "The phone is connected", "The phone is switched off", "The phone is abroad", "The phone has no session", "The gNB remembers the phone and pages it by itself."],
+["During an Xn handover, when does the core learn about it?", "After the phone has moved", "Before the phone measures", "When the phone is next idle", "It is never told about it", "The new gNB then asks the AMF to switch the path."],
+["10 lakh meters repeat their registration every 54 minutes. About how many a second?", "310", "31", "3,100", "18,500", "1,000,000 / 3,240 seconds = 309."],
+["Many sessions exist in the CHF but not in the SMF. What is the danger?", "Quota stays reserved", "The radio gets slower", "Phones can't be paged", "The SIM key is exposed", "The end was never reported, so the customer sees less balance."]
+], [
+["A phone is registered but gets no session. Which node do you check first?", "SMF", "gNB", "AUSF", "NSSF", "Then its neighbours: UDM, PCF, CHF and UPF."],
+["Session reject with cause 27. What do you check?", "The DNN name", "The SIM key", "The paging area", "The roaming contract", "27 means missing or unknown DNN."],
+["A function answers 503. What should the sender do?", "Wait a little, or try another", "Repeat at once, many times", "Delete the customer's profile", "Change the customer's DNN", "It is busy. Fast repeats make it worse."],
+["Data stopped for thousands at the same second. First suspect?", "UPF", "UDM", "NSSF", "BSF", "Control nodes fail more quietly. The data path fails at once."],
+["Only roamers can't register. Which node do you suspect?", "SEPP", "UPF", "NEF", "CHF", "It is the border for control messages between operators."],
+["In home-routed roaming, where does the customer's IP address come from?", "The home network", "The visited network", "The SEPP", "The roaming hub's DNS", "The anchor UPF is at home, reached over N9."]
+]);
+
+WORDS.push(...`AF|Any application that asks the core for something, such as IMS.
+BSF|Remembers which PCF holds a customer's session.
+CM-IDLE / CM-CONNECTED|Whether the phone has a live signalling link to the core.
+CU / DU|The two halves of a split gNB: central and near the antenna.
+DRB|A radio lane between phone and gNB.
+GTP-U|The wrapping that carries customer packets in tunnels.
+Home routed|Roaming where the data goes back to the home network first.
+LMF|Works out the position of a phone.
+Local breakout|Roaming where the data goes to the internet in the visited network.
+N1|Phone to AMF. Carries NAS.
+N8|AMF to UDM.
+N9|UPF to UPF.
+N10|SMF to UDM.
+N11|AMF to SMF.
+N12|AMF to AUSF.
+N15|AMF to PCF.
+N16|SMF to SMF, between visited and home network.
+N32|SEPP to SEPP, between two operators.
+N33|Outside application to NEF.
+NAS|Messages between the phone and the core.
+NEF|Safe door for outside applications.
+NGAP|Protocol on N2, between gNB and AMF.
+NWDAF|Collects network data and gives analytics.
+Paging|Calling a sleeping phone in its registration area.
+PDR / FAR / QER / URR|The four N4 rules: find, send, limit, count.
+PFCP|Protocol on N4, between SMF and UPF.
+Registration area|The cells where a sleeping phone may be, and is paged.
+RRC inactive|A light sleep: the gNB remembers the phone, the core thinks it's connected.
+Service request|The phone's message to become active again.
+SMSF|Carries text messages over NAS.
+SSC mode|What happens to the IP address when the phone moves far away.
+UDR|The store behind the UDM and the PCF.
+Xn|Direct link between two gNBs.`.split("\n").map(x => x.split("|")));
+WORDS.sort((a, b) => a[0].localeCompare(b[0], "en"));
+
 // Build the flow: why each message can't come earlier, one line per step of the same flow in FLOWS.
 const NEED = Object.fromEntries(Object.entries({
 attach: `This is the first message.
@@ -1491,11 +1864,100 @@ The result is clean only after the second calculation.
 In this flow, families are told only when the numbers are proved.
 Ownership moves only after the families have been told.
 The new system sends a real bill only after it owns the group.
-You judge the first group only after its first real bill.`
+You judge the first group only after its first real bill.`,
+wake: `Something must arrive before anyone wakes the phone.
+A packet has to arrive before it can be held.
+The UPF reports only when data has arrived and there is no tunnel to a gNB.
+The SMF asks for the phone only after the UPF has told it about the data.
+The AMF calls the phone only when the SMF asks for it.
+The gNBs call only after the AMF has told them to.
+The sleeping phone doesn't know about the message until it is called.
+The AMF can say this only after the phone has answered.
+The SMF sends the details here only when the AMF asks for the session again.
+The AMF needs the details from the SMF first.
+The gNB builds the lanes only when it has the QoS from the core.
+The gNB answers only after it was asked and has set up the radio lanes.
+The AMF can pass on only what the gNB has sent.
+The SMF needs the gNB's tunnel address first.
+The UPF doesn't know which gNB to use yet.
+The gNB doesn't have the packet yet.`,
+boost: `The partner has to ask first.
+There is no request to check yet.
+The NEF looks for the PCF only for a request that is allowed.
+The BSF answers only when it is asked.
+The NEF doesn't know yet which PCF is the right one.
+The PCF hasn't received the request yet.
+The PCF can accept only after it has checked the request.
+The NEF needs the answer from the PCF first.
+There is no new rule before the PCF has made it.
+The SMF needs the new rule from the PCF first.
+The SMF needs the new rule before it can ask for radio.
+The gNB can't confirm a lane that it wasn't asked for.
+The SMF can report this only after the gNB has accepted.
+The PCF hears about it from the SMF, and that hasn't happened yet.
+The NEF hears about it from the PCF, and that hasn't happened yet.`,
+e2e: `The phone must first find a cell that it may use.
+The phone needs a suitable cell before it can knock.
+The first message to the core needs a radio link to travel in.
+The AMF hasn't heard of this phone yet.
+The home network makes a challenge only when it is asked for one.
+The AMF doesn't have the challenge yet.
+The SIM has no challenge to answer yet.
+The AMF needs the phone's answer first.
+The keys can be used only after the home network has confirmed the answer.
+The AMF signs in only after the phone has proved who it is and NAS security is on.
+The AMF accepts only after proof, keys and profile.
+The phone must be registered before its session is set up.
+The AMF hasn't received a session request yet.
+The SMF doesn't know about this session yet.
+The SMF first checks whether the customer may have this session.
+The PCF answers only when it is asked.
+Quota is asked for only when the charging method is known.
+The SMF needs the rules from the PCF before it can program the UPF.
+The SMF has no UPF tunnel address to give yet.
+The AMF needs the details from the SMF first.
+The gNB hasn't been told about the session yet.
+The gNB answers only after it was asked and has set up the radio lanes.
+The AMF can pass on only what the gNB has sent.
+The SMF needs the gNB's tunnel address first.
+Without a session and an IP address, the phone can't send any data.
+The question hasn't reached the DNS server yet.
+The phone doesn't know the website's address yet.`,
+hand5: `The old gNB needs a reason to move the phone.
+The old gNB asks only when the phone reports a better cell.
+The new gNB doesn't know about this phone yet.
+The new gNB must check for room before it says yes.
+The old gNB sends the phone away only after the new gNB has said yes.
+There is nowhere to forward to until the new gNB has agreed.
+The phone moves only when it is ordered to.
+The new gNB asks for the switch only when the phone has arrived.
+The core hasn't been told about the move yet.
+The SMF doesn't have the new tunnel address yet.
+The old path ends only when the UPF has switched to the new one.
+The SMF confirms only after it has switched the UPF to the new gNB.
+The AMF waits for the SMF before it confirms.
+The old gNB is kept until the new path is confirmed.`,
+roam5: `The phone has to ask for a session first.
+The AMF chooses only when there is a request.
+The AMF first decides which two SMFs to use.
+The visited SMF doesn't know about the session yet.
+The visited SMF first prepares its own side, because the home needs that tunnel address.
+Nothing has reached the border yet.
+The home network hasn't been asked yet.
+The home SMF needs profile and policy before it programs its UPF.
+The home side isn't ready to answer yet.
+The answer hasn't left the home network yet.
+The visited SMF doesn't have the home tunnel address yet.
+The visited SMF needs the answer from home first.
+The AMF doesn't have the session details yet.
+The visited gNB hasn't been asked to set up the session yet.
+The visited SMF doesn't know the gNB's tunnel address yet.
+The phone has no session to send data on yet.
+The visited UPF hasn't received this packet yet.`
 }).map(([k, t]) => [k, t.split("\n")]));
 // Steps that may happen in either order, or that repeat. They are never offered against each other.
-const EITHER = { shared: [[0, 1], [0, 2], ...[4, 5, 6].flatMap(a => [7, 8, 9, 10].map(b => [a, b])), [7, 10], [8, 10], [9, 10]], failover: [[3, 5], [4, 5], [5, 8], [6, 8], [7, 8], [5, 9], [6, 9], [7, 9], [8, 9]], cutover: [[0, 2], [1, 2], [2, 3]], plug: [[1, 3], [2, 3], [5, 6], [6, 7], [6, 8], [6, 9], [6, 10]], fault: [[2, 4], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8], [5, 9], [10, 11]], order: [[5, 6], [5, 7], [5, 8], [5, 9], [10, 11]], unpaid: [[0, 1], ...[1, 2, 3, 4, 5, 6].map(i => [i, 7])], attach: [[10, 11]], volte: [[2, 3], [3, 4, 5], [5, 6]], fupa: [[4, 5]], fupb: [[9, 10]], ftth: [[6, 7], [7, 8]], disc: [[0, 1], [1, 2, 3, 5], [4, 5]], reg5: [[11, 12]], pdu5: [[5, 6, 7, 8]], fallback: [[4, 5]] };
-const REPEATS = { failover: [0, 1, 3], shared: [0, 1, 2], remote: [2, 3, 4, 5], fupb: [4, 5], disc: [2] };
+const EITHER = { wake: [[1, 2], [7, 9], [8, 9]], boost: [[6, 8], [6, 9], [6, 10], [6, 11], [6, 12], [7, 8], [7, 9], [7, 10], [7, 11], [7, 12], [7, 13], [9, 10], [9, 11]], e2e: [[16, 17], [16, 18], [16, 19], [16, 20], [16, 21], [16, 22], [21, 24], [22, 24], [23, 24]], hand5: [[4, 5], [5, 6], [5, 7], [10, 11], [10, 12], [10, 13]], roam5: [[10, 11], [13, 15], [13, 16], [14, 15], [14, 16]], shared: [[0, 1], [0, 2], ...[4, 5, 6].flatMap(a => [7, 8, 9, 10].map(b => [a, b])), [7, 10], [8, 10], [9, 10]], failover: [[3, 5], [4, 5], [5, 8], [6, 8], [7, 8], [5, 9], [6, 9], [7, 9], [8, 9]], cutover: [[0, 2], [1, 2], [2, 3]], plug: [[1, 3], [2, 3], [5, 6], [6, 7], [6, 8], [6, 9], [6, 10]], fault: [[2, 4], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8], [5, 9], [10, 11]], order: [[5, 6], [5, 7], [5, 8], [5, 9], [10, 11]], unpaid: [[0, 1], ...[1, 2, 3, 4, 5, 6].map(i => [i, 7])], attach: [[10, 11]], volte: [[2, 3], [3, 4, 5], [5, 6]], fupa: [[4, 5]], fupb: [[9, 10]], ftth: [[6, 7], [7, 8]], disc: [[0, 1], [1, 2, 3, 5], [4, 5]], reg5: [[11, 12]], pdu5: [[5, 6, 7, 8]], fallback: [[4, 5]] };
+const REPEATS = { wake: [0, 4, 5], hand5: [0], failover: [0, 1, 3], shared: [0, 1, 2], remote: [2, 3, 4, 5], fupb: [4, 5], disc: [2] };
 
 // Design desk. d: decisions [question, [[choice, 2 strongest / 1 workable / 0 risky, what follows]...]].
 // later: what happens afterwards, decided by the choice in decision `by`: [strongest, workable, risky]. ask: a hard question, a model answer and points to tick.
