@@ -5465,6 +5465,308 @@ PLAN.push(
 ["Extra: voice, deeper", ["l52", "t56", "l53", "t57", [60, "Take one voice trace from your work, or a public example. Mark Request-URI, P-Asserted-Identity, codec and Reason."], [60, "Fill the calculator Voice core with numbers of a network that you know. Write three sentences about what surprised you."]]],
 ["Extra: offload and design, deeper", ["l54", "t58", "l55", "t59", [60, "Write ten log lines of an AAA with invented customers, and hide one fault in them. Use them in your next presales meeting."], [60, "Fill the calculator WiFi offload for a place near you. Compare it with a new 4G or 5G layer."]]]
 );
+// BNG deep dive (lessons 56 to 59)
+LESSONS.push(
+{ ph: 3, g: "BNG for experts: sessions, AAA, speed, design", t: "How a home gets online, message by message", s: "PPPoE, IPoE, IPv6, packet size, and where it stops", flow: "pppoe", parts: [
+  part("What is a BNG, really?", "At the gate of a housing society, one desk does everything: checks who you are, gives you a flat number, notes when you come and go, and decides how wide your road is.",
+    line(["OLT", "*BNG", "Internet"]),
+    tb("Job of the BNG|What it means", "Find the line|Which home is this? From VLAN, line ID, MAC or name", "Ask the AAA|Allowed? Which plan?", "Give addresses|IPv4, and a whole block of IPv6", "Apply the plan|Speed, queues, filters", "Count|Start, interim, stop", "Route|Tell the network: this home is behind me") + p("Inside it has two halves. The <b>control part</b> handles logins and is slow but clever. The <b>forwarding part</b> moves packets and is fast but simple. Many faults hit only one half: running homes are fine, but nobody new gets in, or the other way round."),
+    "One box, two halves: logins and packets. First ask which half is ill.", { fail: "The processor of the control part is at 100 percent. All graphs for traffic look normal, so nobody reacts. But each router that restarts stays offline.", arch: "In each tender ask for two numbers: sessions in total, and new sessions a second. The second one decides the morning after a power cut." }),
+  part("PPPoE: four letters, then a contract", "You call into a market hall: who sells rice? One trader answers. You say: I'll take you. He gives you a number, and from now on you talk only with this number.",
+    line(["PADI", "PADO", "PADR", "*PADS"]),
+    tb("Step|What happens", "PADI|Router calls to all: is there a BNG?", "PADO|BNG: here I am", "PADR|Router: I'll take you", "PADS|BNG: your session number is 1734", "LCP|Both agree: packet size, kind of login", "PAP or CHAP|Name and password", "IPCP, IPv6CP|Address for IPv4, interface ID for IPv6", "PADT|The end, from either side") + p("The four messages at the start and PADT use Ethernet type 8863, all the rest 8864. If a new login shows only 8863, the fault is before the login.") + p("<b>PAP or CHAP</b> matters for your AAA: with CHAP, it must know the readable password to check the answer. A store with only one-way hashes can't do CHAP."),
+    "PADI calls, PADS gives a number, LCP agrees, CHAP checks, IPCP gives the address.", { fail: "A security project changes all stored passwords into one-way hashes. The next morning, every router with CHAP is rejected, and those with PAP work." }),
+  part("IPoE: the line is the password", "In a small hotel nobody asks for your name at breakfast. You come out of room 12, so it's booked on room 12.",
+    line(["Router", "*OLT adds", "BNG", "AAA"]),
+    p("The router only asks for an address with DHCP. The proof is the line, written by the OLT into <b>option 82</b>:") + ul("<b>Circuit ID:</b> OLT, slot, port, ONT", "<b>Remote ID:</b> often a customer or ONT number", "The BNG makes a user name of it and asks the AAA before it answers the home") + tb("BNG as|Who has the addresses?|Good to know", "Local server|The BNG itself, from its pool|Simple. Pools are spread over many boxes", "Relay|A central DHCP server|The server sees each home", "Proxy|A central server, but the BNG answers in its own name|Short lease to the home, long one to the server") + p("After half of the lease, the router asks again directly. After 87.5 percent it asks everyone. These two moments show the router that a BNG is new or dead."),
+    "Option 82 is the identity. The lease is the heartbeat.", { fail: "The BNG trusts option 82 from any port. A customer writes the line ID of the neighbour into his own DHCP message and surfs on his bill.", arch: "The OLT must remove or replace an option 82 that comes from the home. Write it as a test case into the acceptance list." }),
+  part("IPv6: a street, not a house number", "For IPv4 the society gives you one flat number. For IPv6 you get a whole street, and you number the houses yourself.",
+    { h: 170, n: { a: [60, 85, "BNG", "h"], b: [230, 30, "/64 for the line"], c: [230, 85, "or one address"], d: [230, 140, "/56 for the home"] }, l: [["a", "b"], ["a", "c"], ["a", "d"]] },
+    tb("What|How|RADIUS attribute", "Address of the router, made by itself|Router Advertisement|Framed-IPv6-Prefix", "Address of the router, given|DHCPv6, IA_NA|Framed-IPv6-Address", "Block for the home|DHCPv6, IA_PD|Delegated-IPv6-Prefix") + p("With a <b>/56</b> a home has 256 networks: family, guests, cameras. With only a /64 it has one. In PPPoE, IPv6CP gives no usable address, only the last part of the local one. Router Advertisement and DHCPv6 come after it, just as in IPoE."),
+    "One for the line, one block for the home. Without IA_PD, the living room has no IPv6.", { fail: "The router shows an IPv6 address, so the ticket is closed. But the phones in the home have none: the block was never given.", arch: "Decide early: is the block the same for years, or new at each login? Cameras and servers love a fixed one. Fixed blocks need a plan for moving homes to another BNG." }),
+  part("Eight bytes that break pages", "A cupboard fits through the door exactly. Then someone nails a strip of eight millimetres to the frame. Small boxes pass, the cupboard gets stuck.",
+    line(["1,500", "*− 8 PPPoE", "1,492"]),
+    p("PPPoE needs 8 bytes, so only 1,492 are left. A server that sends 1,500 bytes should get a message: too big. Many firewalls throw this message away. Then the connection opens, but the big answer never comes.") + ul("<b>MSS clamping:</b> the BNG or router writes a smaller number into the first TCP packet: 1,452 for IPv4, 1,432 for IPv6", "<b>Bigger frames</b> on the access: then PPPoE can carry 1,500 again (RFC 4638). OLT, switches, BNG and router must all allow it", "<b>IPoE:</b> no problem, 1,500 fit") + p("The typical sign: ping works, small pages work, big pages and downloads hang."),
+    "Small works, big hangs: think of packet size first.", { fail: "Clamping is set for IPv4 only. When IPv6 is switched on, exactly the big sites hang, because they are the first ones that use it." }),
+  part("Where does it stop?", "A relay race: if the baton doesn't arrive, you don't ask all runners. You look who had it last.",
+    line(["Line?", "Login?", "*Address?", "Traffic?"]),
+    tb("Last thing you see|Look at", "Nothing at all from the home|ONT, VLAN, router setting", "PADI, no PADO|VLAN on the BNG, limit for new sessions, BNG full", "PADS, then LCP starts again and again|Packet size, wrong login type, bad line", "Discover, no Offer|AAA said no or was silent, pool is empty, no option 82", "Accept, but no Start|Pool, wrong attribute, wrong profile name", "Start, but no traffic|Route back, filter, CGNAT") + p("The BNG can answer most of it with two commands: show me this line, and show me why the last session ended. The end reason also stands in the <b>Acct-Terminate-Cause</b>: user request, lost carrier, idle timeout, admin reset, NAS error."),
+    "Find the last message that arrived. The fault is at the next door.", { arch: "Give care one page with these six rows, filled automatically for the customer who is calling. This saves more technician visits than any new test device." })
+] },
+{ ph: 3, t: "BNG and AAA: every attribute", s: "Request, Accept, accounting, CoA, dead servers", flow: "garden", parts: [
+  part("What the BNG asks", "The guard calls the office: a man in a blue shirt, at gate 3, car number 4411, says his name is Mehta. The more he says, the better the office can decide.",
+    line(["BNG", "*Request", "AAA"]),
+    tb("Attribute|What it carries", "User-Name|PPPoE name, or built from line or MAC", "User-Password, or CHAP-Password|With IPoE often one fixed word for all", "NAS-IP-Address, NAS-Identifier|Which BNG is asking", "NAS-Port-Id|Port and VLANs, as a text", "Agent-Circuit-Id, Agent-Remote-Id|Line, from OLT. Under the vendor number 3561, the Broadband Forum", "Calling-Station-Id|MAC or line, each supplier in its own way", "Acct-Session-Id|The number of this session. Useful already here, for a later CoA") + p("The safest key is the line ID from the OLT. The name can be copied, and the MAC changes with each new router."),
+    "Who, which line, which BNG, which session. The line is the best witness.", { fail: "The new BNG writes NAS-Port-Id with a slash, the old one with a colon. The rule in the AAA compares texts. Every home on the new BNG is unknown.", arch: "Put a small translation layer into the AAA: each supplier's format becomes one own format. Then a new BNG brand is a table and not a project." }),
+  part("What the AAA gives back", "The office answers: let him in, flat 1204, wide road, visitor until Friday, and write this number on each note about him.",
+    fan("Accept", "Addresses", "*Plan, filters", "Time, notes"),
+    tb("Attribute|Use", "Framed-IP-Address or Framed-Pool|Fixed address, or the name of a pool", "Framed-IPv6-Prefix, Delegated-IPv6-Prefix|IPv6 for the line and the home", "Framed-Route|Business: this network is behind the router", "Session-Timeout, Idle-Timeout|Latest end, end when silent", "Acct-Interim-Interval|Report every so many seconds", "Class|Comes back in each accounting message, unchanged") + p("The speed has no common attribute. Each supplier has its own:") + tb("Supplier|Typical name", "Cisco|sub-qos-policy-in and -out in a Cisco-AVPair", "Juniper|ERX-Service-Activate", "Nokia|Alc-Subsc-Prof-Str and Alc-SLA-Prof-Str", "Huawei|HW-Input- and HW-Output-Committed-Information-Rate, in older lists Average-Rate"),
+    "Addresses are standard. Speed is the supplier's own dialect.", { fail: "The AAA sends the profile FIBER_300, on the BNG it's called Fiber_300. One BNG brand rejects the customer, another lets him in without any limit. The second one is worse, because nobody calls.", arch: "Send the name of a plan and not single numbers. The BNG holds the details. Then a new queue setting needs no change in the AAA." }),
+  part("Accounting: the water meter with four digits", "An old water meter shows only 0 to 9,999, then starts at 0 again. If you don't count the rounds, the bill of the big hotel is tiny.",
+    line(["Start", "Interim", "*Stop"]),
+    ul("<b>Octets</b> have 32 bits: after 4.29 GB they start at 0 again. At 100 Mbps this takes less than 6 minutes", "<b>Gigawords</b> count the rounds. Total = gigawords × 4,294,967,296 + octets", "<b>Input</b> means: into the BNG from the home, so it's the upload. This is confused in every second project", "Interim numbers are totals since the start, not what is new since the last report", "<b>Acct-Delay-Time</b> tells how long the message has waited in the BNG") + p("Two protocols in one session: ask how the BNG counts IPv4 and IPv6. Together, separately, or both ways at once?"),
+    "Octets plus gigawords. Input is upload. Interim is a total.", { fail: "The mediation adds up all interim messages. A customer who used 30 GB gets 400 GB on the usage page. The right way: newest minus the one before.", arch: "Interim every 5 minutes or every hour? Shorter means fresher usage and safer data, but more load. With 200,000 homes, 15 minutes give about 220 messages a second." }),
+  part("CoA: changing a live session", "The guest is asleep in the room. You want to change his breakfast, not wake him up.",
+    line(["AAA", "*CoA", "BNG"]),
+    p("A CoA needs two parts: <b>which session</b> and <b>what to change</b>. Best key: Acct-Session-Id. With more than one key, all of them must fit.") + tb("Error-Cause in the NAK|Meaning|What to do", "401|I don't know this attribute|Dictionary, or software of the BNG", "403|This isn't for me|Wrong BNG address or name", "404|Badly formed or not allowed so|Check the format", "501|Forbidden here|Permission for CoA on the BNG", "503|I don't have this session|Old session number, or another BNG", "506|I have no resources for it|No queue left, table full", "508|More than one session fits|Send the Acct-Session-Id") + p("No answer at all is another case: firewall on UDP 3799, or the AAA isn't in the list of CoA clients."),
+    "ACK: done. NAK: read the number. Silence: network or client list.", { fail: "The CoA has only the name of the customer. He has two sessions, an old one and a new one. By the standard, the BNG must change both or answer NAK 508. This one changes only the first that it finds, and the customer still sees the old speed." }),
+  part("Walled garden: closed, but not dark", "The shop hasn't been paid. The owner doesn't lock the door with a chain. He leaves one door open: the one to the cash desk.",
+    fan("Unpaid home", "*Payment page", "Help, bank", "All else: no"),
+    p("Two things are needed on the BNG: a <b>filter</b> that lets only a few addresses through, and a <b>redirect</b> that sends web requests to the payment page.") + ul("The redirect works only with plain http. With https the browser shows a warning, because the BNG isn't the real site", "Phones and laptops test the line with a small http page. That's why the login window appears by itself", "DNS must stay open", "The page of the bank and its helpers must be on the list, or nobody can pay") + p("<b>Better than an Access-Reject:</b> a rejected router tries again and again, day and night. A home in the walled garden is quiet, and can pay by itself."),
+    "Let in, close off, show the way to pay. A reject only makes noise.", { fail: "30,000 homes with unpaid bills are rejected. Each router tries every 30 seconds. These homes make 1,000 requests a second, more than all paying customers together.", arch: "This is a good story for a CFO: fewer calls to care, money comes in at night, and the AAA is quiet. It costs one profile and one page." }),
+  part("When the AAA is silent", "The office doesn't pick up. Should the guard let everyone in, send everyone away, or let in those he knows from yesterday?",
+    line(["AAA 1", "*Silent?", "AAA 2"]),
+    tb("Setting|Too small|Too large", "Timeout for each try|AAA is only slow, and gets each question twice|The router gives up first", "Number of tries|One lost packet is a failure|Homes wait too long", "Dead time|BNG goes back to the ill server at once|It stays on the spare for hours", "Load balancing|–|Request and accounting land on different servers") + p("An example: 5 seconds, 3 tries, 2 servers. The home waits up to <b>30 seconds</b>. Many routers have already started again by then, so the queue gets longer.") + p("And if both are silent? Some BNGs can let homes in with a <b>local emergency profile</b>: for example, 10 Mbps for one hour."),
+    "Timeout × tries × servers must be shorter than the patience of the router.", { fail: "The AAA answers, but in 20 seconds because its database is slow. The BNG waits 3 times 5 seconds, then gives up on this server. All answers come too late, and the health check says: green.", arch: "Decide with the business, before the first failure: open or closed? Most say: open with low speed, except for blocked customers. Put it into writing." })
+] },
+{ ph: 3, t: "BNG: speed, queues and protection", s: "HQoS, shaper and policer, IPTV, spoofing, storms", flow: "ipoe", parts: [
+  part("Policer or shaper?", "A narrow gate. One guard sends back everyone who's too much. The other one lets them wait in a short line.",
+    fan("Too fast?", "Policer: drop", "*Shaper: wait"),
+    tb("|Policer|Shaper", "What it does|Drops what is over the limit|Keeps it for a moment and sends it later", "Costs|Little|Memory and a queue for each home", "Delay|None|Some, when the line is full", "Usual place|Upload|Download") + p("A policer needs the right <b>burst</b>: how much may pass at once. If it's too small, a download never reaches its speed, though the limit is right. A rule of thumb: speed × round trip time. For 100 Mbps and 50 ms these are <b>625 kB</b>."),
+    "Policer drops, shaper waits. A small burst makes a right limit slow.", { fail: "A 300 Mbps customer measures 180. The profile is right, and the line is free. The burst was copied from the 20 Mbps plan of 2014." }),
+  part("HQoS: a tree of queues", "A family has one road to the city. On it, the ambulance goes first. But the whole village shares the bridge, and there too someone must decide.",
+    { h: 190, n: { a: [60, 95, "BNG port", "h"], b: [170, 95, "PON"], c: [285, 35, "Home 1"], d: [285, 95, "Home 2"], e: [285, 155, "Home 3"] }, l: [["a", "b"], ["b", "c"], ["b", "d"], ["b", "e"]] },
+    tb("Level|Limit|Why", "Service in the home|Voice first, TV next, internet last|A download mustn't disturb a call", "Home|The speed of the plan|This is what the customer bought", "PON or OLT|What really fits: about 2.4 Gbps (GPON) or 8.5 (XGS-PON), less what goes around the BNG|So that nothing is lost in the OLT", "Port|10 or 100 Gbps|The cable itself") + p("Why must the BNG know the PON? If the BNG sends too much, the <b>OLT</b> drops. A simple OLT drops anything, also voice. If the BNG slows down first, it drops the right thing.") + p("For this the BNG must know which home is on which PON. The line ID tells it, or one outer VLAN for each PON."),
+    "Lose packets where you know what they are: in the BNG and not in the OLT.", { fail: "Homes are moved to another PON at night. The BNG still counts them on the old one. It slows down an empty PON and floods the full one.", arch: "HQoS is what makes BNG cards expensive. Ask first: are the PONs full at all? With few homes and 10 Gbps, a simple limit for each home may be enough." }),
+  part("What counts as 100 Mbps?", "You buy one kilo of sweets. Is the box weighed too? Each shop does it in its own way, and each customer thinks his own way is right.",
+    line(["Data", "+ headers", "*On the line"]),
+    p("The BNG may count only the IP packet, or the Ethernet frame too, or also the gaps on the cable. For big packets, the difference is small. For small ones, it's large:") + tb("IP packet|Frame on the cable|More", "1,500 bytes|1,538 bytes|2.5 percent", "200 bytes|238 bytes|19 percent", "46 bytes|84 bytes|83 percent") + p("So set the limit a bit above the plan, for example 5 to 10 percent. This costs almost nothing, and the speed test shows the number from the advertisement."),
+    "Ask each box: which bytes do you count? Then add a few percent.", { fail: "BNG and OLT both limit to exactly 100 Mbps, but count differently. The OLT is the stricter one and drops without knowing voice or data. Calls crackle only while someone downloads." }),
+  part("TV: once is enough", "A teacher reads the timetable aloud once. She doesn't whisper it into 400 ears.",
+    line(["TV source", "*BNG or OLT", "Homes"]),
+    p("The home joins a channel with <b>IGMP</b> (IPv4) or <b>MLD</b> (IPv6). The network brings the channel only once, with <b>PIM</b>, and copies it as late as possible.") + tb("Copy where?|Good|Watch", "In the OLT|One stream for each PON|The BNG doesn't see it, so its limit for the home doesn't count it", "In the BNG|Everything in one place|The same channel goes many times to the same OLT") + p("If the OLT copies, the BNG must subtract the TV from the home's speed. Some can do it: they hear the IGMP and lower the limit (QoS adjust).") + p("With PPPoE there's a catch: a stream inside a session belongs to one home. So TV usually runs beside it, in its own VLAN with IPoE."),
+    "Copy late. And whoever copies must tell the one who limits.", { arch: "Before you design multicast, ask how much TV is still live. With mostly video on demand, a cache close to the BNG brings more." }),
+  part("Trust nobody behind the line", "Letters with a false sender are stopped at the post office. After that, nobody can find out where they came from.",
+    fan("From the home", "Own address?", "*Not too many", "Not neighbours"),
+    tb("Danger|Protection on the BNG", "Home sends with a foreign address|Check the source for each session (uRPF or anti-spoofing). The best place in the whole network", "Two homes with the same address or MAC|Limit for each line, no takeover of a live session", "Fake DHCP server in a home|The OLT lets offers only come from above", "Thousands of new MACs|Limit of sessions for each line", "Attack on the BNG itself|Own small queues for ARP, DHCP, PPPoE and BGP (control plane policing)", "Homes attack each other|Separate them in the OLT, and pass their traffic over the BNG") + p("A false address stopped here can't take part in the big attacks where the sender is forged."),
+    "Own address, few sessions, small doors to the brain.", { fail: "One queue for all control packets. One broken router sends 5,000 DHCP messages a second. BGP gets no place any more, and 40,000 homes lose the internet because of one device.", arch: "For the security part of a tender, this table is half of the answer. Add for each row: how do you test it?" }),
+  part("The storm after the power cut", "The power comes back in the whole district. At the same second, 40,000 people press the button of the lift.",
+    line(["All at once", "*In groups", "All in"]),
+    ul("<b>Limit new sessions a second</b> on the BNG, a little below what the AAA can really do", "<b>Drop early:</b> a PADI that isn't answered costs nothing. A login that fails after the AAA costs everything twice", "<b>Per card or per OLT:</b> so that one district doesn't take the places of all", "<b>Longer waits:</b> after each failed login, the same line must wait longer", "<b>Accounting apart:</b> starts and stops have their own queue, so that logins don't wait for them") + p("Then measure: how long until the last home is back? The calculator <b>After a BNG failure</b> shows it."),
+    "Drop the first message and not the last one. Slow and steady is faster.", { fail: "Without a limit, the AAA gets 8,000 requests a second and can do 1,000. It answers old questions whose askers have gone. After one hour, still nobody is online." })
+] },
+{ ph: 3, t: "Designing BNG networks", s: "Place, redundancy, CUPS, wholesale, sizing, moving homes", flow: "dbng", parts: [
+  part("One large, or many small ones?", "One big hospital in the capital, or a small one in each town? The big one has all the experts. The small one is near when you need it.",
+    fan("BNG place", "Central: few", "*Regional", "Edge: many"),
+    tb("|Central|At the edge", "Boxes|Few, large|Many, small", "A failure hits|Very many homes|Few homes", "Way to video caches|Long, all traffic crosses the network|Short", "Address pools|Few, well used|Many, some empty, some full", "Work|Simple|Only with automation") + p("Three questions decide: how much traffic stays local (video caches), how many homes may be dark at once, and how good is your automation?") + p("A usual way: regional pairs for about 50,000 to 100,000 homes. Later smaller boxes, when traffic grows faster than the number of homes."),
+    "Traffic pulls the BNG outward, work pulls it inward.", { arch: "Draw two maps for the customer: today's traffic, and in five years with twice as much for each home. Often the second map decides, without any discussion." }),
+  part("Redundancy: who holds the session?", "Two receptionists. If one falls ill, does the other one have the same guest book? Or must all guests come down and sign again?",
+    { h: 170, n: { o: [55, 85, "OLT"], a: [180, 35, "BNG A", "h"], b: [180, 135, "BNG B"], i: [290, 85, "Internet"] }, l: [["o", "a"], ["o", "b"], ["a", "i"], ["b", "i"], ["a", "b", "copy"]] },
+    tb("Way|What the home sees|Price", "Cold: B is free|Everyone logs in again, minutes|Only capacity", "Hot: sessions are copied|About a second or less|Same brand, often same software, both in step", "Shared: A and B each carry half|Half of the homes notice a failure|Each may be only half full") + p("For a hot change, B needs <b>everything the home knows</b>: the same gateway address and MAC, the same session number with PPPoE, the same rest of the lease. And the network must learn: the homes are now behind B."),
+    "Copied session, same MAC, and the route moves too. Two of three aren't enough.", { fail: "The link from A to the OLT breaks, B takes over. But A is alive and still tells the network: these addresses are with me. All answers go to A and die there.", arch: "Tie the address pool to the active side: only the active BNG announces it. Smaller pools for each group of OLTs make this possible, so plan pools and groups together." }),
+  part("CUPS: one brain, many hands", "A chain of restaurants had a head chef in each kitchen. Now one team writes the menu for all, and the kitchens only cook.",
+    { h: 170, n: { c: [170, 30, "Control part", "h"], a: [60, 130, "UP 1"], b: [170, 130, "UP 2"], d: [280, 130, "UP 3"] }, l: [["c", "a"], ["c", "b"], ["c", "d"]] },
+    tb("Interface (TR-459)|Protocol|What for", "Session control|PFCP, as on N4 and Sx|Rules for each home", "Control packets|GTP-U|DHCP and PPPoE messages go up to the brain and back", "Management|NETCONF with YANG|Settings of the user parts: ports, routing, filters") + p("You know PFCP from the 5G core: it's the same thought with other fields. A different way comes from China: S-CUSP (RFC 8772).") + p("<b>What you gain:</b> one place to the AAA, one pool for many boxes, a spare box for several others, and new functions once instead of 60 times. <b>What it costs:</b> the brain is now very important, and mixing suppliers is still rare."),
+    "The user part sends logins up, the control part sends rules down.", { fail: "The control part is lost, and there's no second site. Running homes go on for a while. Then leases end, and nobody can renew.", arch: "Ask the supplier: how long do homes stay online without the control part? Then ask for a live test with a mixed pair of suppliers. The second answer is usually very short." }),
+  part("Wholesale: another company's customers", "You own the road. Another company sells the bus tickets. Where exactly do you hand over the passengers?",
+    fan("Hand over", "Ethernet (L2)", "*PPP: L2TP", "IP (L3)"),
+    tb("Way|Who does login and address?|Who sees what", "L2 bitstream|The partner, on its own BNG|You see only VLANs", "L2TP|Your BNG looks at the name after the @ and opens a tunnel. The partner checks the login and gives the address|You see sessions", "L3, one VRF for each partner|Your BNG does it, but asks the partner's AAA|You see all, and are responsible for more") + p("With <b>L2TP</b> your BNG is the <b>LAC</b> and the partner's box the <b>LNS</b>. The tunnel data come from your AAA: Tunnel-Type, Tunnel-Server-Endpoint, Tunnel-Password. L2TP takes more bytes, so check packet size again.") + p("For L3, your AAA works as a proxy: it sends the question on, and checks that the answer has only allowed attributes."),
+    "L2: they do all. L2TP: they do login and address. L3: you do it for them.", { fail: "The partner's AAA answers with a pool name that also exists in your network. Its customers get your addresses, and your invoices get its traffic.", arch: "In the contract: who limits the speed, who keeps the logs for the police, and who picks up the phone at night? Technology is the easier half of wholesale." }),
+  part("How many do you need?", "For a wedding you don't count only the guests. You also ask how many eat at the same time, and what happens if one cook is ill.",
+    line(["Sessions", "Traffic", "*Failure"]),
+    p("An example with 200,000 homes, 95 percent online, 3 Mbps for each home in the evening. One BNG can do 64,000 sessions and 400 Gbps, and may be half full:") + ul("190,000 sessions ÷ 32,000 = 5.9, so <b>6</b>", "600 Gbps ÷ 200 = <b>3</b>", "The larger number wins: <b>6 BNGs</b>, in three pairs", "Interim every 15 minutes: 211 messages a second") + p("Also count the small tables: queues for each home, IPv6 blocks, filters, multicast. The data sheet shows each maximum alone. All at the same time is less.") + p("The calculator <b>BNG network</b> does this with your numbers."),
+    "Sessions, traffic, queues: the first full table is your limit.", { fail: "The BNG can do 128,000 sessions, says the data sheet. With HQoS and IPv6 for each home, it's 48,000. The line about this is on page 31.", arch: "Write into the tender: numbers with our plan, IPv4 and IPv6, HQoS, filters and accounting, all switched on together. Then the data sheets become comparable." }),
+  part("Moving homes to a new BNG", "You move a school to a new building. Not everyone on Monday at 8. First one class, with a way back, and with the bus driver informed.",
+    line(["Copy", "*One OLT", "All"]),
+    ul("<b>Before:</b> list all special cases: fixed addresses, business routes, TV, telephony, wholesale", "<b>Lower the lease time</b> some days before, so that routers ask again soon", "<b>Move one OLT at a time:</b> the VLAN goes to the new BNG", "<b>PPPoE:</b> the router notices the loss and calls again. <b>IPoE:</b> it may notice nothing until its lease is half over, or even almost over. A short break of the line helps", "<b>Way back:</b> put the VLAN back. The homes must log in once more, so keep the old settings and pools", "<b>After:</b> compare sessions, traffic and calls to care with the same day last week") + p("From PPPoE to IPoE: let the BNG accept both for a time. Then change routers in groups by remote management, and close PPPoE at the end."),
+    "One OLT, one night, one way back. Short leases before you start.", { fail: "Fixed addresses belonged to the old BNG. After the move, 600 business customers have the right address, but the network sends their traffic to the old box.", arch: "Put the number of nights into the offer, with homes for each night and a stop rule. Customers trust a plan that says when it will be stopped." })
+] });
+{ const cross = (a, b) => a.flatMap(x => b.map(y => [x, y]));
+Object.assign(FLOWS, {
+pppoe: { t: "PPPoE, message by message", s: "From the first call to the first packet, with CHAP. IPv6 is left out", n: ["Router", "OLT", "BNG", "AAA"], st: [
+  [0, 1, "PADI", "Ethernet 8863", "To all: is there a BNG?"],
+  [1, 2, "PADI + line ID", "Ethernet 8863", "The OLT adds OLT, port and ONT.", "The OLT doesn't add it: the AAA can't check on which line the name is used."],
+  [2, 0, "PADO", "Ethernet 8863", "Here I am, with my name.", "It doesn't come: wrong VLAN, or the BNG is limiting new sessions."],
+  [0, 2, "PADR", "Ethernet 8863", "I'll take you. The OLT adds the line here too."],
+  [2, 0, "PADS: number", "Ethernet 8863", "Your session has this number."],
+  [0, 2, "LCP: terms", "Ethernet 8864", "Largest packet 1,492, kind of login. Both sides ask and confirm. Shown as one step.", "They can't agree: the session starts again every few seconds."],
+  [2, 0, "CHAP Challenge", "PPP", "A random number."],
+  [0, 2, "CHAP Response", "PPP", "Calculated with the password. The password itself stays at home."],
+  [2, 3, "Access-Request", "RADIUS", "Name, challenge, answer, line, BNG.", "No answer from the AAA: the BNG asks again, then takes the second server."],
+  [3, 2, "Access-Accept", "RADIUS", "Plan, pool, interval for reports."],
+  [2, 0, "CHAP Success", "PPP", "Your login is fine."],
+  [0, 2, "IPCP: 0.0.0.0", "PPP", "I have no address. Please give me one."],
+  [2, 0, "IPCP Nak: address", "PPP", "Not this one, take 100.64.7.21.", "The pool is empty: login fine, but the session ends here."],
+  [0, 2, "IPCP: this one", "PPP", "The router asks again, now with this address."],
+  [2, 0, "IPCP Ack", "PPP", "Agreed."],
+  [2, 3, "Accounting Start", "RADIUS", "Session number, address, line."],
+  [0, 2, "First packets", "PPPoE", "The home is online, with the speed of its plan."] ] },
+ipoe: { t: "IPoE with IPv4 and IPv6", s: "The line is the identity. Here IPv4 comes first", n: ["Router", "OLT", "BNG", "AAA"], st: [
+  [0, 1, "DHCP Discover", "DHCP", "I need an address."],
+  [1, 2, "+ option 82", "DHCP", "The OLT writes the line into it.", "The format has changed after an update: the AAA doesn't know any line."],
+  [2, 3, "Access-Request", "RADIUS", "The user name is made from the line."],
+  [3, 2, "Access-Accept", "RADIUS", "Plan, IPv4 pool, IPv6 pools.", "The pool for the home's IPv6 block is missing: the router has IPv6, the phones behind it don't."],
+  [2, 0, "DHCP Offer", "DHCP", "You can have this address."],
+  [0, 2, "DHCP Request", "DHCP", "I'll take it."],
+  [2, 0, "DHCP Ack", "DHCP", "Yours for 30 minutes. Ask again after 15.", "The lease is a day long: after a BNG failure the home stays dark for hours."],
+  [2, 3, "Accounting Start", "RADIUS", "IPv4 is running."],
+  [0, 2, "Router Solicit", "ICMPv6", "Is there an IPv6 router?"],
+  [2, 0, "Router Advert", "ICMPv6", "It's me. Ask with DHCPv6 for the rest."],
+  [0, 2, "Solicit: IA_PD", "DHCPv6", "I need a block for my home.", "The router doesn't ask for a block: a setting in the router."],
+  [2, 0, "Advertise", "DHCPv6", "I have a /56 for you."],
+  [0, 2, "Request", "DHCPv6", "I'll take it."],
+  [2, 0, "Reply: /56", "DHCPv6", "It's yours. The BNG also sets a route to the home.", "The route is missing: the phones send, but no answer comes back."],
+  [0, 0, "/64 to the WiFi", "in the home", "The router cuts a network out of the block, and phones make their own addresses."] ] },
+garden: { t: "Unpaid, paid, open again", s: "Walled garden with CoA. The bank is left out", n: ["Home", "BNG", "AAA", "Portal", "BSS"], st: [
+  [4, 2, "Line unpaid", "API", "The date has passed and the reminders too."],
+  [2, 1, "CoA: garden", "RADIUS 3799", "This session gets the garden profile.", "NAK 503: the BNG doesn't know this session. The home surfs on for free."],
+  [1, 2, "CoA-ACK", "RADIUS", "Done, without a new login."],
+  [0, 1, "Opens a page", "http", "A phone tests the line with a small http page."],
+  [1, 0, "302: go to portal", "http", "The BNG answers in place of the site."],
+  [0, 3, "Opens the portal", "https", "This address is on the free list."],
+  [3, 4, "How much?", "API", "The portal knows the line from the address of the home."],
+  [4, 3, "Amount", "API", "With the invoice number."],
+  [0, 3, "Pays", "https", "Over the bank's page.", "The bank's page isn't on the free list: the customer wants to pay and can't."],
+  [3, 4, "Paid", "API", "With the bank's receipt number."],
+  [4, 2, "Open the line", "API", "The BSS decides, the AAA does it."],
+  [2, 1, "CoA: normal", "RADIUS 3799", "Back to the plan.", "Nobody checks the answer: paid, but still closed. The angriest call of the day."],
+  [1, 2, "CoA-ACK", "RADIUS", "Done. It took seconds."],
+  [0, 1, "Internet", "IP", "Everything works again, without a restart."] ] },
+dbng: { t: "A login with BNG CUPS", s: "User part in the town, control part in the data centre. IPv4 only", n: ["Router", "User part", "Control part", "AAA"], st: [
+  [1, 2, "Association", "PFCP", "The user part reports for duty."],
+  [2, 1, "Accepted", "PFCP", "Now they know each other."],
+  [2, 1, "Logins to me", "PFCP", "Rule for all lines: send DHCP and PPPoE up to me.", "The rule is missing: the first message of each home is dropped in the town."],
+  [0, 1, "DHCP Discover", "DHCP", "A home asks for an address."],
+  [1, 2, "Discover, packed", "GTP-U", "With a note: from this port and VLAN."],
+  [2, 3, "Access-Request", "RADIUS", "The AAA sees only one BNG, though there are many boxes."],
+  [3, 2, "Access-Accept", "RADIUS", "Plan and pool."],
+  [2, 1, "Offer, packed", "GTP-U", "Please give this to that home."],
+  [1, 0, "DHCP Offer", "DHCP", "The home doesn't notice the long way."],
+  [0, 1, "DHCP Request", "DHCP", "I'll take it."],
+  [1, 2, "Request, packed", "GTP-U", "Up to the brain again."],
+  [2, 1, "Rules for home", "PFCP", "Address, speed, counting: a session of its own. Many set it already before the Offer.", "The user part has no free queue: it refuses, and the control part must not say yes to the home."],
+  [1, 2, "Rules are set", "PFCP", "Ready for traffic."],
+  [2, 1, "Ack, packed", "GTP-U", "Only now the home gets its yes."],
+  [1, 0, "DHCP Ack", "DHCP", "The address is yours."],
+  [0, 1, "Traffic", "IP", "It stays in the town. The control part never sees it."],
+  [1, 2, "Usage report", "PFCP", "So many bytes, up and down."],
+  [2, 3, "Interim", "RADIUS", "The control part makes accounting out of it.", "The line to the town is broken: homes surf on, but no usage arrives."] ] }
+});
+Object.assign(NEED, {
+pppoe: ["This is the start: the router calls.", "The OLT can add the line only to a message that it has.", "The BNG answers only a call.", "The router chooses only after an offer.", "The number comes only after the choice.", "The terms are agreed only inside a session with a number.", "The question comes only after both have agreed on CHAP.", "The answer needs the question.", "The BNG asks the AAA only when it has the answer.", "The AAA answers only a request.", "Success comes only after the Accept.", "The address is asked for only after the login.", "The BNG names an address only when it's asked.", "The router asks for this address only when it knows it.", "The BNG agrees only to a request.", "The start comes only after the Accept. Many BNGs also wait until the address is agreed.", "Packets flow only when there's an address."],
+ipoe: ["This is the start: the router asks.", "The OLT can add the line only to a message that it has.", "The BNG needs the line to ask the AAA.", "The AAA answers only a request.", "The BNG offers only after the yes of the AAA.", "The router takes only what was offered.", "The BNG confirms only a request.", "Accounting starts only when the address is given.", "IPv6 starts with this question.", "In this flow, the BNG answers the question of the router.", "The router asks for a block after the Advert told it to use DHCPv6.", "The BNG offers only what was asked for.", "The router takes only what was offered.", "The BNG gives only after the request.", "The router can cut only a block that it has."],
+garden: ["This is the start: the bill isn't paid.", "The AAA changes the session only after the order from the BSS.", "The BNG confirms only an order.", "Here the customer opens a page after the change.", "The BNG redirects only a request.", "The home goes to the portal only after the redirect.", "The portal asks only when somebody is there.", "The BSS answers only a question.", "The customer pays only when the amount is known.", "The portal reports only a payment that was made.", "The BSS opens only after the payment.", "The AAA acts only after the order.", "The BNG confirms only an order.", "Everything works only after the normal profile is back."],
+dbng: ["This is the start: the two parts must know each other.", "The control part accepts only a report.", "Rules can be sent only after the association.", "Logins arrive only when the rule for them is there.", "The user part can pack only what has arrived.", "The control part asks only when it has the Discover.", "The AAA answers only a request.", "The offer comes only after the yes.", "The user part unpacks only what it gets.", "The router takes only what was offered.", "The user part can pack only what has arrived.", "In this flow, rules for the home are set after its request.", "The user part confirms only rules that it has.", "The yes to the home comes only when the rules are set.", "The user part unpacks only what it gets.", "Traffic flows only when the home has its address.", "Usage can be reported only when there's traffic.", "Accounting needs the numbers of the user part."]
+});
+Object.assign(EITHER, { pppoe: [[13, 15], [14, 15], [15, 16]], ipoe: [...cross([1, 2, 3, 4, 5, 6, 7], [8])], garden: [[2, 3], [12, 13]], dbng: [] });
+}
+QUIZ.push([
+  ["Running homes are fine, but no router that restarts gets online. Which part is ill?", "The control part of the BNG", "The forwarding part of the BNG", "The upstream link to the internet", "The fibre between OLT and home", "Logins and packets are handled by different halves."],
+  ["You see only Ethernet type 8863 in the trace. How far did PPPoE get?", "Before LCP and login", "After the login, before the address", "Until the first accounting message", "It's complete, only DNS is missing", "8863 is discovery, 8864 is the session."],
+  ["Why can't an AAA with one-way hashes check CHAP?", "It needs the readable password", "CHAP sends no user name to the AAA", "The BNG hides the challenge from the AAA", "CHAP works only with a certificate", "The AAA must do the same calculation as the router."],
+  ["Who writes option 82?", "The OLT", "The router of the customer", "The AAA in its answer", "The DHCP server in the data centre", "And it must replace one that comes from the home."],
+  ["The router has an IPv6 address, the phones behind it have none. What's missing?", "The delegated prefix", "The IPv4 address from CGNAT", "The CHAP answer of the router", "The accounting start for IPv6", "The home needs a block, by IA_PD."],
+  ["Ping works, small pages work, big ones hang. What do you check first?", "Packet size and MSS", "The password in the router", "The light level of the fibre", "The interim interval of the BNG", "PPPoE leaves 1,492 bytes."]
+], [
+  ["Which key is the best proof for a fibre home?", "The line ID from the OLT", "The MAC address of the router", "The user name that the customer types", "The IP address of the last session", "Names can be copied, and MACs change with each router."],
+  ["A session has 2 gigawords and 1,000,000,000 octets. How much is it?", "About 9.6 GB", "About 2 GB", "About 3 GB", "About 1 GB", "2 × 4.29 GB + 1 GB."],
+  ["What does Acct-Input-Octets count for a home?", "The upload", "The download", "Both directions together", "Only the control messages", "Input means: into the BNG."],
+  ["The BNG answers a CoA with 503. What does it say?", "I don't have this session", "I don't know this attribute", "I have no free queue for this home", "You aren't allowed to send me a CoA", "Look for an old session number, or another BNG."],
+  ["Why is a walled garden better than a reject for unpaid homes?", "The router is quiet, and the customer can pay", "The BNG needs no session for this home", "The AAA can delete the customer at once", "The redirect also works for each https page", "A rejected router tries again day and night."],
+  ["5 seconds, 3 tries, 2 servers. How long can a home wait?", "30 seconds", "5 seconds", "10 seconds", "15 seconds", "5 × 3 × 2. Many routers have given up before."]
+], [
+  ["What does a shaper do that a policer doesn't?", "It lets packets wait", "It counts the packets for the bill", "It drops everything over the limit at once", "It checks the source address of the home", "This needs memory and a queue for each home."],
+  ["The limit is right, but a download reaches only 60 percent. What do you suspect?", "The burst is too small", "The lease time is too short", "The line ID has a wrong format", "The home has two IPv6 blocks", "Speed × round trip time is a rule of thumb."],
+  ["Why should the BNG know which PON a home is on?", "To drop the right packets before the OLT does", "To give each PON its own RADIUS secret", "To choose the wavelength of the ONT", "To count how many homes have paid", "A simple OLT doesn't know which packets are voice."],
+  ["The OLT copies the TV channel. What must the BNG do?", "Take the TV off the home's speed", "Send the channel once more for safety", "End the internet session while TV runs", "Give the TV box a public address", "Otherwise both together are more than the line allows."],
+  ["Where is the best place to stop packets with a false sender?", "At the session on the BNG", "At the border to other networks", "In the server that is attacked", "In the AAA, before the login", "Only here you know exactly which address is right."],
+  ["After a power cut, where should you drop when it's too much?", "At the first message", "After the AAA has said yes", "At the accounting start", "When the address is given", "An unanswered PADI costs almost nothing."]
+], [
+  ["What pulls the BNG closer to the homes?", "Growing traffic", "A small team without automation", "Better use of the address pools", "The wish for few boxes", "Video caches near the home save long lines."],
+  ["BNG B has taken over, but answers from the internet don't arrive. Why?", "A still announces the addresses", "B has another user name for the homes", "The AAA hasn't got a new password", "The OLT sends the TV channel twice", "The route must move together with the session."],
+  ["Which protocol sets the rules for a home in BNG CUPS?", "PFCP", "GTP-U", "NETCONF", "L2TP", "GTP-U carries the packed logins, NETCONF the settings."],
+  ["In L2TP wholesale, who gives the address to the home?", "The partner's LNS", "Your BNG, the LAC", "The OLT of the network owner", "Your own AAA from a shared pool", "Your BNG only opens the tunnel."],
+  ["190,000 sessions, 64,000 for each BNG, half full at most. How many BNGs?", "6", "3", "4", "12", "190,000 ÷ 32,000 = 5.9."],
+  ["Why do you shorten the lease some days before a move?", "Routers ask again soon after it", "The AAA then needs fewer requests", "The homes then get a faster line", "The old BNG can then keep the sessions", "The new lease time must first reach every router."]
+]);
+TRACES.push(
+{ g: "BNG for experts", t: "The bank page never opens", les: 56, say: "Since the change to a new BNG, search and chat work, but some large sites hang. All customers use PPPoE.", key: 2, tr: [
+  ["19:02:10", "Router", "BNG", "LCP Configure", "MRU 1492", "Normal for PPPoE. Remember the number."],
+  ["19:02:31", "Home", "Bank", "TCP SYN", "MSS 1460", "The PC doesn't know about PPPoE and wants the usual size. Somebody on the way should correct this."],
+  ["19:02:31", "BNG", "Internet", "TCP SYN, sent on", "MSS 1460, unchanged", ""],
+  ["19:02:32", "Bank", "BNG", "Data", "1,500 bytes, may not be cut", "The bank does what it was told. The packet is 8 bytes too big for the session."],
+  ["19:02:32", "BNG", "Bank", "ICMP: too big", "Next size 1492. No reaction from the bank", "The BNG does its duty. The bank's firewall drops the message, and you can't change that."]],
+  why: "The PC offers 1,460 bytes, but only 1,452 fit through PPPoE. The new BNG passes this on without correcting it. The bank's big packets then don't fit, and its firewall drops the warning.",
+  q: ["The new BNG doesn't correct the MSS", "The bank blocks the addresses of the new BNG", "The line loses packets because of bad light"],
+  fix: "Turn on MSS clamping on the BNG: 1,452 for IPv4 and 1,432 for IPv6. Add a test with a full-size packet to the list for each new BNG.",
+  code: "Small works, big hangs: look at MSS in the first TCP packet, before and after the BNG." },
+{ t: "The heaviest user has used almost nothing", les: 57, say: "The report says: customer 4471 downloads all day and has used 2 GB. The other systems look fine.", key: 2, tr: [
+  ["10:00:00", "BNG", "AAA", "Interim", "Output-Octets 3,900,000,000, Output-Gigawords 0", "3.9 GB so far. Close to a limit of 32 bits."],
+  ["10:15:00", "BNG", "AAA", "Interim", "Output-Octets 1,205,032,704, Output-Gigawords 2", "The octets are lower than before. The gigawords explain it: two rounds are full."],
+  ["10:15:01", "AAA", "Mediation", "Usage record", "Fields: session, time, input_octets, output_octets", ""],
+  ["10:15:02", "Mediation", "Report", "Usage 4471", "1.2 GB", "The mediation calculates correctly with what it has. Something didn't reach it."],
+  ["10:30:00", "BNG", "AAA", "Interim", "Output-Octets 2,010,065,408, Output-Gigawords 4", "The BNG counts properly: about 19 GB by now."]],
+  why: "The counter has 32 bits and starts again after 4.29 GB. The BNG reports the rounds as gigawords, but the AAA doesn't pass this field on. So each full round is lost.",
+  q: ["The AAA leaves out the gigawords", "The BNG resets its counters at each interim", "The customer has a second session on another BNG"],
+  fix: "Add input and output gigawords to the record, and calculate gigawords × 4,294,967,296 + octets. Then calculate the last months again from the raw messages, before somebody makes a bill from them.",
+  code: "Usage goes down inside one session: that's never usage, it's a counter that started again." },
+{ t: "IPv6 on the router, none on the phones", les: 58, say: "IPv6 was switched on in one town. The routers show an IPv6 address, but phones and laptops in the homes have none.", key: 3, tr: [
+  ["08:10:00", "BNG", "AAA", "Access-Request", "Line olt7/1/4/22", "The usual question. The line is known."],
+  ["08:10:00", "AAA", "BNG", "Access-Accept", "Framed-Pool v4-res, Stateful-IPv6-Address-Pool wan6", "IPv4 is there, and a pool for the router's address. Compare it with what the router will ask for."],
+  ["08:10:04", "Router", "BNG", "DHCPv6 Solicit", "IA_NA and IA_PD", "The router asks for both: one address and one block. So the router is fine."],
+  ["08:10:04", "BNG", "Router", "DHCPv6 Advertise", "IA_NA: 2001:db8:7::21. IA_PD: NoPrefixAvail", ""],
+  ["08:10:09", "Router", "Home", "Router Advert", "No prefix", "The router has nothing that it could give to the phones."]],
+  why: "The router asks for an address and a block. The BNG gives the address, but has no block for this home. NoPrefixAvail alone could also mean that a pool is used up. But the Accept shows that no pool for blocks was named at all.",
+  q: ["No prefix pool is set for the homes", "The routers don't ask for a block", "The phones are too old for IPv6"],
+  fix: "Send Delegated-IPv6-Prefix-Pool or a fixed Delegated-IPv6-Prefix in the Accept, and create this pool on the BNG, with a /56 for each home. Then check from a phone and not from the router.",
+  code: "IPv6 is finished only when a phone in the living room has it." },
+{ t: "The spare took over, and still nothing works", les: 59, say: "A fibre between BNG A and one OLT was cut. BNG B took over in one second, as planned. But all homes on this OLT are offline.", key: 3, tr: [
+  ["14:20:00", "BNG A", "Alarm", "Port down", "To OLT 12. BNG A itself is running", "The cause of the change. Note: A is alive."],
+  ["14:20:01", "BNG B", "OLT 12", "Now active", "Same gateway MAC, 914 sessions copied", "On the side of the homes everything is right."],
+  ["14:20:05", "Home", "BNG B", "Packets", "From 100.64.12.9, sent on to the internet", "The way out works too. So look at the way back."],
+  ["14:20:06", "Core router", "Log", "Route 100.64.12.0/22", "Next hop BNG A. From BNG B: nothing", ""],
+  ["14:20:06", "BNG A", "Counter", "Dropped packets", "No active session on this side: rising fast", "This is where the answers end. It's the result."]],
+  why: "The sessions moved to B, but the route didn't. BNG A is alive and still announces the addresses of these homes. The answers go to A, and it can't deliver them.",
+  q: ["The addresses are still announced by A", "BNG B didn't get the sessions from A", "The OLT sends the homes to the wrong MAC"],
+  fix: "Tie the announcement to the active role: whoever is active for this group of OLTs announces its pool, the other withdraws it. For this, each group needs its own pool. In the test, cut only the fibre and not the power of A.",
+  code: "Way out is fine, way back is dead: ask the core router who has these addresses." }
+);
+{ const pct = x => x / 100;
+SIZE.push(
+{ k: "bngs", t: "BNG network", s: "How many BNGs, traffic, uplinks, accounting", in: [
+  ["homes", "Homes", 200000, "", "In the whole region"],
+  ["on", "Of them online", 95, "%", "Most routers are always on", 100],
+  ["per", "Sessions for each home", 1, "", "2 if TV or voice has its own session. IPv4 and IPv6 together are usually one", 10],
+  ["mb", "Traffic for each home in the evening", 3, "Mbps", "Average over all homes in the busiest hour. Measure it"],
+  ["ses", "One BNG can carry", 64000, "sessions", "With IPv4, IPv6, HQoS and filters all switched on"],
+  ["gb", "One BNG can move", 400, "Gbps", "Download, with your services on"],
+  ["fill", "It may be full up to", 50, "%", "50 if a partner must be able to take over", 100],
+  ["up", "Size of one uplink", 100, "Gbps", "To the core"],
+  ["int", "Interim accounting every", 15, "minutes", "Shorter: fresher usage, more load"]],
+  out: v => { const s = v.homes * pct(v.on) * v.per, t = v.homes * v.mb / 1000, a = Math.ceil(s / (v.ses * pct(v.fill)) - 1e-9), b = Math.ceil(t / (v.gb * pct(v.fill)) - 1e-9), n = 2 * Math.ceil(Math.max(a, b) / 2); return [
+    ["Sessions", s, "", "homes × share online × sessions for each home"],
+    ["Traffic in the evening", t, "Gbps", "homes × Mbps ÷ 1,000"],
+    ["BNGs needed for sessions", a, "", "sessions ÷ (sessions for each BNG × fill), rounded up"],
+    ["BNGs needed for traffic", b, "", "traffic ÷ (Gbps for each BNG × fill), rounded up"],
+    ["BNGs to plan", n, "", "the larger number, made even for pairs", "h"],
+    ["Homes on one BNG", v.homes / n, "", "so many are dark if there's no partner", "h"],
+    ["Uplinks for each BNG", Math.ceil(t / n * 2 / (v.up * .7) - 1e-9), "", "must also carry the partner's homes, at 70 percent load"],
+    ["Interim messages", s / (v.int * 60), "a second", "sessions ÷ interval, to all AAA servers together"]]; },
+  tip: "Look at which of the two numbers is larger. If it's sessions, simpler queues or smaller tables may help. If it's traffic, smaller BNGs near the homes and video caches help more than bigger boxes." }
+);
+}
+WORDS.push(...`PADI / PADO / PADR / PADS|The four messages that open a PPPoE session.
+PADT|Ends a PPPoE session, from either side.
+LCP|First talk inside PPP: packet size and kind of login.
+IPCP|Part of PPP that gives the IPv4 address.
+CHAP|Login where the password isn't sent. The AAA must know it in readable form.
+Option 82|Line ID that the OLT writes into a DHCP message.
+IA_NA / IA_PD|DHCPv6: one address for the router, and a block for the home.
+Delegated prefix|IPv6 block for a whole home, for example a /56.
+MSS clamping|The BNG writes a smaller size into the first TCP packet.
+Gigawords|Counts how often a 32-bit byte counter has started again.
+Error-Cause|Number in a CoA-NAK that says why it was refused.
+HQoS|Tree of queues: service, home, PON, port.
+Policer / shaper|Too fast: one drops, the other lets packets wait.
+Anti-spoofing|The BNG drops packets with an address that isn't the home's own.
+Control plane policing|Small queues that protect the brain of a router.
+LAC / LNS|The two ends of an L2TP tunnel: network owner and partner.
+TR-459|Broadband Forum standard for a BNG with separate control and user parts.
+Subscriber redundancy|Two BNGs hold the same sessions, so that nobody logs in again.`.split("\n").map(l => l.split("|")));
+PLAN.push(
+["Extra: BNG, sessions and AAA", ["l56", "t60", "l57", "t61", [60, "Take a PPPoE or DHCP trace from your work or a public example. Mark line ID, packet size, address and the first accounting message."], [60, "Write the list of attributes that your AAA sends to one BNG brand. Add for each: standard or supplier's own?"]]],
+["Extra: BNG, speed and design", ["l58", "t62", "l59", "t63", [60, "Fill the calculator BNG network with numbers of a network that you know. Which is the first limit: sessions or traffic?"], [60, "Write ten questions for a BNG supplier. Three of them must ask for a live test."]]]
+);
 PLAN[28][1].push("l47"); PLAN[32][1].push("t51"); PLAN[0][1].push("l28", "t32"); PLAN[1][1].push("l31", "t35"); PLAN[6][1].push("l26", "t30"); PLAN[3][1].push("l41"); PLAN[4][1].push("t45"); PLAN[9][1].push("l40"); PLAN[11][1].push("t44"); PLAN[31][1].push("l51"); PLAN[35][1].push("t55");
 }
 
@@ -5660,7 +5962,8 @@ const SKILL = [
   { t: "OSS and automation", s: "Inventory, alarms, from complaint to cause", les: [13, 14, 15] },
   { t: "IP and transport", s: "IPv6, CGNAT, BGP, MPLS, SD-WAN, backhaul", les: [32, 33, 34, 35] },
   { t: "Telco cloud", s: "Containers, Kubernetes, updates, failures", les: [36, 37, 38, 39] },
-  { t: "Solution design", s: "Convergence, sizing, proposals", les: [16, 17, 18] }
+  { t: "Solution design", s: "Convergence, sizing, proposals", les: [16, 17, 18] },
+  { t: "BNG", s: "Sessions, AAA, speed, design", les: [56, 57, 58, 59] }
 ];
 // Left out of the skill check: they need the lesson's own example, or the wording gives the answer away
 const NOCHECK = "2-4 3-2 3-7 7-2 10-5 12-4 12-6 13-3 13-6 14-4 14-6 16-2 17-4 18-2 18-4 18-6 35-2 35-3 38-3 47-1 47-6".split(" ");
