@@ -1598,7 +1598,7 @@ DRB|A radio lane between phone and gNB.
 GTP-U|The wrapping that carries customer packets in tunnels.
 Home routed|Roaming where the data goes back to the home network first.
 LMF|Works out the position of a phone.
-Local breakout|Roaming where the data goes to the internet in the visited network.
+Local breakout|Data goes to the internet at once: in the visited network when roaming, or directly from the WiFi.
 N1|Phone to AMF. Carries NAS.
 N8|AMF to UDM.
 N9|UPF to UPF.
@@ -5132,19 +5132,339 @@ NAT keepalive|One small byte that keeps the way open in a home router.
 DPD|Dead peer detection: is the other side of the tunnel still there?
 SWu|IPsec tunnel between phone and ePDG.
 Offload|Data that would load a mobile cell goes over WiFi.
-Local breakout|WiFi data goes straight to the internet, not through the mobile core.
 S2a|GTP between trusted WiFi gateway and PGW.
 S2b|GTP between ePDG and PGW.
 STa|Diameter between trusted WiFi and the AAA.
 ANQP|The phone asks a WiFi about its partners before it connects.
 ANDSF|Server with rules for choosing WiFi. Rarely used.
-TNGF|5G gateway for trusted WiFi.
 PMF|Measures both ways in ATSSS and reports a lost one.
 Take rate|Share of people who really use an offer.
 Chargeable-User-Identity|User name for billing between partners, without the IMSI. Stable for example for one billing period.
 Operator-Name|RADIUS attribute that names the owner of the WiFi.`.split("\n").map(l => l.split("|")));
 // Weeks with room for the new lessons
 [[15, 32], [16, 33], [17, 34], [18, 35], [9, 36], [19, 37], [20, 38], [21, 39], [24, 42], [25, 43], [22, 44], [23, 45], [28, 46], [26, 48], [27, 49], [13, 50]].forEach(([w, l]) => PLAN[w - 1][1].push("l" + l, "t" + (l + 4)));
+// Voice and offload, the inside (lessons 52 to 55)
+LESSONS.push(
+{ ph: 3, g: "Voice and offload, deeper: fields, 5G, AAA, design", t: "Inside the voice messages", s: "INVITE, end reasons, Rx, Ro and records, field by field", flow: "ropay", parts: [
+  part("An INVITE, line by line", "A courier brings a parcel. On the label: for whom, from whom, by which way, how urgent, what's inside. You can judge the parcel without opening it.",
+    line(["Who?", "What?", "*Which way?"]),
+    tb("Line|What it tells you", "Request-URI: tel:+91…|Who is really called now. After a forwarding it's the new number", "To|Who was dialled at first. It doesn't change", "P-Preferred-Identity|The caller's wish: show this number", "P-Asserted-Identity|The number that the network has checked. It takes the place of the wish", "Accept-Contact: …ims.icsi.mmtel|This is a voice service, not a message", "Supported: 100rel, precondition|I can do safe small steps, and I wait for the lane", "P-Access-Network-Info|Access and cell, written by the phone. The P-CSCF can add a checked one: network-provided", "Route, Record-Route|Which servers are passed, and which want to stay in the way") + p("Two lines look similar and are often mixed up: <b>To</b> is the first wish, the <b>Request-URI</b> is the next goal."),
+    "Request-URI: where now? To: where at first? P-Asserted-Identity: who, checked?", { fail: "A call is forwarded and goes to the wrong voicemail. The voicemail reads the To line in place of the forwarding information (History-Info or Diversion)." }),
+  part("Why did the call end?", "At the hospital, the form says: patient has left. But did he go home healthy, or did he run away? The second line on the form tells it.",
+    fan("End or error", "Reason: SIP", "*Reason: Q.850", "Warning (error)"),
+    p("The code says what happened. The header <b>Reason</b> says why:") + tb("Q.850 cause|Meaning|Normal?", "16|Normal end|Yes", "17|Busy|Yes", "18, 19|No answer from the phone, or from the person|Mostly", "31|Normal, not specified|Often hides something", "34|No free channel|No, capacity", "38, 41|Network fault, temporary fault|No", "102|A timer has run out|No, somebody was silent") + p("A CANCEL with <i>cause=200, Call completed elsewhere</i> isn't a missed call: another device of the same person picked up. And <b>Retry-After</b> tells the sender when to come back."),
+    "Status code: what. Reason: why. Always read both.", { fail: "Tablet and phone ring together. The customer answers on the phone, and the tablet shows a missed call each time. The Reason is lost on the way.", arch: "Ask in each voice tender: does your monitoring show the Reason header beside the code? Without it, every drop looks the same." }),
+  part("Rx, opened up", "The kitchen order isn't only: food for two. It says: table 5, starter and main course, no nuts, bill to the company, and call me if something runs out.",
+    { h: 170, n: { a: [60, 85, "AAR", "h"], b: [230, 30, "Media 1: audio"], c: [230, 85, "Sub: RTP, RTCP"], d: [230, 140, "Tell me if…"] }, l: [["a", "b"], ["a", "c"], ["a", "d"]] },
+    tb("AVP|What it carries", "Framed-IP-Address or IPv6-Prefix|The phone. The PCRF finds the Gx session with it", "Media-Component-Description|One for audio, one for video", "Media-Sub-Component|One for each flow: filter, status, is it RTCP?", "Service-Info-Status|Preliminary (offer only) or final (answer is there)", "Specific-Action|What I want to hear: lane lost, no resources, access changed", "AF-Charging-Identifier|The ICID, the bridge to the bill", "Service-URN|Emergency call. It opens doors that stay closed for others") + tb("Refused with|Meaning", "5061|The media information is wrong", "5063|This service isn't allowed for the customer", "5065|I have no session for this address"),
+    "Address finds the session, media make the rule, Specific-Action brings the news.", { fail: "The AAR leaves out the wish to hear about a lost lane. All tests are fine. In real life, people in tunnels talk to nobody for minutes.", arch: "Compare the list of Specific-Actions of two P-CSCF suppliers. It's the shortest way to see how carefully they work." }),
+  part("Ro: money for seconds", "At the parking meter you pay for an hour. If you come back earlier, you get the rest back. If you're late, you must pay again before the time is up.",
+    line(["Reserve", "*200 OK: count", "Report"]),
+    p("You know this from Gy. The differences for voice:") + tb("|Gy, data|Ro, voice", "Who asks|PGW|TAS", "Unit|Bytes, or time|Mostly time: CC-Time", "Service|PS-Information|IMS-Information: who, whom, ICID, role", "Count begins|With the first packet|With 200 OK. Ringing is free", "At the end of the money|Redirect or stop|Short message to the caller, then BYE") + p("<b>Role-Of-Node</b> says which half of the call asks: caller or called one. Usually only the caller pays. With roaming or toll-free numbers it can be the other one."),
+    "Reserve before it rings, count from 200 OK, give back the rest.", { fail: "Both halves ask the OCS, and the filter for the called side was forgotten. Each call inside the network costs twice.", arch: "Design the message before the end with marketing: when, how loud, in which language, and can the customer top up during the call? That's where a prepaid customer stays or leaves." }),
+  part("Records: the call seen by five nodes", "After a wedding, everybody tells the same evening: the cook, the musician, the driver. To know what really happened, you put the stories side by side, by time.",
+    fan("One ICID", "P- and S-CSCF", "*TAS", "Border: IBCF"),
+    p("For postpaid, the nodes send <b>ACR</b> over <b>Rf</b>: Start at 200 OK, Interim during long calls, Stop at BYE. An Event is for things without a length, such as a failed call.") + tb("Compare|What it shows", "TAS and IBCF|Did the partner bill the same seconds?", "Caller side and called side|Two records for one call: which one makes the bill?", "Stop is missing|The node died, or the network lost it. Interim saves most of it", "Time zones|A night plan needs the time where the customer is") + p("The <b>ICID</b> is the key. For calls to other networks, the operators' names are added (Inter-Operator-Identifier)."),
+    "Choose one node that makes the bill. The others are witnesses.", { fail: "A node restarts, and 3,000 calls have a Start but no Stop. The billing system throws them away. Nobody notices, because no customer complains about a missing bill." }),
+  part("The registration speaks too", "At the hotel reception you get more than a key: the list of your rooms, the way to breakfast, and the time when you must leave.",
+    { h: 170, n: { a: [70, 85, "200 OK", "h"], b: [235, 30, "Your numbers"], c: [235, 85, "Your way"], d: [235, 140, "Until when"] }, l: [["a", "b"], ["a", "c"], ["a", "d"]] },
+    tb("Header|What the phone learns", "P-Associated-URI|All public numbers. The first one is the standard for calls", "Service-Route|Send your calls to this S-CSCF", "Path (stored in the network)|Reach this phone over this P-CSCF", "Expires|Until when. The standard suggests 600,000 seconds, almost 7 days. Many networks take an hour") + p("Then the phone subscribes to its own state (<b>reg event</b>). So the network can say: you're signed out, please come again. Without this, the phone believes for hours that all is fine."),
+    "Numbers, way, time, news: four gifts of a registration.", { fail: "A second number is added in the HSS, but the HSS doesn't push the change to the S-CSCF (PPR on Cx). For the S-CSCF this number isn't signed in, so it doesn't ring. The phone renews only in five days.", arch: "Before each planned work: can the network sign out phones in small groups? With this one function, you move a million customers without a wave." })
+] },
+{ ph: 3, t: "Voice in 5G, in depth", s: "N5, 5QI, two fallbacks, phone decisions, new services", flow: "vonr", parts: [
+  part("What stays, what changes?", "You move to a new house. The furniture is the same, but the sockets are different. So you need adapters, and some old lamps go.",
+    line(["Same IMS", "*N5 or Rx", "PCF"], "", ""),
+    tb("4G|5G|What it means for you", "APN ims|DNN ims, on a slice|The slice must allow voice", "QCI 5, 1, 2|5QI 5, 1, 2|Same numbers, same goals", "Rx to the PCRF|N5 to the PCF, or Rx as before|Many keep Rx for years, the PCF can do both", "DRA finds the PCRF|BSF finds the PCF|A new place for the binding fault", "Gx, RAR|N7, UpdateNotify|Same thought: rule with a guarantee", "Dedicated bearer|QoS flow in the same session|No new address, no new tunnel to the UPF") + p("So your knowledge of Rx and Gx stays useful. You learn new names and one new helper, the <b>BSF</b>."),
+    "IMS stays. Rx may stay. The bearer becomes a flow, the DRA table becomes a BSF.", { arch: "In a 5G voice project, first ask: does the P-CSCF speak N5, or does the PCF speak Rx? With both answers yes, you can choose. With both no, the project has a new line in the price." }),
+  part("Can the 5G radio carry a voice?", "In the new hall with high windows, you hear the speaker well. But when you ask something from the last row, he doesn't hear you.",
+    fan("Voice on 5G", "3.5 GHz: short up", "*700 MHz: far", "Way back to 4G"),
+    p("Data can be slow for a second, a call can't. So these questions decide:") + tb("Question|Why", "How far does the uplink reach?|At 3.5 GHz the phone is the weak side. A low band helps", "Can the phone repeat packets?|In NR it's called PUSCH repetition, the brother of TTI bundling", "Are there holes between the 5G cells?|Each hole means a handover to 4G during a call", "Is the handover to 4G prepared?|Neighbours, limits, N26") + p("When a VoNR call leaves the 5G area, it goes on as VoLTE by handover. The IMS notices only that the access has changed."),
+    "VoNR needs a closed 5G area, a strong uplink and a good way out to 4G.", { fail: "On the 5G map all is green, so VoNR is turned on. The map was made for downloads. Inside houses the uplink ends ten metres behind the window." }),
+  part("Two kinds of fallback", "There's no phone in the new office. You can go to the old house across the street. Or to the old wing of the same house, if it has one.",
+    { h: 170, n: { a: [60, 85, "5G: call"], b: [230, 40, "EPS: 4G + EPC", "h"], c: [230, 130, "RAT: 4G + 5GC"] }, l: [["a", "b"], ["a", "c"]] },
+    tb("|EPS fallback|RAT fallback", "Radio after it|4G|4G", "Core after it|EPC|Stays 5GC", "Who uses it|Nearly all|Very few networks") + p("How it starts: the SMF asks for a voice flow. The gNB answers: <i>not here</i>, with the cause <b>IMS voice EPS fallback or RAT fallback triggered</b>. That's not an error, but a plan. Then it moves the phone:") + ul("By <b>handover</b> over N26: faster, the target is prepared", "By <b>release with a direction</b>: simpler, the phone must find the cell itself") + p("After the call, the phone should come back to 5G soon. If nobody sets this up, it stays on 4G for minutes, and the customer sees it."),
+    "The gNB's no is a planned no. After the call, bring the phone back.", { fail: "The alarm system counts each fallback as a failed 5G session. On the first morning there are 40,000 red alarms, and all calls were fine." }),
+  part("The phone also decides", "Your grandmother says: I only go to places with a telephone. If there's none, she turns around at the door, even if the food is good.",
+    line(["AMF: yes?", "*Phone rule", "5G or 4G"]),
+    p("In the registration answer, the AMF says: <b>IMS voice over PS supported</b>, or not. The phone has a rule in it:") + tb("Phone is|If 5G says: no voice", "Voice centric (nearly all phones)|It leaves 5G and goes to 4G", "Data centric (modems, tablets)|It stays in 5G") + p("Important: a network with EPS fallback says <b>yes</b> here. Voice is possible, only by a detour. And the answer can be different for each customer, area and roaming partner."),
+    "The AMF's yes keeps the phone in 5G. EPS fallback also means yes.", { fail: "After an AMF update, all 5G phones show 4G. Radio, core, SIM: all fine. The new version says no to voice, so each phone leaves politely.", arch: "Write this flag into the test list for each AMF update, for own customers and for guests. It's one bit, and it can empty your 5G network." }),
+  part("What can a call do that it couldn't before?", "On the phone you explain to the plumber where it leaks. How much easier if he could see it, and you could tap on a time for his visit.",
+    fan("New in calls", "*Data channel", "Better sound: IVAS", "Name and picture"),
+    tb("New|What it is|How far", "IMS data channel|A channel beside the voice: menu, form, map, shared screen|In the standard. Large in China, only starting elsewhere", "IVAS codec|Sound with direction, as if you were in the room|Standard ready, few phones", "Caller with name, logo, reason|The company is shown as checked|Several countries and suppliers, not one common way") + p("The idea: a bank or a doctor doesn't need an app. The call itself shows the form."),
+    "The data channel makes a small app out of each call, without installing anything.", { arch: "For presales it's a good door opener with banks and hospitals. But say clearly: it needs phones, IMS and the company together. Offer a trial, not a promise with a date." }),
+  part("Turning on VoNR, area by area", "A new swimming pool: first the staff swims, then one school class, then all. And the lifeguard counts heads, not litres of water.",
+    line(["Test area", "*Compare", "Next area"]),
+    tb("Before the start|During|Stop if", "Is 5G really closed there? Measured, also indoors|Setup time: VoNR against fallback|Drops are higher than with VoLTE", "Neighbours to 4G, both ways|Share of calls that stay in 5G|Silent calls at the border", "Phone models released for it|Drops at the border of the area|Complaints from one phone model") + p("VoNR saves one to two seconds at setup, and data stay fast during the call. If drops rise for it, it wasn't worth it."),
+    "VoLTE is the measure. VoNR may start only where it's at least as good.", { arch: "In the offer: price for each area, with an exit. The customer pays when the numbers are as good as VoLTE for four weeks. This shows that you know the risk." })
+] },
+{ ph: 3, t: "Inside the WiFi AAA", s: "SWm, STa, SWx, fast logins, changes, one log line", flow: "kick", parts: [
+  part("One login, three languages", "At the border, the same passport is read by the guard, typed by the officer and checked by the capital. Three forms, one person.",
+    line(["Phone", "*WiFi", "AAA", "HSS"], "EAP", "RADIUS", "SWx"),
+    p("You know both worlds. This table puts them side by side:") + tb("Meaning|RADIUS|Diameter (SWm, STa)", "The EAP letter|EAP-Message|EAP-Payload", "Key for the radio or tunnel|MS-MPPE-Send and Recv-Key|EAP-Master-Session-Key", "Which conversation|State|Session-Id", "Longest time|Session-Timeout|Session-Timeout", "Who|User-Name|User-Name, later Mobile-Node-Identifier", "Yes, no, go on|Accept, Reject, Challenge|Result-Code 2001, an error, 1001") + p("The Diameter applications have their own numbers: STa 16777250, SWm 16777264, SWx 16777265, S6b 16777272. If a DRA doesn't know one of them, it answers 3007 or 3002."),
+    "The EAP letter stays the same. Only its envelope changes at each border.", { fail: "A new DRA passes S6a perfectly. SWx was forgotten in its list: 4G runs, and all WiFi logins fail." }),
+  part("What does the AAA give back?", "The guard doesn't only say: come in. He gives you a badge: these floors, until 6 pm, visitor, and call extension 12 if there's a problem.",
+    { h: 170, n: { a: [60, 85, "DEA 2001", "h"], b: [230, 30, "Keys, name"], c: [230, 85, "APN profile"], d: [230, 140, "Trust, time"] }, l: [["a", "b"], ["a", "c"], ["a", "d"]] },
+    tb("In the answer|Used for", "EAP-Master-Session-Key|Radio key, or the last proof in the tunnel", "APN-Configuration|APN, QoS, fixed PGW or a free choice", "Subscription-ID|The phone number. The PGW needs it for the bill", "3GPP-Charging-Characteristics|Prepaid or postpaid way", "AN-Trusted (STa)|Trusted or untrusted", "Session-Timeout|When a new login is needed") + p("On <b>S6b</b> the PGW reports itself to the same AAA, and the AAA writes it into the HSS over SWx. That's the note that makes the change from WiFi to 4G possible."),
+    "Key, APN, number, trust, time. If one is missing, the fault shows itself two nodes later.", { fail: "The number is missing in the answer. The login works, the tunnel works, calls work. Only the bill doesn't find its owner, if billing searches by phone number." }),
+  part("SWx: like S6a, but with one owner", "The doctor's file can only be with one doctor at a time. If a second one asks, the office says: Dr. Mehta has it, please talk to her.",
+    line(["AAA 1", "*HSS", "AAA 2"], "", "who has it?"),
+    tb("Message|Meaning|You know it as", "MAR / MAA|Keys for this SIM|AIR / AIA", "SAR / SAA|I serve this customer. Or: store this PGW. Or: I'm finished|ULR, NOR, PUR", "PPR / PPA|HSS: the profile has changed|IDR", "RTR / RTA|HSS: throw the customer out|CLR") + p("The HSS remembers <b>one</b> AAA for each customer. If a second one asks, the HSS answers 5005 (already registered) and the name of the first one. The second AAA then sends the ePDG there, with a redirect (3006)."),
+    "One customer, one AAA. A second AAA must share the memory or pass the login on.", { fail: "Two AAA servers without shared memory behind a load balancer. The phone goes sometimes to one, sometimes to the other: half of the logins fail, without any pattern by place or phone.", arch: "Ask for three things: shared session store, how it reacts to 5005, and what's left when one site is gone. Two servers alone aren't redundancy." }),
+  part("Not every login must go to the HSS", "The guard who has seen you this morning doesn't call the capital again. He asks for the short word that you agreed on.",
+    fan("Login again", "Full: HSS, SIM", "*Fast: AAA only", "Roam: WiFi only"),
+    tb("Kind|Who works|How long", "Full EAP-AKA|SIM, AAA, HSS|Longest: several rounds and the HSS", "Fast re-authentication|Phone and AAA, with keys from the last time|Shorter, no HSS", "PMK caching, 802.11r|Phone and access points|Shortest, no AAA") + p("A calculation: 10 lakh phones, each one logs in once an hour. That's <b>278 logins a second</b>. With two questions for each login, the HSS gets 556 a second. If 80 percent use the fast way, 111 are left."),
+    "Full proves the SIM, fast saves the HSS, 802.11r saves the AAA.", { fail: "After a software change, fast re-authentication is off. WiFi users notice nothing. But the HSS has five times the load, and in the evening 4G attaches become slow.", arch: "Show the HSS team how your WiFi plan changes their load, before they see it. It costs one table and wins an ally." }),
+  part("Changing a session that is running", "The guest is already in the room, and his card has expired. Do you call him, knock at the door, or change the lock?",
+    fan("From the AAA", "*RAR: ask again", "ASR: end it", "CoA: change it"),
+    tb("Wish|RADIUS side|Diameter side", "New speed or profile|CoA-Request|RAR, then the gateway asks again (AAR)", "Out, now|Disconnect-Request|ASR", "Log in again soon|Session-Timeout is short|STa: RAR with a new login. SWm: only a new check of the rights", "The HSS starts it|–|PPR or RTR on SWx, then the AAA acts") + p("CoA goes to UDP port 3799, <b>from</b> the AAA <b>to</b> the WiFi. This is the opposite direction, and firewalls often forget it."),
+    "PPR tells the AAA, RAR and ASR tell the gateway, CoA tells the WiFi.", { fail: "A customer buys more speed. The payment is done, the profile is new, and the speed is the old one until midnight. The CoA stands in front of a closed firewall." }),
+  part("One log line that solves cases", "In a good hospital, one page has all: name, time, what hurts, who looked, what was found. In a bad one, you call five departments.",
+    line(["Who, where", "*Step, code", "How long"]),
+    p("For each login, one line with these fields:") + tb("Field|Why", "Masked SIM name and MAC|Find the customer, without storing more than needed", "WiFi owner, access point|Is it one place?", "APN and kind of login|Voice or internet, full or fast", "Last step|Identity, keys, SIM's answer, profile, gateway", "Result and Experimental-Result|5001 unknown, 5003 barred, 5450 no WiFi subscription, 5451 APN not in it, 5452 access type not allowed", "Milliseconds: AAA, HSS, phone|Who is slow?") + p("Two more words for the SIM's answer: <b>synchronization failure</b> is healed by itself with new keys. A <b>wrong MAC</b> means that SIM and HSS have different secrets."),
+    "Who, where, which step, which code, how long. One line, no detective work.", { arch: "Bring a page with ten real lines (invented customers) to the presales meeting and find a fault in them live. It says more about your AAA than any slide." })
+] },
+{ ph: 3, t: "Designing a voice core, and voice for companies", s: "Sizing, two sites, SBC, trunks, trust, replacing", flow: "geo", parts: [
+  part("How large must it be?", "A taxi firm doesn't count its customers. It counts how many call at 6 pm, and how long a ride takes.",
+    line(["Customers", "*Calls now", "New calls"]),
+    p("The unit is the <b>Erlang</b>: one line, busy all the time. A mobile customer has about 20 thousandths (mE) in the busiest hour. An example with 10 lakh customers:") + ul("10 lakh × 0.020 = <b>20,000 calls at the same time</b>", "20,000 ÷ 90 seconds = <b>222 new calls a second</b>", "6 Rx messages for each call: 1,333 a second at the PCRF", "Renewing each hour: 278 REGISTER a second, also at night") + p("The SBC carries the voice of both sides: 20,000 × 2 = 40,000 phones, each with 50 packets a second in each direction. That's 40 lakh packets a second. The calculator <b>Voice core</b> does it with your numbers."),
+    "Erlang gives calls at the same time. Divide by the length: calls a second.", { fail: "The size was right for a normal evening. At New Year, everyone calls at 0:00, for 30 seconds. The number of calls at the same time is as usual, but new calls a second are three times higher." }),
+  part("Two sites, and what a failure sounds like", "Two bakeries belong together. If one burns down, the other must bake for all. It can only do that if its oven was half empty until now.",
+    { h: 170, n: { p: [50, 85, "Phones"], a: [185, 35, "Site 1"], b: [185, 135, "Site 2", "h"], h: [290, 85, "HSS"] }, l: [["p", "a"], ["p", "b"], ["a", "h"], ["b", "h"]] },
+    tb("What is lost?|What the customer hears|What helps", "Calls that are running|Silence, then the end|Copied calls in one site. Between sites it's rare", "Registration|Can't be called until the phone comes back|Copied, or restored from the HSS", "New calls|A few seconds of delay|Phone knows two P-CSCF addresses", "Settings in the TAS|Forwarding is gone|Data in both sites") + p("Each site may be only half full, at most <b>45 percent</b>. Then one can carry all, with a little air for the wave."),
+    "Ask for each item: lost, copied or restored? And how full is each site today?", { arch: "Ask for a test in the contract: pull the plug on one site, on a Tuesday at 11 am, with real phones. A supplier who hesitates has answered already." }),
+  part("SBC: the most expensive guard", "The guard at the gate checks bags, translates for foreign guests, hides the names of the residents and stops people who push. If he also has to translate each sentence, he needs many colleagues.",
+    fan("SBC", "Phones: access", "*Partners: borders", "Translate codecs"),
+    tb("Job|Costs|Can you avoid it?", "Protection, limits|Little|No", "Hide inner addresses|Little|No", "Pass on the voice|Packets a second|Partly: send voice directly inside the network", "Listen and record by law|Some|No, plan it early", "Translate codecs|A lot, own cards or many processors|Yes, if both sides agree on a codec") + p("Prices are often by calls at the same time, and again for each translated call."),
+    "Protect always, translate rarely. Codecs are agreed in the contract, not in the SBC.", { fail: "The new partner accepts only the old codec. 8,000 calls must be translated, planned were 500. The SBC refuses new calls, also those to the police." }),
+  part("Voice for companies", "A company doesn't buy telephones. It buys: the customer reaches us, always, also when the receptionist is ill.",
+    fan("Company voice", "SIP trunk", "*Cloud PBX", "Mobile in Teams"),
+    tb("Product|For whom|Ask first", "SIP trunk: line to their own PBX|Large companies, call centres|How many calls at the same time? Second way if it fails?", "Cloud PBX: all from you|Small and middle ones|Is the internet line good enough?", "Number in Teams or a similar tool|Office workers|Who is responsible for emergency calls and support?", "Mobile number as office number|Sales, drivers, sites|Is the private number separate?") + p("How many channels? 200 people, each 3 minutes on the phone in the busiest hour: 200 × 3 ÷ 60 = <b>10 Erlang</b>. For 1 lost call in 100 you need <b>18 channels</b>, not 10 and not 200."),
+    "Channels come from calls at the same time. 10 Erlang need 18 channels, not 10.", { fail: "A forwarded call comes in and goes out again: two channels. The boss forwards all calls to mobiles on Friday, and at 11 am nobody gets through.", arch: "Voice for companies fits well beside internet and mobile. In the meeting ask: what does it cost you if nobody reaches you for one hour? Then you don't talk about the price for a channel." }),
+  part("Who's calling? The trust problem", "Someone at the door says: I'm from the bank. The jacket is right, the badge too. How can you know?",
+    line(["Caller", "*Checked?", "On screen"]),
+    tb("Idea|How|Limit", "Rules at the border|A call from abroad with a home number is stopped or marked|Own customers abroad must still get through", "Signature: STIR/SHAKEN|The first network signs the number, the last one checks it|Works only over IP all the way. Used in the USA, Canada, France and Brazil", "Show the registered name|A database gives the name to the number|Correct data, privacy, all networks", "Checked company call|Logo and reason for the call|Not one common standard") + p("Rules differ by country and change quickly. Check the regulator's site before each offer."),
+    "Mark at the border, sign at the start, show it on the phone. None of them is enough alone.", { fail: "The rule against false numbers is switched on. On the first evening, 12,000 own customers on holiday can't call home. Their calls came from abroad with a home number." }),
+  part("Replacing a voice core", "You change the engine of a bus while it's driving, with 40 lakh people in it. So you take a second bus, drive beside it, and let them change in groups.",
+    line(["Copy", "*Move groups", "Turn off"]),
+    ul("<b>List what's really used:</b> each service, each number range, each special line. There's always one that nobody knew", "<b>Test list with 50 calls:</b> forwarding, waiting, conference, short numbers, emergency, abroad, long calls", "<b>Groups:</b> staff, 1,000 friendly customers, 1 percent, then in steps", "<b>Way back:</b> change one entry in the HSS, and the group is on the old side again", "<b>Partners last:</b> each interconnect alone, at a quiet hour") + p("The group moves when its phones register again. So the registration time decides how fast you can go, and how fast you can go back."),
+    "Small groups, a way back in minutes, partners last. The registration time is your clock.", { arch: "Put the unknown services into the offer as an open risk, with a price for each. Customers know that old systems have secrets. They trust the one who says it." })
+] });
+{ const cross = (a, b) => a.flatMap(x => b.map(y => [x, y]));
+Object.assign(FLOWS, {
+ropay: { t: "A prepaid call until the money ends", s: "The TAS counts seconds. The way to the other person is shortened", n: ["Caller", "S-CSCF", "TAS", "OCS", "Called"], st: [
+  [0, 1, "INVITE", "SIP", "The caller has a small balance."],
+  [1, 2, "INVITE", "ISC", "The filter says: the voice server first."],
+  [2, 3, "CCR-I: some time?", "Ro", "Who calls whom, and please reserve time.", "No answer from the OCS: the rule in the TAS decides if the call is free or refused."],
+  [3, 2, "CCA-I: 60 seconds", "Ro", "Reserved, not yet used."],
+  [2, 1, "Go on", "ISC", "There's money, so the call may go."],
+  [1, 4, "INVITE", "SIP", "It rings at the other side. Still free."],
+  [4, 2, "200 OK", "SIP", "Picked up. The TAS stands in the way and sees it."],
+  [2, 2, "Clock starts", "in the TAS", "From now on seconds are counted.", "The clock starts with the INVITE by mistake: customers pay for ringing."],
+  [2, 3, "CCR-U: more?", "Ro", "At 55 seconds, before the 60 are over, so that the call has no gap. 55 are reported as used."],
+  [3, 2, "CCA-U: last 25 s", "Ro", "The 5 unused seconds go back, and 25 are granted anew, with the mark: final."],
+  [2, 0, "Short message", "voice", "Your balance is nearly used up."],
+  [2, 2, "Time is up", "in the TAS", "The last 25 seconds are over."],
+  [2, 0, "BYE", "SIP", "The TAS ends the caller's side."],
+  [2, 4, "BYE", "SIP", "And the other side too.", "It's sent to one side only: the other person sits in a silent call."],
+  [2, 3, "CCR-T", "Ro", "Final report: 25 more seconds used, 80 in all."],
+  [3, 2, "CCA-T", "Ro", "Booked and closed."] ] },
+vonr: { t: "A call stays in 5G", s: "VoNR: the voice flow is built. N4 to the UPF and small SIP messages are left out", n: ["Phone", "gNB", "AMF", "SMF", "PCF", "P-CSCF"], st: [
+  [0, 5, "INVITE", "SIP, 5QI 5", "Over the ims session, as in 4G."],
+  [5, 0, "183 + answer", "SIP", "The other phone has agreed on a codec."],
+  [5, 4, "Voice, please", "N5 or Rx", "Codec, ports and speed. The BSF has shown which PCF is right.", "The BSF has an old entry: the wrong PCF is asked, and there's no lane."],
+  [4, 3, "Rule: 5QI 1", "N7", "With a guarantee, for these two ports."],
+  [3, 2, "Add voice flow", "N11", "For the radio and for the phone."],
+  [2, 1, "Add voice flow", "N2", "Same session, one more flow."],
+  [1, 1, "Can I do voice?", "in the gNB", "VoNR is on here, and there's room.", "VoNR is off here: the gNB says no with the cause EPS fallback, and moves the phone to 4G."],
+  [1, 0, "Voice lane", "radio", "A radio lane for the new flow."],
+  [0, 1, "Lane is ready", "radio", "The phone has set it up."],
+  [1, 2, "Flow is ready", "N2", "With the number of the flow, QFI."],
+  [2, 3, "Flow is ready", "N11", "The SMF knows it now."],
+  [3, 4, "It worked", "N7", "The PCF had asked to hear this."],
+  [4, 5, "Lane is up", "N5 or Rx", "The P-CSCF had asked too."],
+  [0, 5, "UPDATE: ready", "SIP", "My lane is ready."],
+  [5, 0, "180 Ringing", "SIP", "It rings at the other side."],
+  [0, 1, "Voice", "RTP, 5QI 1", "From the gNB it goes on to the UPF. Data stay on 5G beside it."] ] },
+kick: { t: "WiFi calling is taken away", s: "A change in the CRM reaches a phone that is connected", n: ["BSS", "HSS", "AAA", "ePDG", "PGW", "Phone"], st: [
+  [0, 1, "Plan changed", "provisioning", "The new plan has no WiFi access."],
+  [1, 2, "PPR: new profile", "SWx", "The HSS knows which AAA serves this customer.", "The HSS stores an old AAA name: the message goes to the wrong one, and the phone stays in."],
+  [2, 1, "PPA", "SWx", "Received."],
+  [2, 3, "ASR: end it", "SWm", "The new profile has no WiFi access any more, so this session must go. By the book, the AAA first sends RAR and then says no to the AAR. Some end it directly, as here."],
+  [3, 2, "ASA", "SWm", "I'll do it."],
+  [3, 5, "Close the tunnel", "IKEv2", "A short message in the tunnel."],
+  [5, 3, "Closed", "IKEv2", "The phone looks for 4G now."],
+  [3, 4, "Delete Session", "S2b", "The PGW gives the address free."],
+  [4, 3, "Deleted", "S2b", "The Gx session is closed too. Left out here."],
+  [4, 2, "STR", "S6b", "The PGW signs off at the AAA.", "It's missing: the AAA keeps a dead session and counts it against the licence."],
+  [2, 4, "STA", "S6b", "Done."],
+  [3, 2, "STR", "SWm", "The ePDG signs off too, if the AAA wants it."],
+  [2, 3, "STA", "SWm", "Done."],
+  [2, 1, "SAR: I'm finished", "SWx", "Nobody is left here for this customer."],
+  [1, 2, "SAA", "SWx", "The HSS removes the name of the AAA."],
+  [5, 3, "Try again", "IKEv2", "The phone doesn't know why, and tries the WiFi once more."],
+  [3, 5, "Notify 9000", "IKEv2", "Not allowed. A good phone now stops until it's restarted or gets another SIM.", "The wrong Notify is sent: the phone tries again every minute, for days."] ] },
+geo: { t: "A voice site fails", s: "One phone finds its way to site 2. Its S-CSCF was in site 1", n: ["Phone", "Site 1", "P, I-CSCF 2", "S-CSCF 2", "HSS", "TAS 2"], st: [
+  [1, 1, "No power", "in the site", "P-CSCF, S-CSCF and TAS of site 1 are gone. The HSS lives elsewhere."],
+  [0, 1, "INVITE", "SIP", "The customer wants to call and knows nothing of it."],
+  [0, 0, "No answer", "in the phone", "The phone repeats, then its timer runs out.", "The phone knows only one address: it must build the ims session again, and that takes longer."],
+  [0, 2, "REGISTER", "SIP", "To the second address that it got at the start."],
+  [2, 4, "UAR: who has him?", "Cx", "May he register, and with whom?"],
+  [4, 2, "UAA: S-CSCF 1", "Cx", "The HSS still has the old name. It can't know better."],
+  [2, 1, "REGISTER", "SIP", "To the S-CSCF of site 1. Nobody answers.", "The timer is set to 30 seconds: each phone waits half a minute here."],
+  [2, 3, "REGISTER", "SIP", "After the timeout and a second question to the HSS, a new S-CSCF is chosen."],
+  [3, 4, "MAR: keys?", "Cx", "S-CSCF 2 takes over and is stored in the HSS."],
+  [4, 3, "MAA", "Cx", "Keys for the usual question.", "Hundreds of thousands ask at once: the HSS is the next to fall, without a limit."],
+  [3, 0, "401 + question", "SIP", "As at each sign-in."],
+  [0, 3, "REGISTER + answer", "SIP", "Calculated in the SIM."],
+  [3, 4, "SAR: I serve", "Cx", "From now on, incoming calls find him again."],
+  [4, 3, "SAA + profile", "Cx", "Numbers and filters."],
+  [3, 0, "200 OK", "SIP", "Signed in at site 2."],
+  [3, 5, "He's here", "ISC", "The TAS of site 2 has the same settings, if they were copied.", "They weren't copied: calls work, but call forwarding is gone."],
+  [0, 2, "INVITE again", "SIP", "The customer tries once more, and it works."] ] }
+});
+Object.assign(NEED, {
+ropay: ["This is the start: somebody calls.", "The S-CSCF needs the call before it can follow a filter.", "The TAS asks for money only when it has a call.", "The OCS answers only a question.", "The TAS lets the call go only when time is reserved.", "The S-CSCF goes on only after the TAS.", "Somebody can pick up only when it rings.", "The clock starts only when somebody has picked up.", "More time is asked for only when some is used.", "The OCS answers only a question.", "The message comes only when the OCS says: this is the last part.", "Time is up only after the last part.", "The BYE comes only when the time is up.", "The BYE comes only when the time is up.", "The final report comes only at the end.", "The OCS answers only a report."],
+vonr: ["This is the start: the phone calls.", "The answer comes only after the offer.", "Ports and codec are complete only after the answer.", "The PCF makes the rule only after the request.", "The SMF asks for a flow only when it has the rule.", "The AMF passes on only what it gets.", "The gNB decides only when it's asked.", "The lane is built only when the gNB has said yes.", "The phone answers only an order.", "The gNB reports only a lane that is ready.", "The AMF passes on only what it gets.", "The SMF reports only what has worked.", "The PCF must know it before it can tell others.", "The phone says ready only when its lane is up.", "It rings only when the lanes are ready.", "They talk only after the setup."],
+kick: ["This is the start: a change in the BSS.", "The HSS reports only a change that it has.", "The AAA confirms only what it got.", "The AAA acts only when it knows the new profile.", "The ePDG confirms only an order.", "The ePDG closes only after the order.", "The phone confirms only a closing.", "The ePDG gives the session back only after the order.", "The PGW answers only a request.", "The PGW signs off only when its session is deleted.", "The AAA answers only a request.", "The ePDG signs off only after the order to end.", "The AAA answers only a request.", "The AAA is finished only when the ePDG and the PGW have signed off.", "The HSS answers only a report.", "The phone tries again only after it was thrown out.", "The refusal comes only after a new try."],
+geo: ["This is the start: the power fails.", "Here the customer calls after the failure.", "The timer runs only after a message without an answer.", "The phone takes the second address only when the first one is silent.", "The I-CSCF asks only when somebody registers.", "The HSS answers only a question.", "The I-CSCF needs the name first.", "A new one is chosen only when the old one doesn't answer.", "S-CSCF 2 asks for keys only for a person who has arrived.", "The HSS answers only a question.", "The question needs the keys first.", "The phone needs the question first.", "The S-CSCF reports only after the right answer.", "The HSS sends the profile only after the report.", "The yes comes only with the profile.", "The filters come with the profile.", "The phone calls again only when it's signed in."]
+});
+Object.assign(EITHER, { ropay: [[12, 13], [12, 14], [13, 14], [12, 15], [13, 15]], vonr: [[1, 2], ...cross([9, 10, 11, 12], [13])], kick: [[2, 3], [2, 4], [4, 5], [4, 7], ...cross([5, 6], [7, 8, 9, 10, 11, 12]), ...cross([7, 8, 9, 10], [11, 12]), ...cross([13, 14], [15, 16]), ...cross([7, 8, 9, 10, 11, 12], [15])], geo: [[14, 15], [15, 16]] });
+}
+QUIZ.push([
+  ["A call was forwarded. Which line shows where it goes now?", "The Request-URI", "The To line, because it always changes", "The Call-ID of the first call", "The From line of the caller", "To keeps the number that was dialled at first."],
+  ["The tablet stops ringing with CANCEL, cause 200, completed elsewhere. What happened?", "The person answered on another device", "The caller gave up after a short time", "The tablet lost its registration in the network", "The network had a fault in the voice lane", "So the tablet shouldn't show a missed call."],
+  ["The PCRF answers an AAR with 5065. What does it say?", "I have no session for this address", "The codec isn't allowed for the customer", "The customer has no money left in the OCS", "The cell has no room for a voice lane", "Compare the address in the AAR with the one in Gx."],
+  ["What does Specific-Action in the AAR do?", "It says which news the P-CSCF wants to hear", "It names the codec for the voice", "It orders the PCRF to end the data session", "It tells the OCS the price of the call", "For example: tell me if the lane is lost."],
+  ["Each call inside the network costs twice. What do you suspect?", "Both halves of the call ask the OCS", "The codec needs twice the bandwidth", "The P-CSCF sends each AAR to two PCRF servers", "The caller has two numbers in one registration", "Role-Of-Node shows which half has asked."],
+  ["Why do you send Interim records in long calls?", "Most of the call is saved if the Stop is lost", "The voice quality becomes better", "The OCS needs them to reserve more time", "The partner can't bill without them", "A restart then costs minutes and not the whole call."]
+], [
+  ["Which part of voice stays the same when you go from 4G to 5G?", "The IMS", "The eNB and its neighbours", "The MME with its Sv interface", "The dedicated bearer with its own tunnel", "Rx can stay too, if the PCF speaks it."],
+  ["Which side is weak for voice on 3.5 GHz?", "The uplink from the phone", "The downlink from the tower to the phone", "The link between AMF and SMF", "The link from the PCF to the BSF", "The phone sends with little power, and high bands don't reach far."],
+  ["The gNB answers: IMS voice EPS fallback or RAT fallback triggered. What is it?", "A planned way to 4G", "A broken radio unit in this cell", "A missing voice plan of the customer", "An error in the codec of the phone", "Don't count it as a failed session."],
+  ["After an AMF update, all phones show 4G. What do you check?", "Does the AMF still say that voice is supported?", "Is the UPF full, so that data are slow?", "Is the voice codec still in the SDP of the phones?", "Does the OCS have a price for 5G voice calls?", "Voice centric phones leave a network without voice."],
+  ["What does the IMS data channel add to a call?", "A menu, a form or a shared screen", "A second SIM in the same phone", "A cheaper price for a minute abroad", "A stronger signal at the edge of the cell", "The phone, the IMS and the company must all support it."],
+  ["When may VoNR start in an area?", "When it's at least as good as VoLTE there", "When the map for downloads is green", "When half of the phones can use it", "When the last 4G cell has been turned off", "Compare drops, silent calls and setup time."]
+], [
+  ["What is MS-MPPE-Recv-Key in RADIUS, seen from Diameter?", "Part of the EAP-Master-Session-Key", "The Session-Id of the login", "The APN-Configuration of the customer", "The Result-Code of the last answer", "It's the key for the radio."],
+  ["4G works, all WiFi logins fail since the new DRA. What do you check?", "Does the DRA know the SWx application?", "Does each phone still have its SIM key?", "Is the radio channel of the access points free?", "Has the MME stored a new tracking area?", "S6a and SWx have different application numbers."],
+  ["Why does the HSS answer a MAR with 5005?", "Another AAA already serves this customer", "The SIM card was reported as stolen", "The customer has used up the quota in the OCS", "The phone has sent a wrong MAC address", "It means already registered, and it names the other AAA."],
+  ["What does fast re-authentication save?", "The question to the HSS", "The encryption of the radio", "The accounting at the end of the session", "The certificate of the access point", "Phone and AAA use keys from the last full login."],
+  ["A customer bought more speed, but nothing changes until midnight. What do you suspect?", "The CoA doesn't reach the WiFi", "The SIM has a wrong secret inside", "The phone uses a private MAC address", "The HSS has no room for more profiles", "It goes to UDP 3799, from the AAA to the WiFi."],
+  ["The SIM reports a wrong MAC. What does it mean?", "SIM and HSS have different secrets", "The phone has changed its WiFi address", "The sequence number is only a little too old", "The access point is on a blocked channel", "A synchronization failure is another thing, and heals itself."]
+], [
+  ["10 lakh customers with 20 mE each: how many calls at the same time?", "20,000", "2,000", "200,000", "50,000", "10 lakh × 0.020."],
+  ["Each of two sites is 70 percent full. What happens if one fails?", "The other can't carry all", "Nothing, because there are two", "Only incoming calls are lost for a second", "The HSS takes over the rest of the calls", "At most about 45 percent each, with air for the wave."],
+  ["What makes an SBC expensive?", "Translating codecs", "Hiding the inner addresses", "Limiting the number of calls a second", "Checking the format of SIP messages", "So agree on a common codec in the contract."],
+  ["10 Erlang, 1 lost call in 100. How many channels?", "18", "10", "100", "12", "Calls don't come evenly, so you need more than 10."],
+  ["Own customers abroad can't call home after a new rule against false numbers. Why?", "Their calls come from abroad with a home number", "Their phones have no codec for foreign networks", "Their balance isn't valid in other countries", "Their SIM is blocked by the visited network", "The rule needs a check: is this customer really roaming?"],
+  ["What decides how fast a group of customers moves to a new voice core?", "The registration time", "The number of access points", "The length of the phone numbers", "The price for a minute in the new system", "Phones move when they register again."]
+]);
+TRACES.push(
+{ g: "Voice and offload, deeper", t: "Good calls at night, bad ones at noon", les: 52, say: "Since the new SBC, all calls connect. But in busy cells the voice breaks up. The PCRF team says: we don't have a single voice rule from this SBC.", key: 2, tr: [
+  ["12:10:00", "PGW", "PCRF", "CCR-I", "APN ims, Framed-IP-Address 10.20.3.7", "The ims session of the phone. Keep this address in mind."],
+  ["12:15:30", "Phone", "SBC", "INVITE", "Contact: 10.20.3.7:5060", "The phone uses the same address. So the fault comes later."],
+  ["12:15:31", "SBC", "PCRF", "AAR", "Framed-IP-Address 192.0.2.40, audio, preliminary", ""],
+  ["12:15:31", "PCRF", "SBC", "AAA", "5065, IP-CAN session not available", "The PCRF is right: it has no session for this address. Ask where the address comes from."],
+  ["12:15:32", "SBC", "Phone", "183 Session Progress", "Setting: go on without Rx", "The call goes on without a lane. That's why nobody noticed it in the quiet test."]],
+  why: "The new SBC writes its own address into the AAR, and not the address of the phone. So the PCRF doesn't find the session and can't make a voice rule.",
+  q: ["The SBC sends a wrong address in the AAR", "The PCRF has lost its ims sessions in a restart", "The cells have too little room for voice lanes"],
+  fix: "In the SBC, take the phone's own address for Rx. Then decide what should happen if Rx fails: go on, but with an alarm. Add a test in a full cell to each acceptance test.",
+  code: "5065 on Rx: put the address of the AAR beside the address of the CCR-I." },
+{ t: "One street falls back to 4G", les: 53, say: "VoNR runs in the whole district. In one street, 5G phones still change to 4G for each call. Data on 5G are fine there. It happens even right beside the mast, with a strong signal.", key: 2, tr: [
+  ["16:00:01", "SMF", "AMF", "Add voice flow", "5QI 1, for gNB 114", "The rule and the request are there. So PCF and SMF do their job."],
+  ["16:00:01", "AMF", "gNB 114", "PDU Session Modify", "QFI 2, 5QI 1, guarantee 49 kbps", "The gNB gets a normal request, the same as its neighbours."],
+  ["16:00:01", "gNB 114", "AMF", "Modify Response", "QFI 2 failed: IMS voice EPS fallback or RAT fallback triggered", ""],
+  ["16:00:03", "Phone", "MME", "TAU Request", "From 4G", "The phone has done what it was told."],
+  ["16:20:10", "gNB 115", "AMF", "Modify Response", "Same phone, QFI 2: success", "Two streets on, the same phone gets VoNR. So phone and plan are fine."]],
+  why: "gNB 114 refuses the voice flow on purpose and chooses EPS fallback. The signal is strong, and the neighbour accepts the same phone. So it's the setting: VoNR isn't turned on in this one gNB.",
+  q: ["VoNR is turned off in this gNB", "The customer's plan doesn't include VoNR", "The PCF makes no rule for this street"],
+  fix: "Compare the settings of gNB 114 and 115 and turn on VoNR. Then look for others: count the share of fallback for each gNB, once a day. One that stands out is a forgotten setting.",
+  code: "This cause means: planned. The question is only if somebody planned it here." },
+{ t: "Every second login", les: 54, say: "Since the AAA has a second server, about half of the WiFi calling logins fail. The next try often works. There's no pattern by place or phone.", key: 3, tr: [
+  ["10:00:00", "ePDG", "AAA 1", "DER", "Customer …2290", "In the morning the load balancer takes server 1."],
+  ["10:00:01", "AAA 1", "HSS", "SAR", "Server assignment: registration", "The HSS stored the name AAA 1 already when it was asked for keys. Now the customer is registered there."],
+  ["11:30:00", "ePDG", "AAA 2", "DER", "Customer …2290", "After a change of WiFi, a new login. This time server 2 gets it. That's allowed."],
+  ["11:30:00", "HSS", "AAA 2", "MAA", "5005 Already registered, server name: aaa1", ""],
+  ["11:30:00", "AAA 2", "ePDG", "DEA", "5012 Unable to comply", "Server 2 can't do anything with the answer and gives up. The reason is one line higher."]],
+  why: "The HSS remembers one AAA for each customer. It tells server 2 the name of server 1. Server 2 should answer the ePDG with a redirect (3006), but it gives up, and both don't share their memory.",
+  q: ["Server 2 doesn't send the login on to server 1", "The HSS has the wrong keys for these SIM cards", "The ePDG sends its requests to a server that is down"],
+  fix: "Let both servers appear under one name with a shared session store. Or let server 2 send the ePDG to server 1 with 3006, if the ePDG can follow it. As a quick help, let the load balancer send each customer always to the same server.",
+  code: "Half of all fail, without a pattern: count the servers, then look for memory that they don't share." },
+{ t: "Eighteen lines, nine calls", les: 55, say: "A company says: on Fridays between 10 and 12 our customers hear the busy tone. But only nine of our people are on the phone.", key: 3, tr: [
+  ["11:02:10", "Caller", "SBC", "INVITE", "To the company's main number", "A normal call comes in."],
+  ["11:02:10", "SBC", "PBX", "INVITE", "Channel 17 of 18", "It goes to the company's PBX. There's still room."],
+  ["11:02:11", "PBX", "SBC", "INVITE", "To mobile number …3345, new Call-ID", "The PBX makes a second call to the outside. Why does it do this? Look at the sum."],
+  ["11:02:40", "SBC", "Report", "Trunk full", "18 of 18: 9 calls in, 9 calls forwarded to mobiles", ""],
+  ["11:03:05", "SBC", "Caller 2", "486 Busy Here", "Limit of the trunk reached", "The next customer hears the busy tone. It's the result."]],
+  why: "On Fridays, the staff forwards its calls to mobiles. Each forwarded call uses two channels: one in, one out. So nine calls fill eighteen channels.",
+  q: ["Each forwarded call uses two channels", "The PBX holds old calls that have ended long ago", "The SBC counts the calls of another company too"],
+  fix: "Let the forwarding happen in your network and not in the PBX, for example with a 302 answer or REFER, if both sides support it. Or sell more channels for this use. Best for the customer: mobile numbers as part of the office system.",
+  code: "Trunk full and few people on the phone: count calls in and calls out separately." }
+);
+{ const pct = x => x / 100;
+SIZE.push(
+{ k: "voice", t: "Voice core", s: "Calls at the same time, calls a second, SBC, Rx, after a failure", in: [
+  ["cust", "Customers with voice in the IMS", 1000000, "", "VoLTE, VoNR and VoWiFi together"],
+  ["erl", "Traffic for each customer", 20, "mE", "In the busiest hour. Often 15 to 30. Count a call between two own customers once"],
+  ["len", "Length of a call", 90, "seconds", "Average, from your records"],
+  ["rx", "Rx messages for each call", 6, "", "Both sides: request, report, end. Count it in a trace"],
+  ["reg", "Phones renew every", 60, "minutes", "Setting in the S-CSCF"],
+  ["kb", "One voice stream with headers", 49, "kbps", "38 or 49 for HD voice over IPv6"],
+  ["min", "After a failure, all back within", 10, "minutes", "Set by your limit"],
+  ["head", "Headroom", 30, "%", "Holidays need more", 10000, 1]],
+  out: v => { const s = v.cust * v.erl / 1000, c = s / v.len, h = 1 + pct(v.head); return [
+    ["Calls at the same time", s, "", "customers × mE ÷ 1,000"],
+    ["New calls", c, "a second", "calls at the same time ÷ length"],
+    ["Plan the core for", c * h, "new calls a second", "with headroom", "h"],
+    ["Rx messages", c * v.rx, "a second", "new calls × messages. PCRF or PCF"],
+    ["REGISTER in normal times", v.cust / (v.reg * 60), "a second", "customers ÷ time between two renewals"],
+    ["Voice through the SBC", s * 2 * v.kb / 1e6, "Gbps", "both phones of each call, for each direction"],
+    ["Packets through the SBC", s * 2 * 50 * 2, "a second", "both phones, 50 packets a second, both directions", "h"],
+    ["REGISTER after a failure", v.cust * 2 / (v.min * 60), "a second", "two for each phone, spread over your time"],
+    ["Cx questions after a failure", v.cust * 4 / (v.min * 60), "a second", "about four for each phone. Protect the HSS", "h"]]; },
+  tip: "Three different numbers decide: calls at the same time for the SBC, new calls a second for the servers, and sign-ins after a failure for the HSS. A supplier who shows only one of them has left out the two that hurt." },
+{ k: "off", t: "WiFi offload", s: "Is it enough? Share that must join, and the line behind the WiFi", in: [
+  ["ppl", "People in the busiest hour", 3000, "", "In the area of these cells"],
+  ["mb", "Data for each person", 50, "MB", "In this hour, on your network"],
+  ["cell", "The cells there can carry", 150, "Mbps", "All together, measured and not from the data sheet"],
+  ["goal", "Wanted load of the cells", 70, "%", "Above 70 to 80 percent people feel it", 100],
+  ["join", "People who join the WiFi", 40, "%", "From a test. Plans are often too high", 100, 1],
+  ["peak", "Peak against average", 2, "times", "For the line behind the WiFi"]],
+  out: v => { const a = v.ppl * v.mb * 8 / 3600, t = a * pct(v.join), l = a - t, g = v.cell * pct(v.goal), n = Math.max(0, 1 - g / a) * 100; return [
+    ["Load today", a, "Mbps", "people × MB × 8 ÷ 3,600"],
+    ["WiFi takes", t, "Mbps", "load × share that joins"],
+    ["Left for the cells", l, "Mbps", "load − WiFi"],
+    ["Load of the cells", l / v.cell * 100, "%", "over 100 means: slow for all", "h"],
+    ["Is it enough?", l <= g ? "Yes" : "No: more people must join, or more cells", "", "compared with the wanted load", "h"],
+    ["Share that must join", n ? n : "None: the cells are fine", n ? "%" : "", "1 − wanted load ÷ load today", "h"],
+    ["Line behind the WiFi", a * Math.max(pct(v.join), n / 100) * v.peak, "Mbps", "the larger of both shares × peak"]]; },
+  tip: "If more than about 60 percent must join, be careful: few places reach it. Then compare with a new 4G or 5G layer, or do both. And order the line behind the WiFi for the goal, not for the first month." }
+);
+}
+WORDS.push(...`Request-URI|The next goal of a SIP message. It changes when a call is forwarded.
+Reason header|Says why a call has ended, beside the code.
+Q.850 cause|Number for the end of a call: 16 is normal, 17 busy, 34 no channel.
+Specific-Action|List in the AAR: tell me if the lane is lost.
+Ro|Diameter for prepaid voice, between TAS and OCS. The brother of Gy.
+Rf|Diameter for records of postpaid services.
+Role-Of-Node|Shows which half of a call asks for money: caller or called one.
+P-Associated-URI|List of all public numbers that a registration has activated.
+Reg event|The phone's subscription to its own registration state.
+N5|5G interface for voice requests to the PCF. Successor of Rx.
+RAT fallback|For a call, the phone goes to 4G radio but stays in the 5G core.
+Voice centric|A phone that leaves a network without voice.
+IMS data channel|A channel beside the voice, for menus, forms and screens.
+IVAS|New codec with sound from all directions.
+SWm|Diameter between ePDG and AAA.
+Fast re-authentication|New EAP login with keys from the last one, without the HSS.
+Erlang|One line that is busy all the time. The unit for voice traffic.
+SIP trunk|Voice line over IP to a company's own PBX.
+STIR/SHAKEN|The first network signs the caller's number, the last one checks it.`.split("\n").map(l => l.split("|")));
+// Two extra weeks after the 36
+PLAN.push(
+["Extra: voice, deeper", ["l52", "t56", "l53", "t57", [60, "Take one voice trace from your work, or a public example. Mark Request-URI, P-Asserted-Identity, codec and Reason."], [60, "Fill the calculator Voice core with numbers of a network that you know. Write three sentences about what surprised you."]]],
+["Extra: offload and design, deeper", ["l54", "t58", "l55", "t59", [60, "Write ten log lines of an AAA with invented customers, and hide one fault in them. Use them in your next presales meeting."], [60, "Fill the calculator WiFi offload for a place near you. Compare it with a new 4G or 5G layer."]]]
+);
 PLAN[28][1].push("l47"); PLAN[32][1].push("t51"); PLAN[0][1].push("l28", "t32"); PLAN[1][1].push("l31", "t35"); PLAN[6][1].push("l26", "t30"); PLAN[3][1].push("l41"); PLAN[4][1].push("t45"); PLAN[9][1].push("l40"); PLAN[11][1].push("t44"); PLAN[31][1].push("l51"); PLAN[35][1].push("t55");
 }
 
@@ -5334,8 +5654,8 @@ const SKILL = [
   { t: "4G core and policy", s: "Attach, bearers, Gx, Gy, Rx, security, radio", les: [1, 2, 3, 28, 29, 30, 31] },
   { t: "5G core", s: "SBA, registration, sessions, slices, every node", les: [5, 6, 7, 8, 19, 20, 21] },
   { t: "5G in depth", s: "Moving, roaming, messages, QoS, keys, radio", les: [22, 23, 24, 25, 26, 27] },
-  { t: "Voice", s: "IMS, VoLTE, WiFi calling, voice quality", les: [44, 45, 46, 47, 48, 49] },
-  { t: "WiFi, fibre and offload", s: "RADIUS, guest login, WiFi 7, offload, PON, IPTV", les: [4, 40, 41, 42, 43, 50, 51] },
+  { t: "Voice", s: "IMS, VoLTE, WiFi calling, voice quality", les: [44, 45, 46, 47, 48, 49, 52, 53, 55] },
+  { t: "WiFi, fibre and offload", s: "RADIUS, guest login, WiFi 7, offload, PON, IPTV", les: [4, 40, 41, 42, 43, 50, 51, 54] },
   { t: "Charging and BSS", s: "OCS, billing, orders, partners", les: [9, 10, 11, 12] },
   { t: "OSS and automation", s: "Inventory, alarms, from complaint to cause", les: [13, 14, 15] },
   { t: "IP and transport", s: "IPv6, CGNAT, BGP, MPLS, SD-WAN, backhaul", les: [32, 33, 34, 35] },
