@@ -3818,7 +3818,7 @@ LESSONS.push(
     "Count ports, not only addresses.", { fail: "The block is full. Open pages go on, new ones don't start. The customer says: half of the internet is broken.", arch: "Ask for a report of customers who reach their port limit. It shows the problem weeks before the complaints do." }),
   part("Who used it last Tuesday?", "The police have the office number and the time of a call. The office can only help if it wrote down which extension was on which line at that moment.",
     line(["Address", "Port, time", "*Customer"]),
-    p("With CGNAT, an address alone doesn't lead to a person. You need three things together: <b>public address, port and exact time</b>.") + ul("A log line for each connection: precise, but huge", "A log line for each <b>port block</b>: much smaller, and usually enough", "Fixed blocks by calculation: almost no log, but less flexible") + p("The log then has to meet your AAA or PGW records: inside address and time give the customer. So all clocks must agree. What you must store, and for how long, depends on the country."),
+    p("With CGNAT, an address alone doesn't lead to a person. You need three things together: <b>public address, port and exact time</b>.") + ul("A log line for each connection: precise, but huge", "A log line for each <b>port block</b>: much smaller, and usually enough", "Fixed blocks by calculation: almost no log, but less flexible") + p("The log then has to meet your AAA or PGW records: inside address and time give the customer. So all clocks must agree. What you must store, and for how long, depends on the country. India's official log format, for example, also has fields for the destination. Then block logs alone aren't enough."),
     "Address, port, time. Without the port you find 64 suspects.", { fail: "A website stores the visitor's address, but not the port. With port-block logs, you can't say who it was.", arch: "This is close to your AAA world. In a tender, connect it: CGNAT log, accounting record, customer. Many offers forget the middle step." }),
   part("IPv6: enough for everyone", "A new city gives each house its own street, not just a number. Nobody has to share, and visitors can find each door.",
     fan("IPv6", "*Phone: a /64", "Home: a /56", "No sharing"),
@@ -4596,5 +4596,162 @@ Homes passed / take rate|Homes that could buy, and the share that does.`.split("
 // Weeks with room for the new lessons
 [[15, 32], [16, 33], [17, 34], [18, 35], [9, 36], [19, 37], [20, 38], [21, 39], [26, 40], [27, 41], [24, 42], [25, 43]].forEach(([w, l]) => PLAN[w - 1][1].push("l" + l, "t" + (l + 4)));
 }
+
+// Calculators for lessons 32 to 43. A 7th value in an input means: 0 is allowed. A result may be a word in place of a number
+{
+const LINES = [1, 2.5, 5, 10, 25, 50, 100, 200, 400], lineFor = g => LINES.find(x => x >= g);
+SIZE.push(
+{ k: "nat", t: "CGNAT", s: "Public addresses, throughput, logs", in: [
+  ["cust", "Customers", 1000000, "", "Phones or homes that get IPv4 through CGNAT"],
+  ["on", "Online in the busy hour", 60, "%", "Phones: 50 to 80. Home routers: 90 and more", 100],
+  ["port", "Ports in one block", 500, "", "500 to 2,000 are common", 64512],
+  ["blk", "Blocks for each customer, on average", 1.5, "", "1 at the start, more for busy homes", 20],
+  ["mb", "Busy-hour traffic for each one online", 1, "Mbps", "Phones: often under 1. Homes: 2 to 4"],
+  ["v6", "Traffic that already uses IPv6", 40, "%", "It doesn't touch the CGNAT", 100, 1],
+  ["log", "New blocks for each customer, a day", 8, "", "Each gives two log lines: start and end"],
+  ["con", "Connections for each customer, a day", 5000, "", "Only for the comparison of the logs"],
+  ["byte", "Size of one log line", 200, "bytes", "Before compression"],
+  ["mon", "Keep logs for", 12, "months", "The law of the country decides"],
+  ["head", "Headroom", 20, "%", "For growth and big evenings", 1e4, 1]],
+  out: v => { const s = v.cust * pc(v.on), H = 1 + pc(v.head), each = Math.max(1, Math.floor(64512 / (v.port * v.blk))), a = Math.ceil(s * H / each), d = 30 * v.mon * v.byte / 1e12; return [
+    ["Customers online", s, "", "customers × share online"],
+    ["Customers on one address", each, "", "64,512 usable ports ÷ ports in use for each customer"],
+    ["Public addresses needed", a, "", "(customers online + headroom) ÷ customers on one address", "h"],
+    ["As one range", "/" + Math.max(0, 32 - Math.ceil(Math.log2(a))), "", "the smallest single range that holds them. Several smaller ones also work"],
+    ["Plan the CGNAT for", s * v.mb / 1000 * (1 - pc(v.v6)) * H, "Gbps", "online × Mbps × share that is still IPv4 + headroom", "h"],
+    ["Logs, one line for each block", v.cust * v.log * 2 * d, "TB", "customers × blocks × 2 × size × days"],
+    ["Logs, one line for each connection", v.cust * v.con * d, "TB", "customers × connections × size × days. This is why blocks are better, where the law allows them"]]; },
+  tip: "Ask the supplier for the number of connections too: it's often reached before the Gbps. If one of two boxes fails, the other needs its addresses and its load. And check the law first: some countries want more in the log than address, port and time." },
+{ k: "pon", t: "Light budget for fibre", s: "Loss, reserve and longest distance on a PON", in: [
+  ["bud", "Budget of the class", 28, "dB", "GPON B+: 28, C+: 32. XGS-PON N1: 29, N2: 31"],
+  ["spl", "Splitter: homes on one port", 64, "", "Two splitters in a row: multiply, 1:4 and 1:16 make 64", 256],
+  ["km", "Fibre from OLT to the farthest home", 10, "km", "The cable's way, not the straight line"],
+  ["fl", "Loss for each km", 0.35, "dB", "GPON: 0.35 at 1310 nm, the harder direction. XGS-PON: about 0.4 at 1270 nm"],
+  ["con", "Connectors", 4, "", "OLT, cabinet, home", 1e3, 1],
+  ["cl", "Loss for each connector", 0.5, "dB", "0.3 when clean, 0.5 to be careful", 10, 1],
+  ["spc", "Splices", 5, "", "Two for each closure on the way", 1e3, 1],
+  ["sl", "Loss for each splice", 0.1, "dB", "", 10, 1],
+  ["fil", "Filter for GPON and XGS-PON together", 0, "dB", "0 without one, about 1 to 1.5 with one", 10, 1],
+  ["res", "Reserve that you want", 3, "dB", "For repairs, bends and age", 20, 1],
+  ["tx", "The OLT sends", 3, "dBm", "GPON B+: 1.5 to 5, C+: 3 to 7. XGS-PON N1: 2 to 5, N2: 4 to 7", 20, 1]],
+  out: v => { const s = v.spl > 1 ? 3.4 * Math.log2(v.spl) + .1 : 0, o = v.con * v.cl + v.spc * v.sl + v.fil, all = s + v.km * v.fl + o, left = v.bud - all, r = x => Math.round(x * 10) / 10; return [
+    ["Loss of the splitter", r(s), "dB", "a typical value: about 3.4 dB each time the homes double"],
+    ["Loss of the fibre", r(v.km * v.fl), "dB", "km × loss for each km"],
+    ["Connectors, splices, filter", r(o), "dB", "number × loss, added up"],
+    ["All losses", r(all), "dB", "the three lines together"],
+    ["Reserve that is left", r(left), "dB", "budget − all losses", "h"],
+    ["What it means", r(left) < 0 ? "It doesn't work" : r(left) < v.res ? "Too tight: works today, fails after repairs" : v.km > 20 ? "Enough light, but over 20 km: ask the supplier" : v.tx - all > -8 ? "Too much light: add a damper" : "Good", "", "compared with the reserve that you want. Above about −8 dBm, the light is too strong. Nearer homes get more light than the farthest one, so check them too", "h"],
+    ["Light at the farthest home", r(v.tx - all), "dBm", "what the OLT sends − all losses. In reality a little better, because 1490 nm loses less"],
+    ["Longest distance with your reserve", r(Math.max(0, Math.min(20, (v.bud - v.res - s - o) / v.fl))), "km", "budget − reserve − all other losses, ÷ loss for each km. Never more than 20 km here"]]; },
+  tip: "Take the real values from the data sheets of splitter and optics. Measure the light at the first ten homes and compare. If it's 3 dB worse than calculated, look for a dirty connector before you change the design. Too much light is a fault too: near homes with a small splitter may need a damper." },
+{ k: "haul", t: "Line for radio sites", s: "Backhaul today and in some years", in: [
+  ["n", "Sites on this line", 10, "", "All that share the last piece to the core"],
+  ["pk", "Peak of one site", 3000, "Mbps", "One phone near the mast, all bands together"],
+  ["av", "Average of one site in the busy hour", 500, "Mbps", "From your own measurements, 4G and 5G together"],
+  ["tun", "Extra for tunnels", 10, "%", "Large packets: GTP about 5, with IPsec 10 to 15. The NGMN guideline plans 10 and 25", 100, 1],
+  ["gr", "Traffic growth in a year", 30, "%", "Ask for the last three years", 500, 1],
+  ["yr", "The line must last", 3, "years", "As long as the contract", 15],
+  ["km", "Length of the fibre", 40, "km", "Its real way", 20000]],
+  out: v => { const T = 1 + pc(v.tun), now = Math.max(v.pk, v.n * v.av) * T / 1000, then = Math.max(v.pk, v.n * v.av * (1 + pc(v.gr)) ** v.yr) * T / 1000, L = lineFor(then); return [
+    ["All averages together", v.n * v.av / 1000, "Gbps", "sites × average"],
+    ["Needed today", now, "Gbps", "the larger one: one peak, or all averages. Plus tunnels"],
+    ["Needed at the end", then, "Gbps", "the same, with the averages grown each year", "h"],
+    ["Line to order", L || "More than one line of 400", L ? "Gbps" : "", "the next common size. If it's more than 80 percent full at the end, take the one after it", "h"],
+    ["How full it is today", L ? now / L * 100 : now / 400 * 100, "%", "needed today ÷ line" + (L ? "" : " of 400 Gbps")],
+    ["If you added all peaks", v.n * v.pk * T / 1000, "Gbps", "the common mistake. It makes the offer too expensive"],
+    ["Delay of the fibre, one way", v.km * .005, "ms", "5 microseconds for each km, without the devices on the way"]]; },
+  tip: "A second line on another way must carry everything alone. For TDD, ask how the exact time gets to the sites. For microwave, use the speed in heavy rain, not the one on the data sheet." },
+{ k: "bng", t: "After a BNG failure", s: "Logins, a safe limit, time until all are back", in: [
+  ["homes", "Homes on this BNG", 40000, "", "All that must log in again"],
+  ["on", "Of them online", 90, "%", "Most home routers are always on", 100],
+  ["try", "Each router tries again every", 30, "seconds", "Look at your own router models"],
+  ["msg", "AAA requests for each login", 2, "", "Login and accounting start. More with proxies"],
+  ["cap", "The AAA can handle", 1000, "requests a second", "From a test, with your own rules in it"],
+  ["nor", "It already carries", 100, "requests a second", "Normal load from all other BNGs", 1e10, 1],
+  ["min", "All must be back within", 5, "minutes", "Ask the business"],
+  ["head", "Headroom", 30, "%", "Attempts are never spread evenly", 1e4, 1]],
+  out: v => { const s = v.homes * pc(v.on), free = Math.max(0, v.cap - v.nor), lim = Math.floor(free / v.msg / (1 + pc(v.head))), back = s / lim / 60, need = s / (v.min * 60) * v.msg * (1 + pc(v.head)) + v.nor; return [
+    ["Homes that come back", s, "", "homes × share online"],
+    ["Attempts without a limit", s / v.try, "logins a second", "homes ÷ time between two attempts. An average: the first wave is higher"],
+    ["Free in the AAA", free, "requests a second", "what it can handle − what it already carries"],
+    ["Limit to set on the BNG", lim || "None possible: the AAA is full", lim ? "logins a second" : "", "free requests ÷ requests for each login, less headroom", "h"],
+    ["All homes back after", lim ? back : "Not with this AAA", lim ? "minutes" : "", "homes ÷ limit"],
+    ["Fast enough?", lim && back <= v.min ? "Yes" : "No: a larger AAA, or fewer homes on one BNG", "", "compared with the time that you want", "h"],
+    ["AAA needed for your time", need, "requests a second", "logins in this time × requests, with headroom, + normal load"]]; },
+  tip: "The limit is the most useful setting here, and it costs nothing. Without it, the AAA answers late, the BNG asks again, and the wave feeds itself. Best of all is a BNG pair with copied sessions: then nobody logs in. Test the wave with a tool before the real one comes." }
+);
+}
+
+// Customers for lessons 32 to 43
+DESK.push(
+{ g: "IP, cloud, WiFi and fibre customers", t: "Ten lakh phones, no addresses left", who: "Harish, head of network planning", les: 32,
+  brief: "We have 8,192 public addresses for ten lakh phones, and customers say that half of the internet is broken in the evening. Buy me more addresses, please.",
+  facts: ["10 lakh phones online in the evening", "8,192 public IPv4 addresses", "Each phone gets a fixed block of 1,000 ports", "More than half of the traffic goes to sites that also have IPv6", "The police ask about 40 addresses a month", "The lawyer has confirmed: address, port and time are enough in this country"],
+  d: [
+    ["What do you do first?", [["Turn on IPv6 beside IPv4", 2, "The big video and social sites leave the CGNAT, and the need for ports goes down. It takes work, but no new addresses."], ["Buy another 8,192 addresses on the market", 1, "It helps, and quickly. But with 1,000 ports each, it's just enough for today, and next year you buy again."], ["Move some of the customers to a second CGNAT box", 0, "The boxes aren't full. The addresses are, and a new box brings none."]]],
+    ["How do you share the ports?", [["Small blocks of 250, up to four for each", 2, "8,192 addresses give about 21 lakh blocks. A quiet phone uses one, a busy one gets more."], ["A fixed block of 500 for everyone", 1, "It just fits: about 10.5 lakh blocks. But busy phones hit the wall, while quiet ones waste theirs."], ["No blocks, everyone takes what is free", 0, "One infected phone can take thousands. And you must log each single connection."]]],
+    ["What do you write into the log?", [["Each block with customer and time", 2, "Small, and enough to answer the police if they bring the port. Nobody's visited sites are stored. Check it for each country: India's official log format, for example, also has fields for the destination."], ["Each connection with its destination", 1, "Precise. But it's many hundred times larger, and it records what customers visit. Only do it if the law wants it."], ["Which address was in use on which day", 0, "More than a hundred phones share each address. This answers nothing."]]],
+    ["A shop has a camera that must be reached from outside. What do you offer?", [["A public address, as a paid option", 2, "Clear, simple, and it earns money. A few thousand of these are no problem."], ["A cloud camera service that calls out by itself", 1, "It works behind CGNAT. But the shop must buy new cameras or a new service."], ["The advice to use another provider", 0, "Honest, but you lose a business customer over one address."]]]
+  ],
+  later: { t: "A new video app opens 400 connections on every fifth phone", by: 1, r: ["Busy phones take a second block. The report shows it, and you have weeks to react.", "Phones with many open apps have broken pages again. Care gets calls, but only from some customers.", "The ports run short in one evening. New connections fail for anyone, also for people who only want to pay a bill."] },
+  ask: ["The CFO asks: addresses can be bought. Why do you want a project in place of a purchase?", "Because the purchase solves this year, and the project solves the reason. Today each phone needs a share of an address for all its traffic. With IPv6, more than half of it doesn't need one at all. I'd do both in a small way: change the port blocks this month, which costs nothing, turn on IPv6 this year, and buy only what is still missing after that. I'll show you the number of customers at their port limit each month, so you see that it works.", ["I didn't say that buying is wrong", "I named one step that costs nothing", "I used simple words for IPv6", "I offered a number to follow"]] },
+{ t: "Two hundred branches, half the price", who: "Nalini, IT head of a bank", les: 34,
+  brief: "Our MPLS is too expensive. I want SD-WAN in all 200 branches this year, over normal internet, at half the price.",
+  facts: ["200 branches: 20 large, 120 normal, 60 small", "MPLS contracts: 120 end this year, 80 run for two more years", "Core banking is in two own data centres, mail and office are in the cloud", "Many buildings have only one cable duct"],
+  d: [
+    ["What does the target look like?", [["Three branch types, SD-WAN over all", 2, "Large: MPLS and internet. Normal: two internet lines. Small: internet and 5G. Money goes where an outage hurts."], ["Two internet lines everywhere, no MPLS", 1, "Cheap and equal for all. But the 20 large branches lose the only line with a promise in the contract."], ["The same MPLS, but negotiate a better price", 0, "Perhaps cheaper. But the cloud traffic still takes the long way, and new branches still wait for weeks."]]],
+    ["How do you choose the second line?", [["One that enters the building another way", 2, "5G or a cable from the other street. One digger then can't take both."], ["A second provider, whoever is cheapest", 1, "Two contracts are good. But both may use the same duct, and nobody told you."], ["The same line with double speed, so there's enough", 0, "Faster until it breaks. Then the branch is offline at double speed."]]],
+    ["In which order do you change?", [["Ten pilots, then by contract end", 2, "You learn with ten, and nobody pays for two networks longer than needed."], ["Region by region, to save travel", 1, "Easy to organise. But some branches pay the old contract for two more years."], ["All branches in one long weekend, so it's over quickly", 0, "The first surprise hits 200 branches on Monday morning."]]],
+    ["How do branches reach the internet?", [["Cloud apps directly, through a security service", 2, "Short way for the office apps, one set of rules, and someone who watches the 200 new doors."], ["Everything through the two data centres", 1, "Safe, and known to the auditors. But the cloud is slow, and the data centre lines must grow."], ["Directly, with the standard settings of the box", 0, "Two hundred doors, and nobody has asked who guards them."]]]
+  ],
+  later: { t: "Salary day: a digger cuts the cable in front of 14 branches", by: 1, r: ["The boxes move to 5G within seconds. The cashiers notice nothing. You get a report and a coffee.", "Nine branches go on. In five, both providers used the same duct, and people stand in line outside.", "Fourteen branches are closed on the busiest day of the month. It's in the evening news."] },
+  ask: ["The bank's CEO asks: another company promises half the price for all branches. Why should I choose you?", "Half the price is possible for most of your branches, and we offer it there. For the 20 large ones I advise against it, because an outage hurts most there. Let's put its cost for one hour next to the saving. Please also ask the other offer three questions: how does the second line enter each building, who pays for the 80 old contracts, and who guards 200 new internet doors? If the answers are good, it's a fair offer. We've put ours in writing.", ["I agreed where the CEO was right", "I named the branches that are different", "I gave questions, not bad words about others", "I didn't promise what I can't keep"]] },
+{ t: "The core that heals itself", who: "Farhan, CTO of a regional operator", les: 39,
+  brief: "The supplier offers a 5G core that heals itself. One large cluster over our two sites, so we save servers. My team can learn Kubernetes along the way.",
+  facts: ["15 lakh customers", "Two sites, 30 km apart", "Core team of 12, none has run Kubernetes", "The supplier brings a new version every three months"],
+  d: [
+    ["How many clusters?", [["Two, one on each site", 2, "A mistake or a bad update stays on one site. The core shares the load between them."], ["One over both sites, with a third small place for the vote", 1, "It survives a site. But one wrong command still hits everything."], ["One over both sites, as offered", 0, "One of the two sites has the majority. If this one fails, the other can't repair anything."]]],
+    ["Who runs the platform under the core?", [["The core supplier, with platform and support", 2, "One number to call at 3 am, and tested versions. For a team of 12 without experience that's worth the lower freedom."], ["A platform partner, separate from the core supplier", 1, "More open, better price. But at 3 am each says that it's the other one."], ["Your team, with free software and an online course", 0, "The first real failure is then also the first lesson."]]],
+    ["How do updates come in?", [["Site A with 5 percent, then all, then site B", 2, "Each step can go back, and one site is always on the known version."], ["Both sites in the same night, with a backup", 1, "Fast, and the versions are equal. But if the fault shows on Friday evening, both have it."], ["Only when something is broken", 0, "After two years, nobody dares to update, and the support has ended."]]],
+    ["What must happen before you accept the system?", [["Pull the plug of a server, then of a site, under load", 2, "You see what customers would see. It's the only proof of the word heals."], ["Watch the same test at the supplier", 1, "Useful. But it's their network, their load and their people."], ["Read the availability figure in the contract", 0, "99.999 percent on paper has never restarted a pod."]]]
+  ],
+  later: { t: "Tuesday, 11 am: someone deletes the wrong namespace", by: 0, r: ["Site A is empty, site B carries everyone. The team restores A from Git by the afternoon.", "Both sites lose the core in the same minute. The third place voted correctly, for the deletion.", "Both sites are empty. The backup is complete, but nobody has ever restored it."] },
+  ask: ["Farhan asks: the supplier says self healing. Why do I need two of everything?", "Self healing means that a lost copy is replaced after some minutes. It's good, but in these minutes somebody must carry the customers, so other copies must already run. And it doesn't protect you from a wrong command: the system then heals towards the wrong state, very reliably. Two independent sites cost more servers, yes. But each one can carry all 15 lakh customers, so you can also do your updates during the day.", ["I said what self healing really does", "I gave an example that isn't a hardware failure", "I admitted the extra cost", "I named a daily advantage, not only the bad day"]] },
+{ t: "Sixty sites before the rain", who: "Pooja, rollout head in a hill district", les: 35,
+  brief: "The 5G antennas are here. I want them on all 60 sites in three months. The transport is fine: 4G has never complained.",
+  facts: ["Microwave chains: five sites share a last link of 400 Mbps", "Each site will need about 300 Mbps on average in the busy hour, with a peak of 1.2 Gbps", "The band is TDD, and the old routers don't support PTP", "22 sites are less than 2 km from a fibre", "The rainy season starts in four months"],
+  d: [
+    ["How large must the last link of a chain with five sites be?", [["About 2 Gbps", 2, "All averages: 1.5 Gbps. One peak: 1.2. The larger one counts, plus tunnels and some growth."], ["About 6 Gbps, all five peaks together", 1, "It works, but you pay for a moment that never comes. Maybe 20 sites are then left without money."], ["The present 400 Mbps, as it's enough for 4G", 0, "The new antennas would send into a straw. The speed test on the first day makes the newspaper."]]],
+    ["How do the sites get the exact time?", [["Satellite receivers, PTP where the routers can", 2, "Ready in days for each site. The receiver needs a clear sky, and an alarm when it's lost."], ["New routers everywhere, then PTP only", 1, "A clean solution, and the right one in the long run. But not in three months."], ["As today: the old network gives the frequency", 0, "Enough for 4G in FDD. TDD needs the time of day, or the sites disturb each other."]]],
+    ["Which sites go first?", [["The 22 near a fibre", 2, "Short fibre or an 80 GHz link. Good speed from the first day, and a good story for the next budget."], ["All 60, each with a new microwave", 1, "Equal for all. But 60 projects at once with one team, just before the rain."], ["All 60 with the old links, and improve later", 0, "Everyone sees 5G on the phone and feels 4G. The second first impression doesn't exist."]]],
+    ["How do you plan for the rain?", [["With the speed in heavy rain, voice first", 2, "The link gets slower, but it stays. Calls and emergency calls go first, videos wait."], ["With fallback: in rain only 4G is on", 1, "Better than a dead site. But the rain lasts for months here."], ["With the speed that was measured at installation", 0, "It was a sunny day in January."]]]
+  ],
+  later: { t: "The first week of the monsoon", by: 3, r: ["Links slow down at 5 pm each day. Voice is clear, videos start a bit later, nobody writes a letter.", "The sites live, but for weeks there's no 5G. People ask what they pay for.", "Eleven links fail in one evening. Two villages can't even make emergency calls."] },
+  ask: ["The CEO asks: the press release says 60 sites. Why do you bring me 22?", "Because these 22 will really be fast, and the other 38 would only show the sign. Their link carries 400 Mbps for five sites, and one 5G site alone can use more. If we switch them on now, the first thing people do is a speed test. I propose: 22 sites in three months, with fibre. For the others a plan with dates and a price for each chain. The press release can say: 5G for the main towns before the rain, the hills follow.", ["I explained it with one simple picture or number", "I said what can be done by the date", "I gave a plan for the rest", "I helped with the sentence for the public"]] },
+{ t: "WiFi 7 in every corridor", who: "Rhea, operations director of a hotel group", les: 41,
+  brief: "Guests complain about the WiFi. Buy WiFi 7 for all 12 hotels, at the same places, so we don't touch the ceilings twice. The login with room number stays.",
+  facts: ["12 hotels, 2,400 rooms", "Access points in the corridors, one for eight rooms, behind fire doors and bathrooms", "Switches with 1 Gbps and little power for access points", "Most guest devices have WiFi 5 or 6", "40 percent of the nights are regular guests"],
+  d: [
+    ["What do you do first?", [["Measure two hotels, then plan the places", 2, "The signal has to pass a fire door and a tiled bathroom. The place is probably the fault, not the age."], ["New access points at the same places", 1, "A bit better, because they're new. But the walls stay the same."], ["More power on the present access points", 0, "The guest's phone hears them, but they don't hear the phone. And they disturb each other more."]]],
+    ["Which generation do you offer?", [["WiFi 6 in rooms, WiFi 7 in halls", 2, "A room has few devices, and most have no WiFi 7. In the halls the crowd uses it first."], ["WiFi 7 everywhere, with new switches", 1, "Technically fine, and good for many years. But switches and power are a large part of the price: say it now."], ["WiFi 5, as most guests have it anyway", 0, "Cheap today, and old in two years. A ceiling is opened once in seven years."]]],
+    ["How do regular guests log in?", [["Once, with a Passpoint profile in the hotel app", 2, "Then their phone joins by itself in all 12 hotels, encrypted. Others use the portal."], ["With the portal, and the hotel remembers the phone for a year", 1, "Nice idea. But phones change their WiFi address, and guests are asked again without a reason."], ["With one password, printed on the key card", 0, "By next week it's on the internet, and you don't know who is in your network."]]],
+    ["How do you prove that it's better?", [["Connection quality in each room, and complaints", 2, "Before and after, room by room. This is what guests feel."], ["Speed tests by the staff in the lobby", 1, "Easy, and a nice number. But nobody sleeps in the lobby."], ["The number of new access points", 0, "It shows what you've bought, not what the guest got."]]]
+  ],
+  later: { t: "A wedding: 600 guests in the hall, and all rooms are full", by: 1, r: ["The hall carries the videos on several bands, and the rooms don't notice the party.", "It works well. But the bill for switches came as a surprise, and three hotels must wait for next year.", "The hall is slow at 8 pm. The bride's brother is a journalist."] },
+  ask: ["Rhea asks: another company offers WiFi 7 for all hotels at the same price as your WiFi 6. Why not take it?", "Please ask where they put the access points and which switches they need. If they stay in the corridor, your guests get the newest technology behind the same fire door. We've measured two hotels: in the rooms at the end, the signal is too weak, and no new standard changes a wall. With our plan each room has a good connection. If you'd like WiFi 7 everywhere, we can do it at the right places, and I'll show you the full price with switches and power.", ["I asked about the place, not about the brand", "I used the measurement as proof", "I didn't talk badly about WiFi 7", "I left the choice to the customer, with the full price"]] },
+{ t: "Two gigabits for the whole town", who: "Joseph, CEO of a fibre company", les: 42,
+  brief: "Our competitor prints 2 Gbps on each poster. I want XGS-PON for the whole town this year. Every customer, every street.",
+  facts: ["24,000 homes passed, 9,600 customers, 375 GPON ports", "A port carries about 100 Mbps on average in the evening", "Perhaps 5 percent would pay for more than 1 Gbps", "On 40 ports the last homes have only 1 to 2 dB of reserve"],
+  d: [
+    ["Where do you bring XGS-PON?", [["To the ports where somebody buys it", 2, "Prepare the OLTs, then switch on port by port. The money follows the orders."], ["To all 375 ports, old ONTs stay", 1, "Simple to sell: it's available everywhere. But on many ports it will wait, and you pay for all of them today."], ["To all customers, with 9,600 new ONTs", 0, "9,600 visits, for a port that is 4 percent full."]]],
+    ["What about the 40 ports with little reserve?", [["Repair the light first, then combo ports", 2, "Clean, fix bends, change bad splices. A combo port needs no extra filter, so nothing is lost again."], ["Fewer homes on one splitter there", 1, "It gives about 3 dB. But somebody has to rebuild cabinets, and you need more ports."], ["The same filter as everywhere, it's only 1.5 dB", 0, "That's exactly what they have left. They go dark on the day of the improvement."]]],
+    ["What do you print on the poster?", [["2 Gbps by cable, and what WiFi really gives", 2, "Honest, and it sells: you can add a good router and a visit. Care will thank you."], ["The fastest internet in town, without a number", 1, "Safe for a week. Then the competitor asks for proof, and the customer for the number."], ["2 Gbps in each room of your home", 0, "The first phone behind two walls shows 180. The regulator reads posters too."]]],
+    ["There's money left. Where does it go?", [["To win homes that are already passed", 2, "14,400 homes have your fibre at the door and don't buy. From 40 to 50 percent, and the cost of the network for each customer falls by a fifth."], ["To new streets at the edge of the town", 1, "Growth, but each new street begins with a take rate of zero."], ["To a free WiFi 7 router for everyone", 0, "Nice, and expensive. Most of these homes have no device that can use it."]]]
+  ],
+  later: { t: "300 customers order 2 Gbps. Eleven of them live at the end of a weak line", by: 1, r: ["The eleven wait one week longer, because the line is repaired first. Then all 300 are online.", "The 289 are happy. The eleven wait two months for a cabinet, and four of them cancel.", "Eleven streets lose their internet on the day of the change, also the customers who ordered nothing."] },
+  ask: ["Joseph asks: the competitor has 2 Gbps everywhere. Do you want me to look small?", "No. From next month you can print 2 Gbps too, for the whole town, because we can switch on most ports within days after an order. Only on 40 weak ports we repair the line first, which takes a week longer. You only don't pay for 375 ports today when perhaps 200 will be used in the first year. Your evening traffic is 4 percent of a port, so nobody is slow because of GPON. I'd use the difference for the 14,400 homes that have our fibre at the door and don't buy yet. That hurts the competitor more than a bigger number.", ["I gave the CEO the poster", "I showed with one number that it isn't urgent", "I turned the saving into an attack", "I promised only what we can deliver in time"]] }
+);
+// Weeks with room for these cases
+[[22, 13], [22, 14], [30, 15], [29, 16], [28, 17], [28, 18]].forEach(([w, n]) => PLAN[w - 1][1].push("c" + n));
 
 if (typeof module !== "undefined") module.exports = { LESSONS, FLOWS, BREAK, QUIZ, WORDS, PHASES, LAB, NEED, EITHER, REPEATS, DESK, TRACES, NODES, MATCH, PLAN, FIVE, MEET, REPLY, RFP, SIZE, OBJ, PITCH };
