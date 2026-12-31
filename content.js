@@ -3760,18 +3760,18 @@ Business case|The sum behind a decision: cost, benefit, risk, and what happens i
 // Own tasks are saved by position (plan/week-item): add new ones at the end of a week, never reorder.
 const PLAN = [
 ["Power-on to IP address", ["l1", "n-mme", "n-hss", "t1", "t2", "lab3", [30, "Draw the 4G attach on paper from memory. Then compare it with the flow and mark what you forgot."]]],
-["Lanes on the road", ["l2", "n-sgw", "n-pgw", "t6", "lab5", [30, "Write in five lines: when does a phone need a second bearer, and who decides?"], "l28", "t32"]],
+["Lanes on the road", ["l2", "n-sgw", "n-pgw", "t6", "lab5", [30, "Write in five lines: when does a phone need a second bearer, and who decides?"]]],
 ["Policy and money", ["l3", "n-pcrf", "n-ocs", "t3", "t4", "t5", "c1", [30, "Think of one real policy fault from your work. Write it as a trace: what was asked, what came back, which line gave it away. Leave out customer names."], "l29", "t33"]],
 ["WiFi, fibre and FWA", ["l4", "n-aaa", "n-epdg", "t7", "t8", "t9", "t10", "c2", [30, "Draw one home with fibre, WiFi and mobile. Mark who checks the identity on each path."], "v1", "r4"]],
 ["Test: 4G without notes", ["n-dra", "n-wlc", "c3", "lab7", [60, "Exit test: explain power-on to the first data packet aloud, in five minutes, without notes. Record yourself and listen once."], [30, "Repeat the questions and flows that you missed in lessons 1 to 4."], "v4", "r1"]],
 ["A core made of services", ["l5", "n-nrf", "m1", "t11", "t12", "lab8", [30, "Write one paragraph for a manager: why do the nodes talk HTTP now?"], "l30", "t34"]],
-["Joining a 5G network", ["l6", "n-gnb", "m5", "lab10", [30, "Draw the 5G registration beside the 4G attach. Circle three differences."], "l31", "t35"]],
+["Joining a 5G network", ["l6", "n-gnb", "m5", "lab10", [30, "Draw the 5G registration beside the 4G attach. Circle three differences."]]],
 ["The nodes that carry you", ["l19", "n-amf", "n-upf", "m3", [120, "Lab: capture a registration in your own 5G core. Find the AMF, the AUSF and the UDM in it."], "l27", "t31"]],
 ["The nodes that know and decide", ["l20", "n-udm", "n-ausf", "t13", "c10", [60, "Lab: give the simulated phone a wrong key. Find the message that shows it."]]],
 ["PCRF becomes PCF", ["l7", "n-smf", "n-pcf", "m2", "m4", "t18", [90, "Deliverable: one page that compares Gx with N7. Use your own words and one table."], "v3", "r2"]],
 ["One phone, end to end", ["l21", "m6", "t14", "t17", "c8", [90, "Lab: follow one IP address from the session set-up to the first ping."], "l24", "t28"]],
 ["Moving and sleeping", ["l22", "n-nssf", "t16", "t19", "c9", [60, "Lab: stop the SMF, then start it again. Write down what the phone notices."], "l25", "t29"]],
-["Errors and roaming", ["l23", "n-bsf", "n-sepp", "t15", "t20", "c11", [60, "Make your own card: ten cause numbers and codes, and the first thing to check for each."], "l26", "t30"]],
+["Errors and roaming", ["l23", "n-bsf", "n-sepp", "t15", "t20", "c11", [60, "Make your own card: ten cause numbers and codes, and the first thing to check for each."]]],
 ["Test: from 4G to 5G", ["l8", "c5", "c7", [90, "Exit test: write a migration design from 4G to 5G on two pages: order of steps, voice, way back, risks."], [30, "Defend it aloud against three questions that a CTO would ask."], "v2", "r3"]],
 ["Where the rupee lives", ["l9", "n-chf", [60, "Take your own mobile plan. Write its limits, prices and exceptions as rules for a charging system."], [60, "Work out the quota requests per second for 20 lakh users. Change the chunk size twice and compare."], "v6"]],
 ["From usage to a paid bill", ["l10", "n-tas", [60, "Follow one 10-minute call from the network to the line on the bill. Name each system."], [60, "List five places where usage can be lost, and one check for each."]]],
@@ -4869,9 +4869,283 @@ MOS|Voice quality in one number from 1 to 5.
 ICID|Number that connects all parts of one call for charging.
 Session-Expires|Time after which a SIP call ends without a sign of life.
 Wangiri|Fraud: rings once and hopes for an expensive call back.`.split("\n").map(l => l.split("|")));
+// VoLTE, WiFi calling and offload for experts (lessons 48 to 51)
+LESSONS.push(
+{ ph: 3, g: "VoLTE, WiFi calling and offload: for experts", t: "VoLTE for experts", s: "SDP to Rx, radio tricks, SRVCC, services, launch", flow: "srvcc", parts: [
+  part("From the SDP to your Rx message", "A bride's family orders food: 200 people, no onions, at 8 pm. The kitchen turns it into plates, stoves and cooks. The order and the kitchen list say the same, in two languages.",
+    line(["SDP", "*Rx: AAR", "Gx: rule"], "P-CSCF", "PCRF"),
+    p("The P-CSCF reads the SDP of a call and writes an AAR. You know the right side. Here is the left one:") + tb("In the SDP|In the AAR|In the network", "m=audio 49120|Flow-Description, Media-Type audio|Filter for this port", "b=AS:49|Max-Requested-Bandwidth|GBR and MBR of the lane", "a=rtpmap:97 AMR-WB|Codec-Data|The PCRF can take the exact rate", "a=sendrecv|Flow-Status: enabled|Open in both directions", "a=curr:qos local none|No AVP of its own. At most as text in Codec-Data|My lane isn't ready yet") + p("On hold, the SDP says <b>sendonly</b> or <b>inactive</b>. Then a new AAR can close a direction, while the lane stays."),
+    "Port, speed, codec, direction: four SDP lines decide your rule.", { fail: "The SDP says b=AS:49, but the PCRF has a fixed limit of 40 kbps for voice. The best codec is cut, only when both phones can do it.", arch: "Ask how the PCRF finds the speed: from the codec, from b=AS, or from a fixed value. Three suppliers, three answers, and the capacity of each cell depends on it." }),
+  part("How does a call survive in a weak cell?", "You shout across a windy field. You speak slowly, say each word several times, and leave out the greeting.",
+    fan("VoLTE radio", "ROHC: small header", "*Repeat at the edge", "Sleep in between"),
+    tb("Trick|What it does|Why it matters", "ROHC|Packs the 60 bytes of IPv6, UDP and RTP headers into a few bytes|The header is larger than the voice itself", "TTI bundling|Sends the same uplink packet in four subframes in a row (4 ms)|The phone's small transmitter reaches further", "Semi-persistent scheduling|Reserves a regular place, so not each packet needs an order|Saves control channel when many people talk", "DRX|The phone sleeps between two packets|The battery lasts longer") + p("In a call the <b>uplink</b> is usually the weak side: the tower has 40 watts, the phone 0.2."),
+    "Small header, repeat, reserve, sleep. The uplink is the weak side.", { fail: "After a software update, ROHC is off. Nobody sees an alarm. But at the edge of the cell the calls break earlier than last week." }),
+  part("SRVCC: changing the train at full speed", "Two trains run side by side for a moment. You step over, and your friend on the phone doesn't notice. But both conductors must have agreed before.",
+    { h: 170, n: { p: [45, 85, "Phone"], m: [165, 35, "4G: MME"], s: [165, 135, "2G: MSC"], i: [290, 85, "IMS", "h"] }, l: [["p", "m"], ["p", "s"], ["m", "s", "Sv"], ["s", "i"]] },
+    p("Lesson 31 showed what SRVCC is for. Here is what must be ready:") + tb("Piece|Where|Without it", "STN-SR: number of the anchor in the IMS|HSS profile, sent to the MME|SRVCC isn't allowed for this customer", "C-MSISDN: the customer's number|HSS profile|The IMS can't match the two halves", "SRVCC possible|MME to eNB, at the start, if the phone can do it too|The eNB never asks for it", "2G or 3G neighbours|eNB|No target", "Sv|MME to MSC|No contact") + p("With <b>eSRVCC</b> the anchor (ATCF and ATGW) stands in the network where the phone is. The other side doesn't have to change its voice path, so the gap is short: the goal is under 0.3 seconds."),
+    "STN-SR in the profile, permission in the eNB, Sv to the MSC. All three, or the call drops.", { arch: "Before you spend money on SRVCC, ask for the date when 2G and 3G end. With a good 4G network at 700 to 900 MHz, some operators leave it out completely." }),
+  part("Forwarding, waiting, three people", "In the hotel you can tell the reception: send my calls to my wife's room. You tell it once, and it works also when you sleep.",
+    line(["Phone", "*TAS", "HSS"], "Ut", "Sh"),
+    p("These services live in the <b>TAS</b>, not in the phone. The set of them is called MMTel.") + tb("Service|What happens", "Call forwarding|TAS sends the call on: always, if busy, no answer, not reachable", "Call waiting|TAS lets a second call through, the phone beeps", "Hold|The SDP changes the direction, the lane stays", "Conference|TAS calls a media server that mixes the voices", "Hide the number|The number travels on, marked as private, and the network of the called person hides it. Only at an untrusted border does the IBCF remove it") + p("The phone changes the settings over <b>Ut</b>, with XCAP, a kind of small web page for settings. This needs its own login and its own way through the network, often its own APN."),
+    "The call goes over SIP, its settings go over Ut. Two ways, two faults.", { fail: "Calls are perfect, but the menu for call forwarding shows an error. Ut has no route, or the APN for it is missing in the profile. The voice team finds nothing." }),
+  part("Why isn't VoLTE on, although all is built?", "The new motorway is open, but the navigation doesn't know it. So everybody drives through the village.",
+    fan("VoLTE is on", "Phone knows us", "*Network says yes", "HSS: ims APN"),
+    p("Three sides must say yes:") + ul("<b>The phone</b> has settings for your network. For many brands the maker must release them, after tests. A phone from abroad often lacks them", "<b>The network</b> says at the attach: <i>IMS voice over PS supported</i>", "<b>The HSS</b> has the APN ims with QCI 5, and an IMS profile", "<b>The phone registers</b>. Only now it can use VoLTE") + p("For a call to a person, the HSS is also asked: does voice over 4G work where the phone is at the moment? (T-ADS). Otherwise the call goes to the old network."),
+    "Phone, network, profile, registration: count your customers at each of the four steps.", { fail: "The project is finished, 90 percent of the phones can do VoLTE, and 35 percent use it. The biggest gap was a switch in the phone settings that was off by default.", arch: "Plan three months for tests with the phone makers. It's the longest line in a VoLTE project plan, and no money makes it shorter." }),
+  part("Turning off 2G and 3G", "The old village well is closed. Nearly everyone has a tap at home. But the shepherd, the school garden and the fire brigade used the well.",
+    line(["Count", "*Help", "Switch off"]),
+    tb("Who still needs it|What helps", "Phones without VoLTE|A list, a letter, a cheap new phone", "Phones with VoLTE, but not in your network|Ask the maker for settings", "Emergency calls of guests|Test foreign phones over VoLTE", "Lifts, alarms, meters, card readers|A project with each company, 12 to 24 months", "SMS over SGs|SGd or SMS over IMS", "Roaming guests|VoLTE roaming with their operators") + p("Do it by area, not by date only: one region first, then wait for four weeks."),
+    "The last three percent need more time than the first ninety-seven.", { fail: "The 3G switch-off runs well. Two weeks later, a hospital reports that the emergency phones in 14 lifts are silent.", arch: "This is a service that you can sell: find old devices from data that you already have, RAT type and IMEI in your AAA, CDR and HSS." })
+] },
+{ ph: 3, t: "VoWiFi for experts", s: "Finding the ePDG, IKEv2, switching, sizing, law", flow: "wifihand", parts: [
+  part("Finding the door from anywhere", "You're in a foreign city and call home: which taxi company should I take? It depends on where you are, and some cities allow only their own taxis.",
+    line(["SIM", "DNS name", "*ePDG"]),
+    p("The phone makes the name from the SIM. For MCC 001 and MNC 01:") + p("<b>epdg.epc.mnc001.<wbr>mcc001.pub.<wbr>3gppnetwork.org</b>") + ul("The MNC always gets three digits: 01 becomes 001", "The DNS is <b>public</b>, because the phone asks from any WiFi", "The answer can depend on the place: the nearest ePDG", "Abroad, the phone can first ask if the country wants a <b>local</b> ePDG to be used") + p("Many operators simply let all phones come to the ePDG at home, also from abroad."),
+    "The name comes from the SIM, the address from public DNS, the choice from the place.", { fail: "The ePDG gets a new address. The DNS answer may be kept for 24 hours. For a day, half of the customers knock at an empty house.", arch: "Before each move, make the DNS time short, for example 5 minutes, a day earlier. It costs nothing and saves the evening." }),
+  part("IKEv2, message by message", "At the bank's safe: first you agree to speak quietly. Then you show your card. Then the bank shows its card too. Only then you get the key to your box.",
+    { h: 170, n: { p: [50, 85, "Phone"], a: [215, 30, "SA_INIT: keys"], b: [215, 85, "AUTH: who, EAP", "h"], c: [215, 140, "AUTH: address"] }, l: [["p", "a"], ["p", "b"], ["p", "c"]] },
+    tb("Message|What's inside", "IKE_SA_INIT, UDP 500|Methods, key exchange, is there a NAT?", "IKE_AUTH 1, UDP 4500|Name from the IMSI, wish: APN ims, please an address and a P-CSCF", "Answer|Certificate of the ePDG, and the SIM's question (EAP-AKA)", "IKE_AUTH 2, 3|Answer of the SIM, then the final proof", "Last answer|Inner address, P-CSCF, tunnel is up") + p("If it fails, the ePDG tells the reason in a <b>Notify</b>:") + tb("Number|Meaning", "9000|WiFi access isn't allowed for this customer", "9001|Customer unknown", "9002|No subscription for this APN", "10500|Fault in the network", "11011|Not allowed in this country or network"),
+    "INIT: keys. AUTH: who. EAP: proof. End: address. The Notify number tells the reason.", { arch: "Ask that the ePDG writes the Notify number and the Diameter result of the AAA into one line of the log. Then the first level of support can solve half of the cases." }),
+  part("A quiet tunnel dies", "The night guard asks every few minutes: are you still there? If you don't answer three times, he locks your room and gives it away.",
+    line(["Phone", "*Router", "ePDG"], "NAT", "alive?"),
+    tb("Sign of life|Who sends it|For what", "NAT keepalive: one byte, about every 20 seconds|Phone|The home router doesn't forget the way", "Dead peer detection (DPD)|Both can|Is the other side still there?", "New keys (rekey)|Both can|Safety, every few hours", "SIP registration|Phone|The IMS knows where to ring") + p("The phone walks out of the WiFi without a goodbye. The ePDG notices it only after some unanswered questions. Until then the PGW believes that the phone is on WiFi."),
+    "Router, tunnel, SIP: three clocks. The shortest one decides if it rings.", { fail: "To save load, somebody sets DPD to 30 minutes. Phones that left the WiFi without a 4G signal seem reachable for half an hour: callers hear silence before the voicemail.", arch: "Each sign of life costs battery in the phone and load in the ePDG. 10 lakh phones with a question every 10 minutes are about 1,700 a second, without a single call." }),
+  part("When should the phone switch?", "At the bus stop: you don't leave a sitting place for the first bus that comes. And you don't wait until your bus has broken down.",
+    fan("Which way?", "Prefer WiFi", "*Prefer 4G", "Limits and gaps"),
+    p("The phone decides, by the operator's settings in it. The network can hardly help.") + tb("Setting|Example|If it's wrong", "Preference|WiFi preferred, or mobile preferred|Good 4G is unused, or cellar calls fail", "Join WiFi for voice|better than −70 dBm|Too low: bad calls", "Leave WiFi|weaker than −80 dBm|Too low: the call is already broken", "Gap between both|10 dB|Too small: back and forth", "Quality check|loss, delay|Only strength: strong WiFi with a dead line looks good") + p("The values are examples. Each maker has its own names and its own logic, so test each important phone model."),
+    "Join late, leave early, and keep a gap. Strength alone isn't quality.", { fail: "At the edge of the garden the phone changes six times in one call. Each change means a new lane, and each time half a second is missing.", arch: "For most operators with a good 4G network, mobile preferred is the quieter start. WiFi then helps where the signal ends, and that's what customers wanted." }),
+  part("Small packets, big boxes", "The post office doesn't suffer from ten heavy parcels. It suffers from a million postcards.",
+    line(["33 bytes", "+ headers", "*160 bytes"], "voice", "WiFi"),
+    p("One voice packet of AMR-WB 12.65 has about 33 bytes. With RTP, UDP and IPv6 it has 93. In the IPsec tunnel it grows to about 160: some <b>64 kbps</b> in each direction, instead of 38.") + p("An example for the ePDG: 10 lakh phones on WiFi, 3 percent talk at the busiest moment:") + ul("30,000 calls × 100 packets = <b>30 lakh packets a second</b>", "30,000 × 64 kbps × 2 = <b>3.8 Gbps</b>", "10 lakh open tunnels, also without any call", "After a failure: all of them log in again, with EAP over your AAA") + p("In the WiFi itself, voice should be marked: <b>DSCP EF</b> for the wire, the voice class of WMM in the air. At home nobody can force this."),
+    "Size the ePDG by tunnels, packets and logins. The gigabits are the smallest problem.", { fail: "The offer says: ePDG with 10 Gbps, enough for years. In the test with small packets it reaches 2.", arch: "Write into the tender: packets a second with 160 bytes, tunnels at the same time, new tunnels a second. Three numbers that a data sheet likes to hide." }),
+  part("Where are you calling from?", "A letter without a sender's address arrives. The post is fast, but the police, the tax office and the ambulance want to know where it came from.",
+    fan("Location", "*Emergency", "Law", "Price"),
+    tb("Question|Common answer", "Emergency call on WiFi|Mobile network first. If there's none: over WiFi, with GPS or a saved address", "Is VoWiFi allowed abroad?|Some countries block it, and some operators too", "What does a call from a hotel in Dubai cost?|Often as at home. It's a decision of marketing, not of technology", "How do we know the place?|Address of the WiFi, last mobile cell, GPS of the phone. None of them is sure") + p("The network must treat the location from the phone as a <b>claim</b>, not as a proof."),
+    "On WiFi, the place is a claim. Decide emergency, law and price before the launch.", { fail: "VoWiFi starts for all. In the first month, roaming income from three holiday countries falls by a third. Finance hears it from the report.", arch: "Put one page before the launch in front of legal, finance and the emergency authority. Three signatures, then the technology." })
+] },
+{ ph: 3, t: "WiFi offload: four ways to do it", s: "Local breakout, S2a, S2b, 5G, choosing, charging", flow: "offload", parts: [
+  part("What does offload really take away?", "The road to the market is full on Saturday. A new path through the fields helps only if it begins where the people are, and only on Saturday.",
+    line(["Full cell", "*WiFi", "Internet"], "move", ""),
+    p("Offload means: data that would load a mobile cell goes over WiFi. But a large part of phone data already runs over WiFi at home. This never touched your cells, so you can't take it away again.") + tb("Whose WiFi|What the operator gains", "The customer's own, at home|Better indoor calls with VoWiFi, little relief for cells", "The operator's, in public places|Relief exactly there, and control", "A partner's: hotel, mall, airport|Relief without building, less control") + p("So the question isn't: how much data? It is: <b>which cells are full, at which hour, and are the people standing still there?</b> In cars and buses, WiFi doesn't help."),
+    "Offload helps a full cell, at a full hour, with people who stand still.", { fail: "2,000 access points, and 40 terabytes a day on them. The board is happy. But the 50 full cells are as full as before: the access points stand elsewhere.", arch: "Begin with a list of cells over 70 percent in the busy hour. Lay it over a map of malls, stations and campuses. Often 5 percent of the places bring half of the benefit." }),
+  part("Four ways from WiFi to the internet", "A guest wants to leave the house. Through the garden gate, he's on the street at once. Through the main door, the guard sees him, but he can also use the lift and the post box.",
+    { h: 200, n: { w: [45, 100, "WiFi"], a: [185, 25, "Direct"], b: [185, 75, "TWAG: S2a", "h"], c: [185, 125, "ePDG: S2b"], d: [185, 175, "N3IWF: N2, N3"], g: [300, 100, "Core"] }, l: [["w", "a"], ["w", "b"], ["w", "c"], ["w", "d"], ["b", "g"], ["c", "g"], ["d", "g"]] },
+    tb("Way|Who's needed|Good for|Not possible", "Direct (local breakout)|WiFi and AAA|Cheap internet offload|Operator services, keeping the address", "Trusted: S2a|TWAG, PGW|Own WiFi, all rules of the PGW|With a phone that does nothing special: keeping the address, choosing the APN. For that, the phone must support a newer mode", "Untrusted: S2b|ePDG, PGW|Any WiFi, voice|Cheap mass data: each packet is encrypted twice", "5G: N3IWF or TNGF|5G core, new phones|One core for both, ATSSS|Few phones can do it today") + p("Trusted isn't a property of the WiFi. The <b>home operator</b> decides it. In 4G the phone learns it from the AAA or from its settings, in 5G already from the ANQP list."),
+    "Direct for cheap data, S2a for own WiFi, S2b for voice and foreign WiFi, N3IWF for the 5G future.", { arch: "In most real projects two ways live together: internet goes direct, voice goes over the ePDG. Don't send videos through your PGW just because it's possible: you'd pay for them twice." }),
+  part("Knowing the door before you knock", "A sign at the hotel says: we accept these five credit cards. You see it from the street, and you don't have to go in and ask.",
+    line(["Beacon", "*ANQP", "EAP"], "Passpoint?", "my SIM?"),
+    p("Lesson 41 showed Passpoint for guests. For an operator's SIM the phone looks for one of three signs, before it connects:") + tb("Sign|Example|Used by", "3GPP network list|MCC 001, MNC 01|Phones with a SIM", "Realm|wlan.<wbr>mnc001.<wbr>mcc001.<wbr>3gppnetwork<wbr>.org, with EAP-AKA|SIM or profile", "Roaming consortium|A short number of a group, for example OpenRoaming|Groups of partners") + p("If one fits, the phone logs in with EAP-AKA or AKA'. The user sees nothing."),
+    "List, realm or group number: one of the three must fit your SIM.", { fail: "A partner switches on 400 access points for you. Not one phone joins, and the AAA sees no failed login. The phones never knocked, because your network isn't on the sign." }),
+  part("Who decides: go to WiFi?", "The parents, the child and the bus driver all have an idea how the child should go to school. At the end, the child holds the ticket.",
+    fan("Who decides?", "User: own WiFi", "*Phone: its rules", "Network: a wish"),
+    tb("Who|How|How strong", "User|Chooses a WiFi, or turns it off|Always wins", "Phone system|Own rules for quality, tests if the internet works|Very strong", "Operator settings in the phone|Preferred networks, limits|Good, but by maker and model", "ANDSF, a server with rules (4G)|S14|Nice in the standard, rare in life", "Radio: limits from the 4G cell (Rel-12)|SIB or RRC|Rare", "URSP and ATSSS rules (5G)|PCF|Beginning") + p("The WiFi can help too: refuse phones that are too weak (minimum speed), and tell a phone about a better access point (802.11k and v)."),
+    "The network can wish, the phone decides, and the user wins.", { fail: "Business plan: 70 percent of the data moves to WiFi. It counted on a server that tells the phones when to go. Hardly any phone listens to it.", arch: "In each offload plan, ask: which phone models do it, tested by whom? If the answer is a standard's number, the plan has no ground." }),
+  part("Who counts the bytes?", "In the restaurant, the waiter writes down what you eat. At the buffet at the back, nobody writes. That's fine if the buffet is included. Otherwise it's expensive for the house.",
+    { h: 170, n: { w: [45, 85, "WiFi"], a: [170, 35, "AAA: RADIUS"], g: [170, 135, "PGW: Gy", "h"], o: [290, 85, "OCS"] }, l: [["w", "a"], ["w", "g"], ["a", "o"], ["g", "o"]] },
+    tb("Way|Who counts|What you must build", "Direct|WiFi gateway, RADIUS accounting|Bridge from the AAA to the OCS, if it isn't free", "S2a, S2b|PGW, over Gy as always|A price for RAT type WLAN") + p("The <b>RAT type</b> is your switch. Be careful, there are two lists of numbers. In Gx, WLAN is 0 and 4G is 1004. In the 3GPP-RAT-Type for charging, WLAN is 3 and 4G is 6. With it, the PCRF gives another speed and the OCS another price.") + p("And the quota? With direct breakout, the PCRF knows nothing of the WiFi data. A customer with a used-up plan is slow on 4G and fast on WiFi. This can be a mistake, or a very good offer."),
+    "Direct: RADIUS counts. S2a and S2b: the PGW counts. The RAT type makes the price.", { fail: "Marketing says: WiFi is free. The OCS has no rule for WLAN and takes the most expensive standard price. The first bills are in the newspaper." }),
+  part("The name that everybody can hear", "At the counter, somebody calls loudly: Mr. Shah, room 212, please! Now the whole hall knows where he sleeps.",
+    line(["Phone", "*First name", "Listener"], "EAP", ""),
+    p("Before a WiFi is encrypted, the phone must say who it is. With EAP-AKA this can be the <b>IMSI</b>, readable for anyone nearby. Someone can follow people with it.") + tb("Protection|How|Limit", "Pseudonym|After the first login the AAA gives a short-lived name|The first login is still open", "IMSI encryption|The phone encrypts it with the operator's certificate|Phone and AAA must both support it", "SUCI in 5G|Encrypted from the start|Only with the 5G core") + p("You know the same thought from 4G and 5G. In WiFi, the solution sits in your <b>AAA</b>."),
+    "The first EAP message is public. Pseudonyms help, encryption helps from the first moment.", { fail: "The AAA forgets its pseudonyms at each restart. All phones then have to say the real IMSI again, in every station at the same time.", arch: "Put three questions into the AAA tender: pseudonyms kept after a restart? Encrypted IMSI supported? How is the key changed? Some phones already warn users of networks without it." })
+] },
+{ ph: 3, t: "WiFi offload: planning and running it", s: "Take rate, ATSSS, partners, faults, the offer", flow: "steer", parts: [
+  part("Does it pay? A small calculation", "Before you build a second kitchen, you count how many guests really come at 8 pm, and how many would eat there.",
+    line(["333 Mbps", "− 133 WiFi", "*200 left"]),
+    p("A shopping mall on Saturday, busiest hour:") + ul("3,000 visitors, 50 MB each: 150 GB in one hour", "150 GB × 8 ÷ 3,600 seconds = <b>333 Mbps</b> on average", "The three 4G cells there manage about 150 Mbps together", "40 percent join the WiFi: 133 Mbps are gone, <b>200 are left</b>", "The cells are still full") + p("At 55 percent, exactly 150 are left: the cells are still at their limit. For a load of 70 percent, about 69 percent must join. So the number of people who join decides, not the number of access points. And peaks are higher than the average."),
+    "Load in the busy hour × share that joins = what you take away. Check if it's enough.", { fail: "The plan counts the data of a whole day. On paper WiFi takes 60 percent, but in the busiest hour of Saturday it's 25.", arch: "Always calculate the other way too: what would a new 4G or 5G layer at this place cost? With new spectrum, the cell is sometimes cheaper, and nobody has to change anything." }),
+  part("Why don't they join?", "You invite 1,000 people to a wedding. Some didn't get the card, some have no car, some come and leave at once. If you only count the guests at 9 pm, you don't know why.",
+    line(["1,000 there", "410 ready", "*240 stay"]),
+    tb("Step|Example|If many are lost here", "Phones in the area|1,000|", "Can do Passpoint, WiFi is on|620|Old phones, WiFi turned off", "Have your profile or SIM settings|410|Send the profile, ask the makers", "Try to log in|300|Sign, signal, other WiFi preferred", "Logged in|285|AAA: read the rejects", "Stay longer than 5 minutes|240|Bad quality, weak signal") + p("Each step has its own owner: marketing, device team, radio team, and you with the AAA."),
+    "Look at each step, not only at the end. The AAA sees only the last three.", { fail: "The AAA reports 95 percent success, so all are satisfied. But 700 of 1,000 phones never came to the AAA." }),
+  part("5G: both ways at the same time", "Two people carry a sofa. If one gets tired, the other takes more. Nobody puts it down on the street to change.",
+    fan("ATSSS rule", "*Smallest delay", "Active, standby", "Share the load"),
+    p("Lesson 16 showed the idea of ATSSS. This is what you design:") + tb("Choice|Options", "Steering mode|Active-standby, smallest delay, load balancing, priority", "Method|MPTCP for TCP, or a lower layer for all traffic (ATSSS-LL)", "Who gives the rules|PCF, over the SMF, to phone and UPF", "Measuring|PMF: phone and UPF measure the delay of both ways and tell each other if one is gone", "Way for the WiFi|N3IWF, or TNGF for trusted WiFi") + p("One session, one address, one anchor in the UPF. The app doesn't notice the change."),
+    "One session, two ways, one rule. PCF decides, PMF measures, the UPF joins it together.", { arch: "ATSSS is a good answer to the question where it goes. For a project that starts next year, first ask which phones on the shop shelf can do it. Then plan with Passpoint and the ePDG, and leave the door open." }),
+  part("A partner's WiFi, your customers", "Your guest eats at the neighbour's restaurant and says: my hotel pays. The neighbour wants to know: how much, how do I get the money, and what if he breaks a plate?",
+    line(["Partner WiFi", "*Hub", "Your AAA"], "RADIUS", ""),
+    p("This is roaming, and it runs over your protocol:") + tb("Attribute|What it's for", "Operator-Name|Who has sent this login? Name of the WiFi owner", "Chargeable-User-Identity|A name for the bill without the IMSI, stable for example for one billing period. The partner must ask for it", "Class|A mark from your AAA that comes back in accounting", "Acct-Session-Id, octets, time|The base of the bill", "Session-Timeout, Idle-Timeout|Longest time for a session, and end after silence") + p("In the contract: price for a GB, a user or a year. Minimum quality. Who must give information to the police. Who helps the customer. Groups such as <b>OpenRoaming</b> also have a model without payment."),
+    "Name of the owner, stable user name, clean accounting: then the bill is right.", { fail: "The partner's bill is three times your own count. Their controller starts a new session at each access point, and adds the old bytes again.", arch: "Compare both counts for a test week before the first bill. Agree on what's right if they differ by more than 3 percent." }),
+  part("Four faults that you will meet", "The new path through the fields is ready. Now people fall into the mud, turn around, or stand before a locked gate at the end.",
+    fan("On WiFi, unhappy", "*Line is full", "Sticks too long", "Back and forth"),
+    tb("Customers say|Often it is|How you see it", "Full bars, nothing loads|The internet line of the WiFi is full, or DNS is dead|Line load, DNS answers. The radio is fine", "Bad at the exit of the mall|Phone holds on to a weak access point|Many phones under −80 dBm", "Always reconnecting|Limits too close, too many small cells|Logins for one phone in an hour", "Fast yesterday, slow today|Speed attribute missing in the Accept|Compare two Accepts") + p("When WiFi is bad, users turn it off, and often never on again. So one bad week costs you the take rate of a year."),
+    "A bad WiFi is worse than none. Watch the line behind it, not only the radio.", { fail: "The access points can do 5 Gbps together. Behind them is a line with 200 Mbps, ordered in the first year." }),
+  part("The offer on one page", "Nobody buys a second kitchen because of the oven. They buy it because on Saturday no guest has to wait any more.",
+    line(["Full cells", "*Places", "Proof"]),
+    p("If you offer offload, write these six lines:") + tb("Line|Example", "Need|12 malls, 31 cells over 80 percent on Saturday", "Way|Passpoint, SIM login, internet direct, voice over the ePDG", "Share that must join|69 percent, and how you'll reach it", "Alternative|New 4G layer: price and time beside it", "Proof|Cell load in the busy hour, before and after", "Not included|Phones without Passpoint, WiFi in cars") + p("And one sentence about the risk: phone makers decide what their phones do."),
+    "Full cells, needed share, alternative, proof. With these four you're honest and strong.", { arch: "Offer a test in two malls for eight weeks. If the cells don't get emptier, the customer stops and pays only the test. This sentence wins more trust than ten pages about standards." })
+] });
+Object.assign(FLOWS, {
+srvcc: { t: "A VoLTE call moves to 2G", s: "SRVCC: the phone leaves the 4G area in the middle of a sentence", n: ["Phone", "eNB", "MME", "MSC", "2G cell", "IMS"], st: [
+  [0, 1, "4G is weak", "radio", "The call is running. The phone reports: 4G is bad, this 2G cell is good."],
+  [1, 2, "Handover Required", "S1", "With the remark: SRVCC. At the start of the connection, the MME had told the eNB that it's possible.", "No STN-SR in the profile: the eNB never got the permission, and the call breaks."],
+  [2, 3, "PS to CS Request", "Sv", "Take over this voice. With the anchor's number (STN-SR) and the customer's number."],
+  [3, 4, "Channel, please", "A", "The MSC reserves a voice channel in the 2G cell.", "The 2G cell is full: the change is refused."],
+  [4, 3, "Channel ready", "A", "The place is reserved for this phone."],
+  [3, 5, "INVITE to STN-SR", "SIP", "The MSC calls the anchor: I take over the call of this customer.", "The IMS doesn't find the running call: the voice stays on the dead 4G side."],
+  [5, 5, "Voice turns", "in the IMS", "From now on the other person's voice goes to the MSC."],
+  [3, 2, "PS to CS Response", "Sv", "All is ready on our side."],
+  [2, 1, "Handover Command", "S1", "The phone may go."],
+  [1, 0, "Go to 2G", "radio", "On this channel, now.", "The order comes too late: the phone can't hear 4G any more."],
+  [0, 4, "I'm here", "2G radio", "The phone has changed. The gap was a fraction of a second."],
+  [4, 3, "Phone has arrived", "A", "The MSC now knows that the voice has reached its goal."],
+  [3, 2, "PS to CS Complete", "Sv", "The MME removes the voice lane in 4G. A return to 4G comes after the call."] ] },
+wifihand: { t: "A WiFi call goes out of the door", s: "From WiFi to 4G during a call. The login in 4G is left out", n: ["Phone", "ePDG", "MME", "HSS", "PGW", "PCRF"], st: [
+  [0, 1, "Voice over WiFi", "SWu", "The call runs over the WiFi at home."],
+  [0, 0, "WiFi gets weak", "in the phone", "Below its own limit, and 4G is good. The phone decides alone.", "The limit is too low: the voice breaks before 4G is ready."],
+  [0, 2, "Attach: handover", "NAS", "I bring a session with me: APN ims, request type handover."],
+  [2, 3, "ULR", "S6a", "Who is this, and what may this customer do?"],
+  [3, 2, "ULA + PGW name", "S6a", "The profile, and the PGW that the AAA had stored.", "No PGW is stored: the MME refuses the handover with cause 54."],
+  [2, 4, "Create Session", "S11, S5", "Over the SGW to the same PGW, marked as handover."],
+  [4, 5, "CCR-U: now 4G", "Gx", "Other access, same session and same address."],
+  [5, 4, "CCA-U + rules", "Gx", "The voice rule stays. In 4G it needs a lane with QCI 1."],
+  [4, 2, "Same address", "S5, S11", "The answer brings the old IP address back."],
+  [2, 0, "Lanes are ready", "NAS, radio", "The normal lane and the voice lane.", "The cell has no room for a voice lane: the call goes on without a guarantee, or ends."],
+  [2, 4, "Switch now", "S11, S5", "The radio is ready. PGW, please send the packets here."],
+  [4, 0, "Voice over 4G", "QCI 1", "Same address, so SIP and the other person notice nothing."],
+  [4, 1, "Close S2b", "S2b", "The old way isn't needed any more."],
+  [1, 0, "Close the tunnel", "IKEv2", "If the phone still hears the WiFi, it learns it here."] ] },
+offload: { t: "A SIM joins the operator's WiFi", s: "Trusted WiFi with S2a. One common order, small answers left out", n: ["Phone", "WiFi", "TWAG", "AAA", "HSS", "PGW", "PCRF"], st: [
+  [0, 1, "Who may log in?", "ANQP", "The phone asks before it connects."],
+  [1, 0, "Your operator", "ANQP", "The list shows the network of this SIM.", "The network isn't on the list: the phone doesn't even try, and the AAA sees nothing."],
+  [0, 1, "I'm this SIM", "EAP", "The first name can be the real IMSI. The radio isn't encrypted yet."],
+  [1, 3, "Login passed on", "RADIUS, STa", "RADIUS to the AAA proxy of the trusted WiFi (TWAP, often in one box with the TWAG), then STa to the operator's AAA."],
+  [3, 4, "MAR: keys?", "SWx", "The AAA needs a question for the SIM."],
+  [4, 3, "MAA", "SWx", "Random number, expected answer, keys."],
+  [3, 0, "Question", "EAP-AKA'", "Through the WiFi to the SIM. Here the AAA can also tell the phone: this WiFi counts as trusted."],
+  [0, 3, "Answer", "EAP-AKA'", "Calculated in the SIM."],
+  [3, 4, "SAR", "SWx", "This AAA serves the customer now."],
+  [4, 3, "SAA + profile", "SWx", "Which APN, which speed, is WiFi allowed?", "WiFi access is barred in the profile: the login ends here."],
+  [3, 1, "Accept + key", "STa, RADIUS", "The key for the radio is in it.", "The speed attribute is missing: the customer is in, but with a wrong speed."],
+  [0, 1, "4 small messages", "WiFi", "Both prove that they have the key. Now the radio is encrypted."],
+  [0, 2, "Address, please", "DHCP", "The phone behaves as in any WiFi."],
+  [2, 5, "Create Session", "S2a", "APN for internet, RAT type WLAN. Many networks do this already right after the login."],
+  [5, 6, "CCR-I", "Gx", "A new session, over WiFi."],
+  [6, 5, "CCA-I + rules", "Gx", "With rules for WiFi, for example a higher speed.", "The PCRF has no rule for WLAN: standard rule, or a refusal."],
+  [5, 2, "Address", "S2a", "From the pool of the PGW, as in 4G."],
+  [2, 0, "Your address", "DHCP", "Now the phone is in the internet, and its data go through the PGW."] ] },
+steer: { t: "A video meeting on two ways", s: "ATSSS: one session over 5G and WiFi. The phone is registered in 5G", n: ["Phone", "AMF", "SMF", "PCF", "N3IWF", "UPF"], st: [
+  [0, 1, "MA session, please", "NAS over 5G", "I'd like a session that can use two ways."],
+  [1, 2, "Create it", "N11", "With the remark: multi-access."],
+  [2, 3, "Which rules?", "N7", "May this customer do it, and how?"],
+  [3, 2, "Smallest delay", "N7", "The rule: always take the faster way.", "The plan doesn't allow it: the network can refuse, and the phone must ask again for a normal session."],
+  [2, 5, "How to split", "N4", "The UPF gets the rule for the way down."],
+  [2, 0, "Accept + rules", "NAS", "The phone gets the rule for the way up, and an address for measuring."],
+  [0, 5, "Data over 5G", "N3", "The meeting begins. So far there's only one way."],
+  [0, 4, "Tunnel over WiFi", "NWu", "The phone finds a WiFi and logs in through it, to the same AMF.", "The WiFi blocks UDP 500 and 4500: it stays with 5G only."],
+  [0, 1, "Same session, WiFi", "NAS over NWu", "Please add this way to my session."],
+  [2, 5, "Add the WiFi way", "N4", "One session, now with two tunnels."],
+  [0, 5, "Which is faster?", "PMF", "Phone and UPF measure both ways."],
+  [0, 5, "Data over WiFi", "NWu, N3", "It's faster at the moment. The address is the same."],
+  [0, 0, "WiFi gets bad", "in the phone", "The user goes to the lift."],
+  [0, 5, "WiFi is gone", "PMF over 5G", "So that the UPF doesn't send anything there any more.", "This message is missing: the packets for the phone go into an empty room for some seconds."],
+  [0, 5, "Back to 5G", "N3", "Same address, and the meeting goes on."] ] }
+});
+Object.assign(NEED, {
+srvcc: ["This is the start: the phone reports its signal.", "The eNB asks only after the phone's report.", "The MME must first hear from the eNB.", "The MSC reserves only after the MME's request.", "The 2G cell answers only a request.", "The MSC calls the anchor only when it has a channel.", "The IMS turns the voice only after the INVITE.", "The MSC says ready only when it has a channel.", "The MME gives the order only when the MSC is ready.", "The eNB passes on only what the MME orders.", "The phone changes only after the order.", "The 2G cell reports only a phone that has arrived.", "It's complete only when the phone has arrived."],
+wifihand: ["This is the start: a call over WiFi.", "The WiFi must be there before it gets weak.", "The phone goes to 4G only after its own decision.", "The MME asks only when somebody attaches.", "The HSS answers only a question.", "The MME needs the PGW's name first.", "The PGW reports only after the new request.", "The PCRF answers only a report.", "The PGW answers the MME when it has the rules.", "The MME needs the address and the lanes from the PGW first.", "The switch comes only when the radio is ready.", "Voice comes over 4G only after the switch.", "The old way is closed only after the switch.", "The ePDG closes the tunnel only after the PGW's order."],
+offload: ["This is the start: the phone reads the sign.", "The WiFi answers only a question.", "The phone logs in only when the list fits.", "The WiFi passes on only what it gets.", "The AAA asks only after the login has begun.", "The HSS answers only a question.", "The AAA needs the keys before it can ask the SIM.", "The SIM answers only a question.", "The AAA reports only after the right answer.", "The HSS sends the profile only after the report.", "The AAA must see the profile first.", "Both need the key from the Accept first.", "The phone asks for an address only on a ready radio.", "In this order, the phone's DHCP request wakes the TWAG. The standard also allows, and prefers, opening the session right after the login, before DHCP.", "The PGW asks only for a new session.", "The PCRF answers only a request.", "The PGW needs the rules first.", "The TWAG needs the address from the PGW first."],
+steer: ["This is the start: the phone asks for a session.", "The AMF passes on only what it gets.", "The SMF asks only for a new session.", "The PCF answers only a question.", "The SMF needs the rule before it can tell the UPF.", "The SMF accepts only after the UPF is ready.", "Data flow only after the accept.", "Here the phone finds a WiFi only when the meeting has begun.", "The phone needs the tunnel first.", "The SMF adds the way only after the phone's wish.", "Measuring needs two ways.", "The faster way is known only after measuring.", "The WiFi must be in use before it gets bad.", "The phone reports the loss only after it.", "The return comes only after the loss."]
+});
+Object.assign(EITHER, { srvcc: [[5, 7], [6, 7], [5, 8], [6, 8], [5, 9], [6, 9]], wifihand: [[11, 12], [11, 13]], steer: [[13, 14]] });
+QUIZ.push([
+  ["Which SDP line helps the PCRF to choose the speed of the voice lane?", "b=AS", "a=sendrecv", "o=", "t=0 0", "It says how much bandwidth the voice needs. The codec line helps too."],
+  ["Why is ROHC so useful for voice?", "The headers are larger than the voice", "It encrypts the voice between phone and tower", "It mixes two calls into one", "It makes the codec better", "60 bytes of headers for about 33 bytes of voice."],
+  ["Where does the MME get the STN-SR from?", "From the HSS", "From the phone", "From the PCRF", "From the MSC", "It's part of the profile. If it's missing, SRVCC isn't possible."],
+  ["Calls work, but the phone can't change its call forwarding. Where do you look?", "At Ut and its way to the TAS", "At the voice lane and the PCRF rule for it", "At the 2G neighbours", "At the codec", "Settings don't travel over SIP."],
+  ["90 percent of phones can do VoLTE, 35 percent use it. What do you do first?", "Count the phones at each step up to the registration", "Buy more capacity for the TAS and for all three CSCFs", "Lower the price of voice", "Change the codec to EVS", "Phone settings, network, profile, registration: one step loses the most."],
+  ["Which customers are found last before a 3G switch-off?", "Machines such as lifts and alarms", "Users of new phones", "Customers with VoWiFi in glass buildings", "Customers with large data plans", "They never complain, until somebody needs them."]
+], [
+  ["Why must the name of the ePDG be in the public DNS?", "The phone asks from any foreign WiFi", "The HSS and the MME have no DNS of their own", "The PGW needs it for charging", "The SIM can't store names", "It isn't inside the operator's network when it asks."],
+  ["A phone gets Notify 9002 from the ePDG. What do you check?", "The APN in the customer's profile", "The certificate of the ePDG", "The signal of the WiFi", "The NAT table and the ports of the home router", "9002 means: no subscription for this APN."],
+  ["What does the NAT keepalive do?", "It keeps the way open in the home router", "It renews the keys", "It checks the balance", "It measures the voice quality of the tunnel", "The router forgets quiet connections."],
+  ["A phone changes six times between WiFi and 4G in one call. What's wrong?", "The limits are too close together", "The PGW has too few addresses in its pool", "The TAS is overloaded", "The SIM has no ISIM", "A gap between join and leave stops it."],
+  ["Which number is most important for the size of an ePDG?", "Packets a second with small packets", "Gigabytes a month", "The number of access points", "The average length of the calls in the evening", "Voice is little data in very many packets. Tunnels and logins count too."],
+  ["How should the network treat the location that a phone sends over WiFi?", "As a claim that may be wrong", "As a proof for the police", "As the price zone, always", "As the address in the contract", "The phone can be mistaken, or can be made to lie."]
+], [
+  ["Which cells profit most from WiFi offload?", "Full cells where people stay", "Cells along a motorway", "All cells, equally", "Cells with few customers", "People must stand still, at the full hour."],
+  ["The way with direct internet: what does the customer lose?", "The same IP address when changing to 4G", "The login with the SIM, so that a password is needed", "Encryption on the radio", "The WiFi speed", "There's no common anchor in the core."],
+  ["Who decides if a WiFi counts as trusted?", "The home operator", "The owner of the WiFi", "The phone maker", "The user", "The phone learns it from the AAA or from its settings."],
+  ["A partner's WiFi is on, no phone joins, and the AAA shows no rejects. What do you suspect?", "Our network isn't in the ANQP list", "The HSS is slow", "The keys are wrong", "The OCS has no price for it", "The phones never tried."],
+  ["With S2a, how does the OCS know that the data came over WiFi?", "From the RAT type", "From the Call-ID", "From the IMEI", "From the name of the access point only", "In 3GPP-RAT-Type, 3 is WLAN."],
+  ["Why is the first EAP-AKA login a risk for privacy?", "The IMSI can be read nearby", "The voice isn't encrypted", "The SIM key is sent", "The password is short", "Pseudonyms help later, encryption of the IMSI from the start."]
+], [
+  ["A mall needs 333 Mbps, the cells manage 150. 40 percent join the WiFi. Is it enough?", "No, 200 Mbps are left", "Yes, 133 Mbps are left", "Yes, WiFi takes all peaks", "No, 300 Mbps are left", "333 minus 133. At least 55 percent must join."],
+  ["The AAA reports 95 percent success. Why can offload still fail?", "Most phones may never reach the AAA", "The AAA counts only voice", "RADIUS has no success code", "95 percent is below the value in the standard", "Look at the steps before the login too."],
+  ["What does PMF do in ATSSS?", "It measures both ways and reports a lost one", "It bills both ways", "It encrypts the WiFi", "It chooses which of the two gateways gives the address", "Phone and UPF use it together."],
+  ["Which attribute gives a partner a stable user name without the IMSI?", "Chargeable-User-Identity", "Framed-IP-Address", "Session-Timeout", "NAS-Port", "With it, bill and count can be compared."],
+  ["Full WiFi signal, but nothing loads. What do you check first?", "The line and DNS behind the access points", "The SIM", "The STN-SR in the profile of the customer in the HSS", "The number of beacons", "The radio is only the first part of the way."],
+  ["Which proof shows that offload has worked?", "Lower load in the full cells at the busy hour", "Many terabytes over WiFi, with a new record each month", "Many access points", "Many downloads of the app", "Data over WiFi may never have been in your cells."]
+]);
+TRACES.push(
+{ g: "VoLTE, WiFi calling and offload", t: "Every call ends at the city limit", les: 48, say: "A few customers lose each call when they drive out of the 4G area. Others beside them in the same car, with the same phone model, keep talking on 2G.", key: 1, tr: [
+  ["17:20:01", "MME", "HSS", "ULR", "Customer …4417 attaches", "The usual question at the attach."],
+  ["17:20:01", "HSS", "MME", "ULA", "Success. APN internet, APN ims, no STN-SR", ""],
+  ["17:20:02", "MME", "eNB", "Initial Context Setup", "SRVCC operation possible: not sent", "The eNB doesn't get the permission. But why? The phone, the MME or the profile can be the reason. Look one line higher."],
+  ["17:48:10", "Phone", "eNB", "Measurement report", "4G: -121 dBm, 2G neighbour: -76 dBm", "A good 2G cell is there. The eNB may not use it for this call."],
+  ["17:48:16", "eNB", "MME", "UE Context Release Request", "Radio connection with UE lost", "Six seconds later 4G is gone, and the call with it."]],
+  why: "The customer's profile in the HSS has no STN-SR. So the MME doesn't allow SRVCC, and the eNB never starts the change to 2G.",
+  q: ["The STN-SR is missing in the profile", "The 2G cell at the city limit is overloaded", "The voice codec isn't known in 2G"],
+  fix: "Add the STN-SR to the profile of these customers and compare all profiles: often one old batch of SIM cards or one tariff is affected. Then the phone must attach again, or the HSS sends the change with IDR.",
+  code: "Calls drop at the edge only for some customers: compare two profiles before you look at the radio." },
+{ t: "WiFi calling works everywhere, but not in the office", les: 49, say: "At home, in the café and in the hotel it works. In the office of one company, no phone gets WiFi calling. The IT says: UDP 500 and 4500 are open.", key: 3, tr: [
+  ["09:00:00.0", "Phone", "ePDG", "IKE_SA_INIT", "UDP 500, 420 bytes", "The first message goes through. So the IT is right about the port."],
+  ["09:00:00.1", "ePDG", "Phone", "IKE_SA_INIT", "NAT found, go on with UDP 4500", "Also fine. Both have keys now."],
+  ["09:00:00.3", "ePDG", "Phone", "IKE_AUTH", "With certificate chain, 2,900 bytes in 2 IP pieces", "The answer is too large for one packet. That's allowed, but watch what happens to the pieces."],
+  ["09:00:00.3", "Firewall", "Log", "1 packet dropped", "IP fragment, not allowed by policy", ""],
+  ["09:00:02.3", "Phone", "ePDG", "IKE_AUTH", "Same message again, 4 times", "The phone never gets the complete answer. It asks again until it gives up."]],
+  why: "The firewall drops IP fragments. The ePDG's answer with the certificates is too large for one packet, so it never arrives complete.",
+  q: ["The firewall drops the second piece of a large answer", "The certificate of the ePDG has expired since the last change", "The company's WiFi has too little signal"],
+  fix: "On the ePDG, turn on IKEv2 fragmentation (RFC 7383): then IKE itself cuts the message into small packets, if the phone supports it. A shorter certificate chain helps too. Or the company allows fragments for this address.",
+  code: "Small messages pass, large ones don't: think of fragments and MTU." },
+{ t: "Free WiFi for ten thousand rupees", les: 50, say: "The new plan says: data on our WiFi is free. After one weekend, prepaid customers complain that their balance is gone.", key: 3, tr: [
+  ["14:00:01", "AAA", "TWAG", "Diameter success", "APN internet, trusted access", "The login worked as planned. Strictly, STa ends in the TWAP, here in the same box."],
+  ["14:00:02", "TWAG", "PGW", "Create Session Request", "S2a, RAT type: WLAN", "The WiFi tells correctly what it is."],
+  ["14:00:02", "PGW", "OCS", "CCR-I", "Rating-Group 10, 3GPP-RAT-Type: 3", "3 is WLAN. So the OCS has been told too."],
+  ["14:00:02", "OCS", "Log", "Price search", "RAT 6: plan price. RAT 3: no entry, standard price used", ""],
+  ["14:00:02", "OCS", "PGW", "CCA-I", "2001, 10 MB granted", "For the PGW all is fine. The price isn't visible here."]],
+  why: "The OCS has no price for RAT type 3, WLAN. It doesn't refuse, but takes the standard price without a plan, the most expensive one.",
+  q: ["The OCS has no price for WLAN", "The PGW sends a wrong RAT type", "The customers were on 4G and not on WiFi"],
+  fix: "Add a free price for WLAN in the OCS and give the money back. Also change the standard: if no price is found, raise an alarm and don't charge silently. Test each new plan with each access: 4G, 5G, WiFi, roaming.",
+  code: "Technically all green and the bill is wrong: look for the case without an entry, and for the standard price." },
+{ t: "Four hundred access points, no visitors", les: 51, say: "A mall partner has switched on its WiFi for our customers. After a week, not one phone has joined. The AAA shows no error.", key: 2, also: 3, tr: [
+  ["11:00:00", "WiFi", "All phones", "Beacon", "Passpoint: yes, internet: yes, -58 dBm", "Good signal, and the phone sees that it may ask."],
+  ["11:00:01", "Phone", "WiFi", "ANQP query", "Which networks and realms?", "The phone with our SIM, 001-01, asks before it connects."],
+  ["11:00:01", "WiFi", "Phone", "ANQP response", "3GPP networks: 001-02, 001-03. Realms: hotel.example", ""],
+  ["11:00:01", "Phone", "Log", "No matching provider", "Stay on 4G", "The phone's decision. It shows the same fault from the other side."],
+  ["11:59:59", "AAA", "Report", "Logins from this partner", "Accepted 0, rejected 0", "No rejects. So nobody was refused: nobody knocked."]],
+  why: "The partner's WiFi doesn't announce our network. Our phones see no fitting name and never try to log in.",
+  q: ["Our network is missing in the WiFi's list", "Our AAA refuses the partner's requests", "The signal in the mall is too weak"],
+  fix: "The partner adds our network code, 001-01, and our realm with EAP-AKA to the ANQP settings. Then test with three phone models on site before the start, and set an alarm for zero logins.",
+  code: "No joins and no rejects: the fault is before the AAA. Read the sign at the door." }
+);
+WORDS.push(...`ROHC|Packs the headers of voice packets small on the radio.
+TTI bundling|The phone sends an uplink packet in four subframes in a row (4 ms), to reach further.
+STN-SR|Number of the call anchor. Without it in the profile there's no SRVCC.
+Sv|Interface between MME and MSC for SRVCC.
+ATCF / ATGW|Anchor for signalling and voice in eSRVCC, near the phone.
+Ut / XCAP|The way for call settings such as forwarding.
+MMTel|The standard set of voice services in the TAS.
+T-ADS|Question to the HSS: does voice over 4G work where the phone is now?
+IKE_SA_INIT / IKE_AUTH|The two kinds of messages that build an IPsec tunnel.
+NAT keepalive|One small byte that keeps the way open in a home router.
+DPD|Dead peer detection: is the other side of the tunnel still there?
+SWu|IPsec tunnel between phone and ePDG.
+Offload|Data that would load a mobile cell goes over WiFi.
+Local breakout|WiFi data goes straight to the internet, not through the mobile core.
+S2a|GTP between trusted WiFi gateway and PGW.
+S2b|GTP between ePDG and PGW.
+STa|Diameter between trusted WiFi and the AAA.
+ANQP|The phone asks a WiFi about its partners before it connects.
+ANDSF|Server with rules for choosing WiFi. Rarely used.
+TNGF|5G gateway for trusted WiFi.
+PMF|Measures both ways in ATSSS and reports a lost one.
+Take rate|Share of people who really use an offer.
+Chargeable-User-Identity|User name for billing between partners, without the IMSI. Stable for example for one billing period.
+Operator-Name|RADIUS attribute that names the owner of the WiFi.`.split("\n").map(l => l.split("|")));
 // Weeks with room for the new lessons
-[[15, 32], [16, 33], [17, 34], [18, 35], [9, 36], [19, 37], [20, 38], [21, 39], [26, 40], [27, 41], [24, 42], [25, 43], [22, 44], [23, 45], [28, 46]].forEach(([w, l]) => PLAN[w - 1][1].push("l" + l, "t" + (l + 4)));
-PLAN[28][1].push("l47"); PLAN[32][1].push("t51");
+[[15, 32], [16, 33], [17, 34], [18, 35], [9, 36], [19, 37], [20, 38], [21, 39], [24, 42], [25, 43], [22, 44], [23, 45], [28, 46], [26, 48], [27, 49], [13, 50]].forEach(([w, l]) => PLAN[w - 1][1].push("l" + l, "t" + (l + 4)));
+PLAN[28][1].push("l47"); PLAN[32][1].push("t51"); PLAN[0][1].push("l28", "t32"); PLAN[1][1].push("l31", "t35"); PLAN[6][1].push("l26", "t30"); PLAN[3][1].push("l41"); PLAN[4][1].push("t45"); PLAN[9][1].push("l40"); PLAN[11][1].push("t44"); PLAN[31][1].push("l51"); PLAN[35][1].push("t55");
 }
 
 // Calculators for lessons 32 to 43. A 7th value in an input means: 0 is allowed. A result may be a word in place of a number
@@ -5028,16 +5302,40 @@ DESK.push(
   later: { t: "300 customers order 2 Gbps. Eleven of them live at the end of a weak line", by: 1, r: ["The eleven wait one week longer, because the line is repaired first. Then all 300 are online.", "The 289 are happy. The eleven wait two months for a cabinet, and four of them cancel.", "Eleven streets lose their internet on the day of the change, also the customers who ordered nothing."] },
   ask: ["Joseph asks: the competitor has 2 Gbps everywhere. Do you want me to look small?", "No. From next month you can print 2 Gbps too, for the whole town, because we can switch on most ports within days after an order. Only on 40 weak ports we repair the line first, which takes a week longer. You only don't pay for 375 ports today when perhaps 200 will be used in the first year. Your evening traffic is 4 percent of a port, so nobody is slow because of GPON. I'd use the difference for the 14,400 homes that have our fibre at the door and don't buy yet. That hurts the competitor more than a bigger number.", ["I gave the CEO the poster", "I showed with one number that it isn't urgent", "I turned the saving into an attack", "I promised only what we can deliver in time"]] }
 );
+DESK.push(
+{ g: "Voice over WiFi and offload", t: "Calls from the cellar, in eight weeks", who: "Leela, product head of a mobile operator", les: 49,
+  brief: "Our customers complain about calls indoors. Start WiFi calling for all 40 lakh customers in eight weeks. Marketing has booked the posters.",
+  facts: ["40 lakh customers, VoLTE for 60 percent of them", "IMS and AAA are there, no ePDG yet", "4G is good outdoors, weak in cellars and new glass buildings", "12 phone models make up half of all phones", "The country's rules ask for a location in emergency calls"],
+  d: [
+    ["How do you start?", [["Own staff first, then two cities, then all", 2, "Three waves show faults while they're small. The posters can hang in two cities."], ["For all, but only with the 12 most used models", 1, "Fewer surprises with phones. But an ePDG fault hits everybody at once."], ["For all customers on the day of the posters", 0, "The ePDG, the AAA and the help desk learn at the same moment, with 40 lakh teachers."]]],
+    ["Which setting do the phones get?", [["Mobile preferred, WiFi when 4G is weak", 2, "It helps in the cellar and leaves good calls alone. Few changes in the middle of a call."], ["WiFi preferred, with strict limits", 1, "Works well at home. But each bad café WiFi becomes your fault."], ["WiFi preferred, whenever a WiFi is connected", 0, "Strong signal and a dead line: customers lose calls that worked before."]]],
+    ["How do you choose the size of the ePDG?", [["Tunnels, small packets a second, logins after a failure", 2, "These are the three limits that are reached first. Test them with 160 bytes."], ["Two boxes with 10 Gbps, each for all", 1, "Two is right, and the gigabits are plenty. But nobody asked about small packets and logins."], ["By the monthly voice minutes", 0, "Minutes say nothing about the evening when all tunnels are built again."]]],
+    ["What about emergency calls?", [["Mobile first, WiFi only without any signal, agreed with the authority", 2, "The mobile network knows the place better. And you have the agreement on paper before the start."], ["Always mobile, never over WiFi", 1, "Clear and simple. But in the cellar without a signal, nobody can call for help. Ask if the rules allow it."], ["As a normal call over WiFi", 0, "It may reach the wrong centre, without a place. This isn't a risk that you can take."]]]
+  ],
+  later: { t: "A software fault: all ePDG tunnels are lost at 8 pm", by: 2, r: ["The AAA gets a wave, but it was in the plan: a limit lets the phones in over ten minutes.", "The second box takes over the traffic, but the logins are too many. WiFi calling is back at 9 pm.", "The AAA breaks down under the logins, and then normal WiFi customers can't log in either."] },
+  ask: ["Leela asks: the competitor started for everyone in one day. Why do we need three waves?", "Because our customers call from the cellar, and there they have no second way. If something fails for 40 lakh people, it's in the newspaper. If it fails for two cities, it's in our report. The start stays in eight weeks: staff in week five, two cities in week seven with your posters, all others four weeks later. I'll show you three numbers each Monday: how many are registered on WiFi, how many calls work, and how many break when people leave the house.", ["I kept the date that matters to Leela", "I named the difference in risk with a picture", "I offered numbers for each week", "I said clearly what comes later"]] },
+{ t: "WiFi in 300 stations", who: "Imran, network director of a mobile operator", les: 51,
+  brief: "Our 4G is full. Build WiFi in all 300 metro and railway stations, and send everything through our PGW, so that we control it.",
+  facts: ["300 stations, but 28 of them have cells over 80 percent", "People stay 6 minutes on average, in the 28 large ones 14 minutes", "7 of 10 phones support Passpoint, 4 of 10 have our settings", "The PGW is at 75 percent in the busy hour", "New 4G spectrum will be free in 18 months"],
+  d: [
+    ["Where do you build?", [["In the 28 full stations, first in six", 2, "There the cells are full and people stay long enough. Six show if the plan is right."], ["In the 28 full stations, all at once", 1, "The right places. But if the phones don't join, you learn it 28 times."], ["In all 300, for a common brand", 0, "In 272 stations no cell gets better, but each one needs lines, power and repair."]]],
+    ["Which way does the data take?", [["Internet direct, voice over the ePDG", 2, "The PGW is nearly full. Videos don't need it, voice does."], ["All over S2a to the PGW, after an extension", 1, "Then rules and prices are the same as in 4G. But you pay for the PGW to carry videos."], ["All over the ePDG, because it's the safest", 0, "Each video is encrypted twice, the ePDG becomes the new full cell."]]],
+    ["How do the phones get in?", [["SIM login with Passpoint, settings sent before the start", 2, "Nobody has to type. And with the settings, 7 of 10 can join and not only 4."], ["SIM login with Passpoint, with the settings there today", 1, "It works at once, for 4 of 10. That won't be enough to empty a cell."], ["A portal with number and code", 0, "The train comes in six minutes. Nobody types a code for that."]]],
+    ["How do you show that it helps?", [["Load of the full cells in the busy hour, before and after", 2, "That was the need. All else is only a sign that people use the WiFi."], ["Share of phones that join, each week", 1, "Very useful to become better. But it doesn't prove that the cell is emptier."], ["Terabytes over WiFi", 0, "A big number for the board. The cell can still be full."]]]
+  ],
+  later: { t: "A festival: twice as many people in the stations", by: 1, r: ["WiFi carries the videos on its own lines. The PGW has its usual evening.", "It works, but the PGW reaches 95 percent. The team stays awake all night.", "The ePDG fails at 7 pm. The videos stop, and WiFi calling for the whole country with them."] },
+  ask: ["Imran asks: in 18 months we have new spectrum. Why should I build WiFi at all?", "Perhaps you shouldn't, except in the 28 stations that can't wait for 18 months. I'd start with six. If the cells there fall below 70 percent on Friday evening, we build the other 22. If not, we stop, and you've paid for six and not for 300. Later the new spectrum gives you room outdoors, and WiFi stays useful deep underground, where a new frequency alone doesn't solve it. I'll put both prices side by side, so that you can decide with numbers.", ["I took the question seriously and didn't defend WiFi at any price", "I gave a clear point to stop", "I named the number that decides", "I put the alternative beside it"]] }
+);
 // Weeks with room for these cases
-[[32, 13], [34, 14], [30, 15], [33, 16], [36, 17], [31, 18]].forEach(([w, n]) => PLAN[w - 1][1].push("c" + n));
+[[23, 13], [34, 14], [21, 15], [33, 16], [16, 17], [31, 18], [30, 19], [36, 20]].forEach(([w, n]) => PLAN[w - 1][1].push("c" + n));
 
 // Skill map: every lesson belongs to one topic
 const SKILL = [
   { t: "4G core and policy", s: "Attach, bearers, Gx, Gy, Rx, security, radio", les: [1, 2, 3, 28, 29, 30, 31] },
   { t: "5G core", s: "SBA, registration, sessions, slices, every node", les: [5, 6, 7, 8, 19, 20, 21] },
   { t: "5G in depth", s: "Moving, roaming, messages, QoS, keys, radio", les: [22, 23, 24, 25, 26, 27] },
-  { t: "Voice", s: "IMS, VoLTE, WiFi calling, voice quality", les: [44, 45, 46, 47] },
-  { t: "WiFi and fibre", s: "RADIUS, BNG, guest login, WiFi 7, PON, IPTV", les: [4, 40, 41, 42, 43] },
+  { t: "Voice", s: "IMS, VoLTE, WiFi calling, voice quality", les: [44, 45, 46, 47, 48, 49] },
+  { t: "WiFi, fibre and offload", s: "RADIUS, guest login, WiFi 7, offload, PON, IPTV", les: [4, 40, 41, 42, 43, 50, 51] },
   { t: "Charging and BSS", s: "OCS, billing, orders, partners", les: [9, 10, 11, 12] },
   { t: "OSS and automation", s: "Inventory, alarms, from complaint to cause", les: [13, 14, 15] },
   { t: "IP and transport", s: "IPv6, CGNAT, BGP, MPLS, SD-WAN, backhaul", les: [32, 33, 34, 35] },
