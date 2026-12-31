@@ -26,7 +26,7 @@ header b{font:700 22px/1 Bahnschrift,"Avenir Next Condensed","Arial Narrow",sans
 .row{display:flex;gap:14px;align-items:center;justify-content:space-between;background:var(--bg);margin-bottom:8px;padding:16px;text-decoration:none;color:var(--ink);min-height:64px}
 .row strong{display:block;font-size:18px;line-height:1.3}.row em{font-style:normal;font-weight:700;flex:none;color:var(--link);font-size:15px}
 button,.btn{font:600 16px/1.35 "Segoe UI",system-ui,sans-serif;min-height:48px;padding:11px 18px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
-button:disabled{cursor:default;opacity:.45}.opts button:disabled{opacity:1}
+button:disabled{cursor:default;opacity:.45}.opts button:disabled{opacity:1}.mg{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mg button{padding:10px 12px;min-height:58px;font-size:16px;overflow-wrap:anywhere}.mg [aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}#mw{min-height:112px}#mw p{margin:8px 0}
 .main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 :focus-visible{outline:3px solid var(--link);outline-offset:2px}
 .nav{display:flex;gap:10px;margin-top:20px}.nav>*{flex:1}
@@ -65,7 +65,7 @@ dt{font-weight:700;border-top:1px solid var(--line);padding-top:11px}dd{margin:2
 <script src="content.js"></script>
 <script>
 const $ = s => document.querySelector(s), app = $("#app"), KEY = "telecom-path";
-const KINDS = ["read", "quiz", "flows", "broke", "lab", "step", "desk", "trace", "say", "day", "node"];
+const KINDS = ["read", "quiz", "flows", "broke", "lab", "step", "desk", "trace", "say", "day", "node", "match"];
 // Every saved item is [value 0 or 1, time of change], so the newest change wins between devices.
 const okItem = (k, x) => { const [c, i] = String(k).split("/"); return KINDS.includes(c) && /^[a-z0-9-]{1,12}$/.test(i || "") && Array.isArray(x) && (x[0] === 0 || x[0] === 1) && Number.isFinite(x[1]); };
 const S = {}, T = {}; for (const k of KINDS) S[k] = {};
@@ -118,7 +118,7 @@ async function syncNow() {
   if (!sc) return;
   halt = [401, 403, 404, "public", "bad"].includes(err);
   syncUI(err ? SYNCMSG[err] || "Can't reach GitHub right now. Your progress is safe on this device and will sync when you're back online." : "");
-  if (got && /^#?(today|learn|nodes|flows|build|break|desk|trace|practice|path|lab)?$/.test(location.hash)) go(true); // never redraw in the middle of a lesson, flow or quiz
+  if (got && /^#?(today|learn|nodes|match|flows|build|break|desk|trace|practice|path|lab)?$/.test(location.hash)) go(true); // never redraw in the middle of a lesson, flow or quiz
   if (again) dirty(); return err;
 }
 async function turnOn(k) {
@@ -224,8 +224,21 @@ function dayPlan(today) { // built after the idea, so that it can use it
   return out; }
 // Node expert: an advanced page per node, with questions that the learner marks
 const mastered = x => x.ask.filter((_, i) => S.node[x.k + "-" + (i + 1)] === 1).length, nodeRow = () => row("nodes", "Node expert", NODES.reduce((a, x) => a + mastered(x), 0) + " of " + NODES.reduce((a, x) => a + x.ask.length, 0) + " expert questions answered well", "Open");
+// Match game: join each 4G name with its nearest 5G one
+const matchRow = () => row("match", "4G to 5G match", MATCH.filter((_, i) => S.match[i + 1] === 1).length + " of " + MATCH.length + " rounds without a mistake", "Play");
 const V = {
-  nodes() { return `<div class="pad"><h1 tabindex="-1">Node expert</h1><p class="mute">One advanced page for each node. For 5G, read lessons 19 and 20 first. For 4G, lessons 1 to 4.</p></div>` + NODES.map(x => (x.g ? `<h2 class="grp">${x.g}</h2>` : "") + row("n-" + x.k, x.t, x.s + ". " + mastered(x) + " of " + x.ask.length + " questions", mastered(x) === x.ask.length ? "Again" : "Open")).join(""); },
+  match() { return `<div class="pad"><h1 tabindex="-1">4G to 5G match</h1><p class="mute">Join each 4G name with its nearest 5G one. Nearest doesn't always mean equal, so read the line that appears.</p></div>` + MATCH.map((r, i) => row("m-" + (i + 1), r[0], r[1] + "." + (S.match[i + 1] === 1 ? " Done without a mistake." : S.match[i + 1] === 0 ? " Finished with mistakes." : ""), i + 1 in S.match ? "Again" : "Play")).join(""); },
+  m(n) { const r = MATCH[n - 1]; if (!r) return V.match(); const P = r[2]; let pick = -1, left = P.length, miss = 0;
+    const btn = (s, i) => '<button data-' + s + '="' + i + '"' + (s === "a" ? ' aria-pressed="false"' : "") + ">" + P[i][s === "a" ? 0 : 1] + "</button>", col = s => mixed(P.map((_, i) => i)).map(i => btn(s, i)).join("");
+    setTimeout(() => { if (!$("#mw") || location.hash !== "#m-" + n) return; const A = [...app.querySelectorAll("[data-a]")], B = [...app.querySelectorAll("[data-b]")], say = t => $("#mw").innerHTML = t;
+      A.forEach(x => x.onclick = () => { pick = +x.dataset.a; A.forEach(y => y.setAttribute("aria-pressed", y === x)); B.forEach(y => y.classList.remove("wrong")); });
+      B.forEach(x => x.onclick = () => { if (pick < 0) return say("<p>Tap a 4G name on the left first.</p>"); const i = +x.dataset.b, a = A.find(y => +y.dataset.a === pick);
+        if (i !== pick) { miss++; B.forEach(y => y.classList.toggle("wrong", y === x)); return say("<p><b>Not " + P[i][1] + ".</b> Think about the job of " + P[pick][0] + " and try again.</p>"); }
+        for (const y of [a, x]) { y.disabled = true; y.className = "right"; } a.setAttribute("aria-pressed", "false"); B.forEach(y => y.classList.remove("wrong")); pick = -1; left--; say('<p><b>' + P[i][0] + " → " + P[i][1] + ".</b> " + P[i][2] + "</p>");
+        if (left) return A.find(y => !y.disabled).focus({ preventScroll: true });
+        put("match", n, miss ? 0 : 1); $("#me").innerHTML = '<h2 tabindex="-1">' + (miss ? "Finished, with " + miss + (miss === 1 ? " mistake" : " mistakes") : "All right, without a mistake") + "</h2><ul>" + P.map(p => "<li><b>" + p[0] + " → " + p[1] + ".</b> " + p[2] + "</li>").join("") + '</ul><div class="nav"><button id="ma">Play again</button><a class="btn main" href="#' + (MATCH[n] ? "m-" + (+n + 1) : "match") + '">' + (MATCH[n] ? "Next round" : "All rounds") + "</a></div>"; $("#ma").onclick = () => go(true); $("#me h2").focus({ preventScroll: true }); $("#me").scrollIntoView({ block: "nearest" }); }); });
+    return `<div class="card"><a class="back" href="#match">Back to all rounds</a><h1 tabindex="-1">${r[0]}</h1><div id="mw" aria-live="polite"><p>Tap a 4G name, then its 5G partner.</p></div><div class="mg"><div class="opts"><b>4G</b>${col("a")}</div><div class="opts"><b>5G</b>${col("b")}</div></div><div id="me"></div></div>`; },
+  nodes() { return `<div class="pad"><h1 tabindex="-1">Node expert</h1><p class="mute">One advanced page for each node. For 5G, read lessons 19 and 20 first. For the others, lessons 1 to 4.</p></div>` + NODES.map(x => (x.g ? `<h2 class="grp">${x.g}</h2>` : "") + row("n-" + x.k, x.t, x.s + ". " + mastered(x) + " of " + x.ask.length + " questions", mastered(x) === x.ask.length ? "Again" : "Open")).join(""); },
   n(k) { const at = NODES.findIndex(x => x.k === k), x = NODES[at], nx = NODES[at + 1]; if (!x) return V.nodes(); const ul = a => "<ul>" + a.map(t => "<li>" + t + "</li>").join("") + "</ul>";
     const ask = i => { const box = $("#a" + i), id = k + "-" + (i + 1), v = S.node[id]; box.innerHTML = '<p class="mute">' + (v === 1 ? "You answered this well." : v === 0 ? "You missed something last time." : "Say your answer aloud first.") + '</p><button class="show">Show a good answer</button>';
       box.querySelector(".show").onclick = () => { box.innerHTML = "<p>" + x.ask[i][1] + '</p><div class="nav"><button data-v="0">I missed something</button><button class="main" data-v="1">I had it</button></div>'; box.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { put("node", id, +b.dataset.v); ask(i); box.querySelector(".show").focus({ preventScroll: true }); }); box.querySelector("[data-v]").focus({ preventScroll: true }); }; };
@@ -302,7 +315,7 @@ const V = {
     setTimeout(() => app.querySelectorAll("[data-p]").forEach(x => x.onclick = () => { const ok = x.dataset.p === b[2]; put("broke", i - 1, ok ? 1 : 0); app.querySelectorAll("[data-p]").forEach(y => { y.disabled = true; if (y.dataset.p === b[2]) y.className = "right"; else if (y === x) y.className = "wrong"; });
       $("#rs").innerHTML = `<h2>${ok ? "Right" : "Not quite"}</h2><div class="box"><b>Already connected</b>${b[3]}</div><div class="box"><b>Connecting now</b>${b[4]}</div><div class="box"><b>What to design</b>${b[5]}</div><div class="nav"><a class="btn main" href="#${BREAK[i] ? "b-" + (+i + 1) : "break"}">${BREAK[i] ? "Next node" : "All nodes"}</a></div>`; }));
     return `<div class="card"><a class="back" href="#break">Back to nodes</a><small style="display:block">${b[1]}</small><h1 tabindex="-1">${b[0]} goes down at 8 pm</h1><p>What happens to customers who are <b>already connected</b>?</p><div class="opts"><button data-p="c">They carry on, at least for now</button><button data-p="d">They drop</button></div><div id="rs" aria-live="polite"></div></div>`; },
-  practice() { return `<div class="pad"><h1 tabindex="-1">Practice</h1><p class="mute">Read the lesson first, then come here.</p></div>` + ORDER.map(i => [LESSONS[i], i]).map(([l, i]) => row(lessonDone(i) ? "q-" + (i + 1) : "l-" + (i + 1) + "-1", "Lesson " + (i + 1) + " questions", l.s + ". " + (lessonDone(i) ? nRight(i) + " of " + QUIZ[i].length + " right" : "Opens after you finish the lesson"), lessonDone(i) ? "Answer" : "Read first")).join("") + row("break", "Break it", "Failures, predicted by you", "Play") + nodeRow() + deskRow() + traceRow(); },
+  practice() { return `<div class="pad"><h1 tabindex="-1">Practice</h1><p class="mute">Read the lesson first, then come here.</p></div>` + ORDER.map(i => [LESSONS[i], i]).map(([l, i]) => row(lessonDone(i) ? "q-" + (i + 1) : "l-" + (i + 1) + "-1", "Lesson " + (i + 1) + " questions", l.s + ". " + (lessonDone(i) ? nRight(i) + " of " + QUIZ[i].length + " right" : "Opens after you finish the lesson"), lessonDone(i) ? "Answer" : "Read first")).join("") + row("break", "Break it", "Failures, predicted by you", "Play") + matchRow() + nodeRow() + deskRow() + traceRow(); },
   q(a) { const Q = QUIZ[a - 1]; if (!Q) return V.practice(); if (!lessonDone(a - 1)) return `<div class="card"><h1 tabindex="-1">Read lesson ${a} first</h1><p>These questions open once you've read all ${LESSONS[a - 1].parts.length} ideas in it.</p><a class="btn main" href="#l-${a}-1">Open the lesson</a></div>`;
     let at = 0, good = 0; const bad = [];
     const draw = () => { const [q, ...r] = Q[at], why = r.pop(), o = r.map((t, i) => [t, i]); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
@@ -333,7 +346,7 @@ const V = {
       <div id="son" class="nav" hidden><button class="main" id="know">Sync now</button><button id="koff">Turn off here</button></div></div>
       <div class="card"><h2>Move it by hand</h2><p>Without sync, copy this code and paste it on your other device.</p><label for="mc">Code from this device</label><textarea id="mc" readonly></textarea><button id="cp">Copy code</button><p style="margin-top:22px"><label for="mi">Code from your other device</label></p><textarea id="mi"></textarea><button class="main" id="im">Add progress</button><p id="ms" role="status"></p></div>`; }
 };
-const TAB = { nodes: "learn", n: "learn", daily: "today", l: "learn", done: "learn", words: "learn", f: "flows", break: "flows", b: "flows", build: "flows", g: "flows", fix: "flows", q: "practice", desk: "practice", c: "practice", trace: "practice", t: "practice", lab: "path", move: "path" };
+const TAB = { match: "practice", m: "practice", nodes: "learn", n: "learn", daily: "today", l: "learn", done: "learn", words: "learn", f: "flows", break: "flows", b: "flows", build: "flows", g: "flows", fix: "flows", q: "practice", desk: "practice", c: "practice", trace: "practice", t: "practice", lab: "path", move: "path" };
 function go(first) { let [v, a, b] = (location.hash.slice(1) || "today").split("-"); if (!Object.hasOwn(V, v)) v = "today";
   app.innerHTML = V[v](a, b); const t = TAB[v] || v; document.querySelectorAll("#tabs a").forEach(x => x.hash === "#" + t ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current"));
   const h = app.querySelector("h1"); document.title = (h ? h.textContent + " | " : "") + "Telecom Path"; if (first !== true) { scrollTo(0, 0); h && h.focus({ preventScroll: true }); } }
