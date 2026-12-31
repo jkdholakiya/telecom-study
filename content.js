@@ -1886,6 +1886,276 @@ DRX|The phone sleeps between packets to save battery.
 MOCN / MORAN|Radio sharing with a common frequency (MOCN) or separate ones (MORAN).
 RU|Radio unit: the part at the antenna.`.split("\n").map(l => l.split("|")));
 
+// 4G deep dive (lessons 28 to 31, shown after lesson 4)
+LESSONS.push(
+{ ph: 1, g: "4G deep dive: for experts", t: "Inside the 4G messages", s: "The fields that matter, from S1 to Gy", flow: "field4", parts: [
+  { t: "One customer, many numbers", scene: "In a hospital you have a name at the entrance, a number in the laboratory and a bed number on the ward. Nobody uses all three. If you want to follow one patient, you need to know where one number changes into the next.",
+    pic: { h: 170, n: { a: [50, 85, "IMSI"], b: [140, 35, "S1AP ID"], c: [140, 135, "TEID"], d: [270, 85, "Session-Id", "h"] }, l: [["a", "b"], ["a", "c"], ["c", "d"]] },
+    body: "<table><tr><th>Interface</th><th>Number to follow</th></tr><tr><td>S1-MME</td><td>MME UE S1AP ID, eNB UE S1AP ID</td></tr><tr><td>S6a</td><td>Session-Id for one question, IMSI in User-Name</td></tr><tr><td>S11, S5</td><td>TEID, one for each direction</td></tr><tr><td>Gx, Gy</td><td>Session-Id, one for each interface</td></tr><tr><td>SGi</td><td>IP address</td></tr></table><p>Two messages join them: <b>Create Session Request</b> (IMSI and TEID together) and <b>CCR-I</b> (IMSI, APN, IP address and Session-Id together). Find these two first.</p>",
+    fail: "You filter by IMSI and miss half of the story. Most messages after the start don't contain it.",
+    note: "Look for the messages in which two numbers meet. From there you can follow the customer everywhere." },
+  { t: "S1: a letter inside an envelope", scene: "The postman reads the address and nothing else. The letter is for someone further on. If the postman complains, it's about the address. If the reader complains, it's about the letter.",
+    pic: { h: 170, n: { p: [45, 85, "Phone"], e: [145, 85, "eNB"], m: [280, 85, "MME", "h"], x: [180, 145, "NAS goes through unread"] }, l: [["p", "e"], ["e", "m", "S1AP"]] },
+    body: "<p>The first S1AP message, <b>Initial UE Message</b>, carries:</p><table><tr><th>Envelope (S1AP)</th><th>Letter (NAS)</th></tr><tr><td>TAI and cell, reason for the contact</td><td>Attach Request: IMSI or GUTI, what the phone can do</td></tr><tr><td>eNB UE S1AP ID</td><td>Inside it, a second letter: PDN Connectivity Request</td></tr></table><p>So 4G does two jobs in one message: join the network and ask for a session. In 5G these are two separate steps.</p><p>That is why 4G has two kinds of NAS causes: <b>EMM</b> for joining, <b>ESM</b> for sessions. EMM cause 19, ESM failure, means: look into the letter inside the letter.</p>",
+    fail: "You see EMM cause 19 and search in the HSS. But the session part failed: read the ESM cause next to it, often APN or gateway.",
+    note: "Envelope, letter, and a letter inside the letter. Ask which one was refused." },
+  { t: "S6a: the profile, field by field", scene: "A new employee brings a file from the head office: which rooms, which car, which salary. The local office can't change it. It can only follow it, or say that it doesn't understand.",
+    pic: { h: 235, n: { u: [60, 115, "ULA"], a: [240, 35, "Phone limit"], b: [240, 90, "Default APN", "h"], c: [240, 145, "APN: QoS, limit"], d: [240, 200, "Not allowed: ..."] }, l: [["u", "a"], ["u", "b"], ["u", "c"], ["u", "d"]] },
+    body: "<table><tr><th>Field in Subscription-Data</th><th>What it decides</th></tr><tr><td>Access-Restriction-Data</td><td>Which radio types are forbidden</td></tr><tr><td>AMBR (top level)</td><td>UE-AMBR: all APNs together</td></tr><tr><td>APN-Configuration-Profile, Context-Identifier</td><td>Which APN is the <b>default</b></td></tr><tr><td>APN-Configuration</td><td>Name, QCI, ARP, APN-AMBR, allowed in a visited network or not</td></tr></table><p>Errors come in two places. General ones are in <b>Result-Code</b> (3002: can't deliver). The ones of S6a are in <b>Experimental-Result</b> (5001: user unknown). If your report reads only the first field, half of the errors are missing.</p>",
+    fail: "The Context-Identifier points to the voice APN. The phone attaches without an APN name, gets voice as its default, and has no internet.",
+    note: "Read the default APN before the list of APNs. And count errors in both fields." },
+  { t: "GTPv2: who gives whom an address?", scene: "Two companies start to work together. Each says: when you write to me, put this number on the letter. In the very first letter there's no number yet, so it carries a zero.",
+    pic: { h: 170, n: { m: [45, 85, "MME"], s: [170, 85, "SGW", "h"], p: [295, 85, "PGW"] }, l: [["m", "s", "S11"], ["s", "p", "S5"]] },
+    body: "<p>In <b>Create Session Request</b> read:</p><ul><li><b>TEID in the header: 0</b> for the first contact with this gateway</li><li><b>F-TEID</b>: write to me here. One for control, others for data</li><li>IMSI, APN, RAT Type, serving network, AMBR</li><li><b>Bearer Context</b>: EBI (normally 5 to 15), QCI, ARP</li></ul><table><tr><th>Cause</th><th>Meaning</th></tr><tr><td>16</td><td>Accepted</td></tr><tr><td>17</td><td>Accepted partially: read each bearer</td></tr><tr><td>18, 19</td><td>Accepted, but with another type of IP address</td></tr><tr><td>64 and higher</td><td>Refused. 64: I don't know this session</td></tr></table>",
+    fail: "Cause 64, context not found, after a gateway restart: one side still believes in a session that the other has lost.",
+    note: "The header has the receiver's number. The F-TEID inside gives the sender's number for the answer." },
+  { t: "Gx: the anatomy of a rule", scene: "A recipe has a name, a list of what goes in, the heat, the time and the price. If one line is missing, the cook doesn't guess. The cook sends it back, sometimes only after dinner has started.",
+    pic: { h: 235, n: { r: [60, 115, "Rule", "h"], a: [230, 30, "Which packets"], b: [230, 85, "QCI, ARP, speed"], c: [230, 140, "Rating group"], d: [230, 195, "Order, counting"] }, l: [["r", "a"], ["r", "b"], ["r", "c"], ["r", "d"]] },
+    body: "<table><tr><th>In Charging-Rule-Definition</th><th>Question</th></tr><tr><td>Charging-Rule-Name</td><td>What do we call it later, to change or remove it?</td></tr><tr><td>Flow-Information</td><td>Which packets?</td></tr><tr><td>Precedence</td><td>Which rule is tried first? The <b>lowest</b> number</td></tr><tr><td>QoS-Information</td><td>Which bearer, which speed?</td></tr><tr><td>Rating-Group, Online, Offline</td><td>Who counts the money?</td></tr><tr><td>Monitoring-Key</td><td>Which usage counter?</td></tr></table><p>If a rule fails, <b>Charging-Rule-Report</b> says so: the rule name, INACTIVE and a <b>Rule-Failure-Code</b>. If the PGW refuses the rule at once, the RAA has Experimental-Result <b>5142</b> and the report. If the radio fails later, 2001 has already gone, and the report comes in a <b>CCR-U</b>.</p>",
+    fail: "Same rule name, new content: the PGW changes the old rule. Two teams use the same name, and one plan silently breaks the other.",
+    note: "2001 isn't the last word. Wait for the CCR-U, and read its Charging-Rule-Report." },
+  { t: "Gy: five numbers in one shelf", scene: "You give a child 100 rupees for the market and say: call me when 20 are left, come back at six at the latest, and if you buy nothing for an hour, bring the money home.",
+    pic: { h: 170, n: { o: [55, 85, "OCS", "h"], a: [225, 30, "Granted: 100 MB"], b: [225, 85, "Ask again: 20 left"], c: [225, 140, "Time limits"] }, l: [["o", "a"], ["o", "b"], ["o", "c"]] },
+    body: "<table><tr><th>In one MSCC</th><th>Meaning</th></tr><tr><td>Granted-Service-Unit</td><td>You may use this much</td></tr><tr><td>Volume-Quota-Threshold</td><td>Ask again when only this much is left</td></tr><tr><td>Validity-Time</td><td>Come back after this time, used or not</td></tr><tr><td>Quota-Holding-Time</td><td>Nothing used for so long? Give it back</td></tr><tr><td>Final-Unit-Indication</td><td>The last piece, and what to do at its end</td></tr></table><p><b>CC-Request-Number</b> counts up in each session. If a message is sent again after a failure, it has the same number, and often the <b>T flag</b>: maybe you know this already. The OCS must not charge it twice.</p>",
+    fail: "Validity-Time of 10 minutes for 20 lakh phones: more than 3,000 requests a second, also from phones that do nothing.",
+    arch: "When an OCS is overloaded, first look at the time limits, then at the chunk size. Time limits produce load without any traffic.",
+    note: "Amount, threshold, validity, holding time, final piece. Each of them can create a message." }
+] },
+{ ph: 1, t: "Policy and bearers in depth", s: "Filters, fights for space, timers, failed rules", flow: "rule4", parts: [
+  { t: "Which rule wins?", scene: "At the airport there's a crew line, a business line and a line for everyone. The guard checks from the top. If the line for everyone came first, nobody would ever reach the crew line.",
+    pic: { h: 235, n: { p: [55, 115, "Packet"], a: [220, 35, "10: voice"], b: [220, 90, "50: video", "h"], c: [220, 145, "100: own app"], d: [220, 200, "1000: all the rest"] }, l: [["p", "a"], ["p", "b"], ["p", "c"], ["p", "d"]] },
+    body: "<p>The PGW tries the rules in the order of <b>Precedence</b>: the lowest number first. The first match wins, and nothing after it is looked at.</p><ul><li>Downlink: the <b>PGW</b> chooses the rule, then the bearer</li><li>Uplink: the <b>phone</b> chooses the bearer with its filters, and the PGW checks again</li><li>The rule for everything needs the <b>highest</b> number</li></ul><p>One packet belongs to one rule, so to one price and one speed limit. If a customer says that free music was charged, find out which rule really matched.</p>",
+    fail: "A new offer with precedence 200 stands behind a general rule with 100. It's installed, it's active, and it never counts a single byte.",
+    arch: "Fix number ranges for the whole company: network services, voice, special offers, general. Without them, every new plan is a lottery.",
+    note: "Lowest number first, first match wins, everything-rule last." },
+  { t: "TFT: the phone's own filter", scene: "Two lifts, one for the kitchen and one for the guests. The lift in the ground floor has a sign. But the people on the tenth floor also need one, or they'll take the wrong lift down.",
+    pic: { h: 170, n: { a: [55, 85, "Phone: TFT", "h"], b: [230, 40, "Bearer 5: default"], c: [230, 130, "Bearer 7: voice"] }, l: [["a", "b"], ["a", "c"]] },
+    body: "<p>The <b>TFT</b> (traffic flow template) is a list of filters: addresses, ports, protocol. The PGW builds it from the rules and sends it to the phone with the bearer.</p><ul><li>Each <b>dedicated</b> bearer needs a TFT. The default one takes the rest</li><li>One message can carry up to <b>15</b> filters, fewer if they are long</li><li>Bearers are normally numbered from <b>5 to 15</b>. Most phones and networks allow 8. Newer ones can allow 15, and then use 1 to 4 too</li></ul>",
+    fail: "Sound in one direction only: the downlink filter is right, the uplink filter is wrong. The phone sends its voice over the default bearer. No rule there fits, so the PGW drops it.",
+    note: "PGW and phone each filter one direction. Check both when only one side can hear." },
+  { t: "ARP: who may push whom?", scene: "The bus is full. A person with a red card may ask someone to stand up, but only someone with a green card. Two passengers with red cards can't push each other.",
+    pic: { h: 170, n: { n: [60, 85, "New bearer", "h"], c: [170, 85, "Full cell"], a: [285, 35, "Can be pushed"], b: [285, 135, "Protected"] }, l: [["n", "c"], ["c", "a"], ["c", "b"]] },
+    body: "<table><tr><th>Field</th><th>Question</th><th>If it's missing</th></tr><tr><td>Priority-Level</td><td>How important? 1 is highest</td><td>Must be there</td></tr><tr><td>Pre-emption-Capability</td><td>May it push others out?</td><td>No</td></tr><tr><td>Pre-emption-Vulnerability</td><td>May it be pushed out?</td><td>Yes</td></tr></table><p>Read the values carefully: in both fields <b>0 means enabled</b>, and 1 means disabled.</p><p>To push out another bearer, the new one needs three things: the right to push, a better priority, and a victim that may be pushed.</p>",
+    fail: "Everything is important: all plans have priority 1, and nobody may be pushed. In the full cell the emergency call has the same chance as a film.",
+    arch: "Draw one table for the whole network: emergency, voice, public safety, business, normal. Each new plan must take a line in it.",
+    note: "0 is yes, 1 is no. If capability is missing, the bearer can't push anyone." },
+  { t: "Rules that know the time", scene: "The street lamp doesn't call the town hall every evening. It has its own clock. But if all lamps of the country switched on in the same second, the power station would notice.",
+    pic: { h: 170, n: { p: [55, 85, "PCRF", "h"], a: [230, 35, "Start and stop time"], b: [230, 85, "Ask me again at"], c: [230, 135, "After this volume"] }, l: [["p", "a"], ["p", "b"], ["p", "c"]] },
+    body: "<ul><li><b>Rule-Activation-Time</b> and <b>Rule-Deactivation-Time</b>: the PGW switches the rule by its own clock. No message at that moment. Only for rules on a bearer without a TFT, normally the default one</li><li><b>Revalidation-Time</b>: ask me again before this time. Good for the end of the month</li><li><b>Usage monitoring</b>: a volume for a Monitoring-Key. At the end the PGW reports with CCR-U. If the answer has no new volume, the counting for this key <b>stops</b></li></ul><p>A key can count one rule, a group of rules or the whole session.</p>",
+    fail: "Revalidation-Time is midnight for 30 lakh sessions. At 0:00 the PCRF gets 30 lakh questions. Spread the time over an hour or two.",
+    arch: "For night offers, let the PGW do the work with activation times. For fair use, give each customer their own bill day.",
+    note: "The PGW's clock is free. A question at the same second from everyone is not." },
+  { t: "When a rule fails", scene: "The waiter says yes to your order. Ten minutes later the kitchen says that the fish is finished. A good waiter comes back to you. A bad one hopes that you forget.",
+    pic: { h: 170, n: { g: [45, 85, "PGW"], p: [165, 85, "PCRF", "h"], c: [285, 85, "P-CSCF"] }, l: [["g", "p", "CCR-U"], ["p", "c", "RAR"]] },
+    body: "<p>A rule can fail late, when the radio says no. Then the chain must work in reverse:</p><ol><li>eNB to MME, SGW, PGW: bearer refused</li><li>PGW to PCRF, <b>CCR-U</b>: Charging-Rule-Report with INACTIVE and a Rule-Failure-Code, for example RESOURCE_ALLOCATION_FAILURE</li><li>PCRF to P-CSCF, <b>RAR</b> on Rx: Specific-Action says that the resources failed</li><li>The call ends properly, or goes on without a guarantee</li></ol><p>The application gets this news only if it asked for it in its <b>first</b> AAR. Both sides must agree on it before the first call.</p>",
+    fail: "The PCRF gets the failure and tells nobody. The call stays up, both people hear nothing, and each side's report says success.",
+    note: "Follow the failure back to the application. If one link is silent, the customer hears silence." },
+  { t: "What the PGW can still see", scene: "The postman knows from the envelope who writes to whom. The letter is closed. More and more envelopes now show only the name of the city.",
+    pic: { h: 170, n: { a: [70, 35, "Address, port"], b: [70, 85, "Server name"], c: [70, 135, "Pattern in time"], d: [250, 85, "Which app?", "h"] }, l: [["a", "d"], ["b", "d"], ["c", "d"]] },
+    body: "<p>To give an app its own price or speed, the PGW must recognise it. It can use:</p><ul><li><b>Address and port</b>: simple, but cloud addresses change and are shared</li><li><b>Server name (SNI)</b> at the start of an encrypted connection. New methods hide this too</li><li><b>Pattern</b> of the traffic: a good guess, never proof</li></ul><p>On Gx, the PCRF can ask for an app by name, with <b>TDF-Application-Identifier</b>. How the PGW recognises it stays inside the PGW, usually in a ready-made filter that the supplier updates.</p>",
+    fail: "The app moves to new servers on a Sunday. On Monday the free app costs money. The rule is right, its address list is old.",
+    arch: "Never promise an exact split by app in a contract. Say how it's recognised, how often it's updated, and what happens with unknown traffic. And check local rules on net neutrality first.",
+    note: "The rule names the app. The PGW must recognise it, and that gets harder each year." }
+] },
+{ ph: 1, t: "Security in 4G, and its gaps", s: "Keys, counters, fake cells, false partners", flow: "locks4", parts: [
+  { t: "The key tree, one floor shorter", scene: "A bank has one big key in the vault. The branch gets a smaller key that works only in this branch. The cashier gets one for a single drawer.",
+    pic: { h: 235, n: { k: [170, 25, "K: SIM and HSS", "h"], a: [170, 85, "KASME: this network"], n: [75, 150, "NAS keys"], e: [265, 150, "KeNB"], r: [265, 210, "Radio keys"] }, l: [["k", "a"], ["a", "n"], ["a", "e"], ["e", "r"]] },
+    body: "<table><tr><th>Key</th><th>Lives in</th><th>Protects</th></tr><tr><td>K</td><td>SIM, HSS</td><td>All the others</td></tr><tr><td>K<sub>ASME</sub></td><td>Phone, MME</td><td>Made for one network: its country and network code is mixed in</td></tr><tr><td>NAS keys</td><td>Phone, MME</td><td>Messages between them</td></tr><tr><td>K<sub>eNB</sub></td><td>Phone, eNB</td><td>Radio control and customer data</td></tr></table><p>The big difference to 5G is on top. In 4G the <b>visited</b> network checks the answer of the SIM by itself, and the home network just believes it. In 5G the home network checks too.</p>",
+    fail: "Customer data is encrypted on the 4G radio, but normally not protected against <b>changes</b>. Someone in the middle can alter bits, for example the address of a DNS question.",
+    note: "One tree, like in 5G. But 4G trusts the visited network, and doesn't protect data against changes." },
+  { t: "The counter that nobody thinks of", scene: "Two friends write numbers on their letters: 41, 42, 43. When a letter with number 12 arrives, something is wrong. It's an old one, or someone copied it.",
+    pic: { h: 170, n: { s: [60, 85, "SIM: 1200"], h: [275, 85, "HSS: 900", "h"], x: [168, 145, "Too old: refused"] }, l: [["h", "s", "AUTN"], ["s", "x"]] },
+    body: "<p>AUTN contains a counter, <b>SQN</b>. The SIM accepts only a number that is fresh. The two answers that you will see most:</p><table><tr><th>Phone says</th><th>Meaning</th><th>What happens</th></tr><tr><td>MAC failure</td><td>The proof is wrong: other key or fake network</td><td>Normally no service</td></tr><tr><td>Sync failure + <b>AUTS</b></td><td>The proof is right, but the counter is old</td><td>The MME sends AUTS to the HSS, the HSS corrects its counter</td></tr></table><p>AUTS travels in the AIR, in <b>Re-Synchronization-Info</b>. The repair takes one extra round, and the customer notices nothing.</p>",
+    fail: "Two HSS sites with counters that aren't copied: each change of site gives a wave of sync failures, and double load on S6a.",
+    arch: "In each HSS migration, ask how the counters are moved. If they start at zero, every SIM needs one extra round on day one.",
+    note: "MAC failure: wrong key. Sync failure: right key, old counter. Only the second one repairs itself." },
+  { t: "What a fake cell can still do", scene: "Someone in a uniform stands at the gate and asks for your name. You answer, because the gate looks real. The uniform was never checked.",
+    pic: { h: 170, n: { p: [60, 85, "Phone"], f: [175, 35, "Fake cell", "h"], r: [285, 85, "Real cell"] }, l: [["p", "f", "IMSI"], ["p", "r"]] },
+    body: "<p>Before security is switched on, the phone has to believe some messages. A fake 4G cell can use this:</p><ul><li><b>Identity Request</b>: the phone answers with its IMSI, unprotected</li><li><b>Reject</b> with a hard cause: the phone stops trying, sometimes until it's restarted</li><li><b>Push to 2G</b>: there the phone doesn't check the network at all</li></ul><p>It can't read data that is encrypted with the real network, and it can't make a valid login by itself, because it doesn't have K. But it can pass the real login on, and stand in the middle.</p>",
+    fail: "Many phones in one street lose service at the same time, and all your cells are green. Think of a jammer or a fake cell too.",
+    arch: "Newer phones keep trying after an unprotected reject. In a tender for police or a bank, ask how the phones behave, not only the network.",
+    note: "Everything before security mode can be faked. 5G hides the name, but not all of the rest." },
+  { t: "Choosing the locks", scene: "At a meeting, both sides say which languages they speak. If someone at the door whispers, he speaks only a simple one, the whole meeting becomes easy to follow.",
+    pic: { h: 170, n: { p: [50, 85, "Phone"], e: [180, 135, "eNB"], m: [290, 45, "MME", "h"] }, l: [["p", "m", "1 NAS"], ["p", "e", "2 radio"]] },
+    body: "<table><tr><th>Number</th><th>Encryption</th><th>Integrity</th></tr><tr><td>0</td><td>EEA0: none</td><td>EIA0: only for emergency calls without a login</td></tr><tr><td>1</td><td colspan=\"2\">SNOW 3G</td></tr><tr><td>2</td><td colspan=\"2\">AES</td></tr><tr><td>3</td><td colspan=\"2\">ZUC</td></tr></table><p>The MME chooses for NAS, the eNB for the radio, each from its own list. In the NAS Security Mode Command the MME repeats what the phone said about itself. If someone changed it on the way, the phone notices and refuses.</p>",
+    fail: "EEA0 was switched on for a test and stayed at the top of the list. No customer complains, no alarm comes. Only a radio trace shows it.",
+    note: "Look at the lists in MME and eNB. The first common method wins." },
+  { t: "The partner who isn't one", scene: "A letter with the stamp of a branch office in another city says: this customer has moved to us, close the account. Do you check if the customer was ever there?",
+    pic: { h: 170, n: { x: [60, 85, "Some partner"], e: [180, 85, "Edge: DRA", "h"], m: [290, 35, "MME"], h: [290, 135, "HSS"] }, l: [["x", "e"], ["e", "m"], ["e", "h"]] },
+    body: "<p>Roaming uses S6a between operators, over the IPX. Diameter protects only from one neighbour to the next. So the edge has to ask questions:</p><table><tr><th>Check</th><th>Example</th></tr><tr><td>May this message come from outside at all?</td><td>Sh or Gx from another country: never</td></tr><tr><td>If it comes from an HSS: is it about a customer of that HSS?</td><td>A foreign HSS cancels <b>our</b> customer: stop it</td></tr><tr><td>Is it possible?</td><td>Update from Brazil, five minutes after Mumbai: stop it</td></tr></table><p>A false <b>Update Location</b> can cut the customer off, and in some networks move SMS codes. A false <b>Cancel Location</b> cuts the customer off. The GSMA describes these filters for its members.</p>",
+    fail: "The DRA only routes. It delivers the false message quickly and reliably.",
+    arch: "In a roaming design, draw a box called filter next to the DRA. Who updates its rules, and who is called at night? In 5G the SEPP has this place.",
+    note: "Allowed from outside? From an HSS: its own customer? From an MME: possible in this place and time?" },
+  { t: "4G and 5G on one page", scene: "A new house has better locks. But the old house next to it is still open, and there's a door between the two.",
+    pic: { h: 170, n: { a: [90, 85, "4G: open points"], b: [265, 85, "5G", "h"], c: [180, 145, "One phone uses both"] }, l: [["a", "b"]] },
+    body: "<table><tr><th>Topic</th><th>4G</th><th>5G SA</th></tr><tr><td>Name on the air</td><td>IMSI can be asked for</td><td>Sealed (SUCI)</td></tr><tr><td>Who checks the SIM's answer</td><td>Visited network</td><td>Visited and home</td></tr><tr><td>Data protected against changes</td><td>Normally no</td><td>Possible, for each session</td></tr><tr><td>Between operators</td><td>Diameter, filter is your job</td><td>SEPP is part of the standard</td></tr><tr><td>From site to core</td><td colspan=\"2\">IPsec is your decision in both</td></tr></table><p>With <b>5G NSA</b> the login is still the 4G one. The phone shows 5G, and the first four lines are those of 4G.</p>",
+    arch: "A bank asks if 5G is safe. Ask back: NSA or SA, and may the phone fall back to 4G or 2G? The answer depends on the weakest network that is allowed.",
+    note: "Security is as good as the oldest network that the phone may use." }
+] },
+{ ph: 1, t: "4G radio, and life on the move", s: "Blocks, handover, voice, NSA, small devices", flow: "move4", parts: [
+  { t: "Blocks: where the speed comes from", scene: "A lorry has 100 places for boxes. A van has 25. If the road is good, you can pack each box fuller. If the road is bad, you pack less, or everything breaks.",
+    pic: { h: 170, n: { a: [70, 85, "20 MHz: 100"], b: [195, 85, "Bits per block"], c: [297, 85, "Speed", "h"] }, l: [["a", "b"], ["b", "c"]] },
+    body: "<table><tr><th>Width</th><th>Blocks (PRB)</th></tr><tr><td>5 MHz</td><td>25</td></tr><tr><td>10 MHz</td><td>50</td></tr><tr><td>20 MHz</td><td>100</td></tr></table><p>The scheduler gives the blocks to phones, new each <b>millisecond</b>. The best case for 20 MHz with two antennas and 64QAM is about <b>150 Mbps</b>, for everyone in the cell together.</p><p><b>Carrier aggregation</b> joins several bands for one phone: 20 + 10 MHz, for example band 3 with band 5. The core sees nothing of it. It's still one session and one bearer.</p>",
+    fail: "The plan promises 300 Mbps, the cell has 10 MHz. No policy in the world can fix this. Look at the width of the band before you look at Gx.",
+    arch: "Average in a busy hour: count about 1.5 to 2 bits for each Hz. 20 MHz then give 30 to 40 Mbps for the whole cell, not 150.",
+    note: "Width gives blocks, signal quality fills them, and all users share them." },
+  { t: "Idle: where is this phone?", scene: "You tell your family which part of the city you're in, not each street. If they need you, they call in the whole area. If you go to another part, you tell them.",
+    pic: { h: 170, n: { p: [60, 85, "Phone"], a: [180, 40, "Area list", "h"], b: [180, 130, "New area: TAU"], m: [297, 85, "MME"] }, l: [["p", "a"], ["p", "b"], ["b", "m"]] },
+    body: "<p>An idle phone moves without telling anyone, as long as it stays in its <b>list of tracking areas</b>. It sends a <b>TAU</b> (tracking area update) when it leaves the list, or when its timer ends.</p><table><tr><th></th><th>Small list</th><th>Large list</th></tr><tr><td>Paging</td><td>Few cells</td><td>Many cells</td></tr><tr><td>Updates</td><td>Many</td><td>Few</td></tr></table><p>A TAU can bring a new MME and a new SGW. The old MME then hands over what it knows (S10), and the HSS gets a new address.</p>",
+    fail: "A railway line crosses the border between two areas. Each train brings 1,000 updates within a minute, all day long.",
+    arch: "Give the phones on the line a list that contains both areas. That's a setting in the MME, not a new site.",
+    note: "Small lists: many updates. Large lists: much paging. Look at where people really move." },
+  { t: "Handover: X2 or S1?", scene: "Two neighbours can pass a child over the fence. If there's no gate between the gardens, they have to go through the front doors and ask at both houses.",
+    pic: { h: 170, n: { a: [60, 125, "Old eNB"], b: [280, 125, "New eNB"], m: [170, 35, "MME", "h"] }, l: [["a", "b", "X2"], ["a", "m", "S1"], ["m", "b", "S1"]] },
+    body: "<p>The phone measures and reports. The <b>eNB</b> decides, not the phone and not the core.</p><table><tr><th></th><th>X2</th><th>S1</th></tr><tr><td>Who talks</td><td>The two eNBs</td><td>Everything through the MME</td></tr><tr><td>When</td><td>Neighbours, same MME</td><td>No X2, or a new MME</td></tr><tr><td>The core notices</td><td>Only at the end: Path Switch</td><td>From the start</td></tr></table><p>In both, the packets that arrive during the change can be passed on from the old eNB to the new one. The IP address and the PGW stay.</p>",
+    fail: "Calls drop at one place, in one direction only. One cell doesn't have the other in its list of neighbours, or the list has an old number.",
+    note: "X2 is the short way, S1 the long one. The anchor in the PGW never moves." },
+  { t: "Voice, when 4G has no answer", scene: "Some guests at the party don't speak the new language. For them there's a second room, where the old one is spoken. The way to that room takes a few seconds.",
+    pic: { h: 170, n: { a: [70, 35, "VoLTE", "h"], b: [70, 135, "No VoLTE"], c: [255, 35, "SRVCC: during a call"], d: [255, 135, "CSFB: before a call"] }, l: [["a", "c"], ["b", "d"]] },
+    body: "<table><tr><th></th><th>CSFB</th><th>SRVCC</th></tr><tr><td>When</td><td>Before the call starts</td><td>During a VoLTE call</td></tr><tr><td>Why</td><td>Phone or network has no VoLTE</td><td>The phone leaves the 4G area</td></tr><tr><td>Interface</td><td>SGs: MME to MSC</td><td>Sv: MME to MSC</td></tr><tr><td>Customer notices</td><td>Longer wait for the ring</td><td>A very short gap</td></tr></table><p>Both need a living 2G or 3G network. When it's switched off, only VoLTE, VoWiFi and VoNR remain, also for <b>emergency calls</b>.</p>",
+    fail: "2G and 3G are switched off. Imported phones without VoLTE for this operator have data, but can't make a call. Not even to 112.",
+    arch: "Before you switch off an old network, count: phones without VoLTE, machines with 2G SIM cards, roamers. The machines are usually forgotten: lifts, meters, card terminals.",
+    note: "CSFB before the call, SRVCC in the call. Without 2G and 3G neither one works." },
+  { t: "NSA: a 5G sign on a 4G core", scene: "You add a second engine to an old car. It's much faster now. But the steering, the papers and the number plate are the same.",
+    pic: { h: 170, n: { p: [45, 85, "Phone"], e: [150, 35, "eNB: control"], g: [150, 135, "gNB: speed", "h"], c: [285, 85, "MME, S/PGW"] }, l: [["p", "e"], ["p", "g"], ["e", "c", "S1"], ["g", "c", "S1-U"]] },
+    body: "<p>In <b>NSA</b> (EN-DC) the phone attaches in 4G. The eNB then adds a gNB as a second radio. For the core:</p><ul><li>Same MME, HSS, SGW, PGW, PCRF. Same QCI, same bearers</li><li>The HSS can forbid 5G as a second radio in Access-Restriction-Data</li><li>The AMBR needs new fields for speeds above about 4.3 Gbps</li><li>The <b>RAT-Type</b> on Gx still says EUTRAN, because the phone is on LTE for the core</li></ul><p>How much went over 5G can be reported by the eNB, for the records. It isn't known when the session starts.</p>",
+    fail: "A plan says: more speed if RAT-Type is 5G. In NSA this never happens, and all customers with the new plan stay slow.",
+    arch: "Sell the speed with the plan, not with the sign on the phone. The sign can appear even when no 5G is used at the moment.",
+    note: "NSA is a 4G session with a second radio. Policy sees LTE." },
+  { t: "Devices that sleep for days", scene: "A night watchman who looks at his phone once an hour can be reached within an hour. One who switches it off until morning saves the battery, but you can't call him.",
+    pic: { h: 170, n: { a: [70, 40, "Normal: seconds"], b: [70, 130, "eDRX: minutes"], c: [250, 85, "PSM: hours, days", "h"] }, l: [["a", "c"], ["b", "c"]] },
+    body: "<table><tr><th></th><th>Reachable</th><th>Good for</th></tr><tr><td><b>eDRX</b></td><td>At fixed moments, seconds to hours apart</td><td>Trackers, alarms</td></tr><tr><td><b>PSM</b></td><td>Only after it has spoken itself</td><td>Meters, sensors</td></tr></table><p><b>LTE-M</b> can move and can carry voice. <b>NB-IoT</b> needs only 180 kHz, reaches deep cellars, and is slow. Both use the 4G core.</p><p>For the core this means: few packets, but many sessions, and all devices wake up when a clock says so.</p>",
+    fail: "10 lakh meters report at midnight. Each needs only 100 bytes, but the MME sees 10 lakh service requests within a minute.",
+    arch: "In an IoT contract, fix the reporting times: a random minute for each device, and longer pauses after a failure. It costs nothing on day one, and can't be changed in ten years.",
+    note: "Asleep means unreachable. And what sleeps by the clock also wakes up by the clock." }
+] });
+Object.assign(FLOWS, {
+field4: { t: "One 4G session, field by field", s: "What to read in each message. The login is already done", n: ["eNB", "MME", "HSS", "SGW", "PGW", "PCRF", "OCS"], st: [
+  [0, 1, "Initial UE Message", "S1", "Read: TAI, cell, eNB UE S1AP ID. Inside is the phone's letter: Attach Request with the wish for a session."],
+  [1, 2, "ULR", "S6a", "Read: User-Name (IMSI), Visited-PLMN-Id, RAT-Type, ULR-Flags."],
+  [2, 1, "ULA + profile", "S6a", "Read: default Context-Identifier, then the APNs with QCI, ARP and AMBR.", "The default points to the wrong APN: the phone attaches, but has no internet."],
+  [1, 3, "Create Session", "S11", "Read: header TEID 0, IMSI, APN, RAT Type, F-TEID of the MME, and the PGW to use."],
+  [3, 4, "Create Session", "S5", "The SGW puts in its own F-TEIDs, for control and for data."],
+  [4, 5, "CCR-I (Gx)", "Gx", "Read: IMSI, Called-Station-Id (APN), Framed-IP-Address, RAT-Type, the subscribed QoS. Here all numbers meet.", "The APN is unknown in the PCRF: the session is refused or gets a default policy."],
+  [5, 4, "CCA-I + rules", "Gx", "Read: Charging-Rule-Install, QoS-Information, Event-Trigger. Who counts: Online, Offline."],
+  [4, 6, "CCR-I (Gy)", "Gy", "Read: one MSCC for each rating group, with Requested-Service-Unit."],
+  [6, 4, "CCA-I + quota", "Gy", "Read for each MSCC: Result-Code, Granted-Service-Unit, threshold, Validity-Time.", "The message says 2001, one MSCC says 4012: this service is refused."],
+  [4, 3, "Session accepted", "S5", "Read: cause 16, 17 or 18, IP address (PAA), APN-AMBR, F-TEIDs of the PGW."],
+  [3, 1, "Session accepted", "S11", "The SGW adds its S1-U address for the uplink."],
+  [1, 0, "Context Setup", "S1", "Read: UE-AMBR, E-RAB with QCI and ARP, SGW address and TEID, security key."],
+  [0, 1, "Context Setup done", "S1", "Read: the eNB's address and TEID, and the list of failed E-RABs.", "With several bearers: success for the message, but one of them is in the failed list."],
+  [1, 3, "Modify Bearer", "S11", "The eNB's F-TEID reaches the SGW. Now data can come down."],
+  [4, 6, "CCR-U (Gy)", "Gy", "Read: Used-Service-Unit, Reporting-Reason, and CC-Request-Number, one higher."],
+  [6, 4, "CCA-U + new quota", "Gy", "New units, or the final piece with its action."],
+  [5, 4, "RAR", "Gx", "A change from the PCRF: read which rules come, which go, and the new QoS."],
+  [4, 5, "RAA", "Gx", "Read Result-Code or Experimental-Result, and look for a Charging-Rule-Report.", "Experimental-Result 5142 with a rule report: the PGW refused the rule. After 2001, a failure can still come later in a CCR-U."] ] },
+rule4: { t: "Video joins a call in a full cell", s: "From Rx to the radio, and the answer all the way back", n: ["Phone", "eNB", "MME", "SGW", "PGW", "PCRF", "P-CSCF"], st: [
+  [6, 5, "AAR: add video", "Rx", "Media, speed and ports of the video. Which events the P-CSCF wants to hear about, it said in the first AAR of the call.", "The first AAR didn't ask for news of failures: now it's too late, and the P-CSCF will never learn of them."],
+  [5, 5, "Make a rule", "in the PCRF", "QCI 2, ARP, speed and filters for the video stream."],
+  [5, 6, "AA-Answer", "Rx", "Accepted. It doesn't mean that the radio has room."],
+  [5, 4, "RAR + rule", "Gx", "Charging-Rule-Install for the video."],
+  [4, 5, "RAA", "Gx", "The PGW has understood the rule. The bearer isn't there yet."],
+  [4, 4, "Search a bearer", "in the PGW", "Is there one with exactly this QCI and ARP? No. So a new one is needed."],
+  [4, 3, "Create Bearer", "S5", "With QCI 2, the guaranteed speed and the TFT for the phone."],
+  [3, 2, "Create Bearer", "S11", "The SGW passes it on to the MME."],
+  [2, 1, "E-RAB Setup", "S1", "To the radio: QCI, ARP, guaranteed speed. Inside is the letter with the TFT."],
+  [1, 1, "Is there room?", "in the eNB", "The cell is full. The new bearer may push, so a weaker one has to go.", "The right to push is missing in the ARP: the bearer is refused."],
+  [1, 0, "Lane + filters", "radio", "The phone gets the radio bearer and its uplink filters."],
+  [0, 1, "Lane ready", "radio", "The phone confirms."],
+  [1, 2, "E-RAB ready", "S1", "With the tunnel address of the eNB for this bearer."],
+  [2, 3, "Bearer ready", "S11", "The MME also waits for the phone's own confirmation (NAS)."],
+  [3, 4, "Bearer ready", "S5", "Now the bearer works from end to end."],
+  [4, 5, "CCR-U: it works", "Gx", "The PCRF had asked to be told when the resources are ready."],
+  [5, 4, "CCA-U", "Gx", "Received."],
+  [5, 6, "RAR: go", "Rx", "Specific-Action: the resources are there. Now the video may start.", "This message is missing: the P-CSCF waits, and the video stays black."],
+  [6, 5, "RAA (Rx)", "Rx", "Received. The chain is closed."] ] },
+locks4: { t: "A login with an old counter", s: "The 4G login, with a repair in the middle", n: ["Phone", "eNB", "MME", "HSS"], st: [
+  [0, 2, "Attach: IMSI", "NAS", "The name travels openly, if the phone has no temporary one."],
+  [2, 3, "AIR", "S6a", "Give me a challenge for this SIM, made for my network."],
+  [3, 3, "Make a vector", "in the HSS", "From K and the counter: RAND, AUTN, the expected answer and KASME."],
+  [3, 2, "AIA", "S6a", "The vector. K stays in the HSS."],
+  [2, 0, "RAND + AUTN", "NAS", "The challenge, and the proof of the network."],
+  [0, 0, "Check the counter", "in the SIM", "The proof is right, but the counter is too old.", "The proof itself is wrong: MAC failure. Then the keys don't match."],
+  [0, 2, "Sync failure, AUTS", "NAS", "The SIM sends its own counter, protected."],
+  [2, 3, "AIR + AUTS", "S6a", "In Re-Synchronization-Info: RAND and AUTS.", "A DRA or old MME drops this field: the login goes round in circles."],
+  [3, 3, "Fix the counter", "in the HSS", "The HSS checks AUTS and jumps to the SIM's counter."],
+  [3, 2, "AIA: fresh vector", "S6a", "Made with the new counter."],
+  [2, 0, "New challenge", "NAS", "This time the SIM accepts it."],
+  [0, 2, "RES", "NAS", "The SIM's answer."],
+  [2, 2, "Compare", "in the MME", "RES equals XRES? In 4G only the serving network checks this."],
+  [2, 0, "NAS Security Mode", "NAS", "Chosen methods, and what the phone said about itself, repeated."],
+  [0, 2, "NAS Mode Complete", "NAS", "The first encrypted message. The profile and the session follow. They're left out here."],
+  [2, 1, "KeNB", "S1", "In the Context Setup. The eNB gets the key for this phone.", "No common method in the list of the eNB: it refuses with Initial Context Setup Failure."],
+  [1, 0, "AS Security Mode", "radio", "The eNB chooses the methods for the radio.", "The phone finds that the check code is wrong: it answers Security Mode Failure."],
+  [0, 1, "AS Mode Complete", "radio", "Radio control is protected now, and customer data is encrypted."] ] },
+move4: { t: "Handover to a new MME", s: "On the train, during a download. The IP address stays", n: ["Phone", "Old eNB", "New eNB", "Old MME", "New MME", "SGW", "HSS"], st: [
+  [0, 1, "Better neighbour", "radio", "The phone reports what it measures. The eNB decides."],
+  [1, 3, "Handover Required", "S1", "There's no X2 to the new eNB, and it belongs to another MME. So the way goes through the core.", "The new cell is missing in the list of neighbours: the phone stays until the link breaks."],
+  [3, 4, "Take this phone", "S10", "Forward Relocation Request: identity, keys, bearers, SGW address."],
+  [4, 2, "Handover Request", "S1", "Can you take these bearers?"],
+  [2, 4, "Yes + tunnel", "S1", "The new eNB reserves room and gives its address.", "The new cell is full: a bearer is refused, or the whole handover."],
+  [4, 3, "Ready", "S10", "Forward Relocation Response. The new side is prepared."],
+  [3, 1, "Handover Command", "S1", "Now send the phone over."],
+  [1, 0, "Go to the new cell", "radio", "With all details for the new cell. The gap in the data begins."],
+  [0, 2, "I'm here", "radio", "The phone has found the new cell."],
+  [2, 4, "Handover Notify", "S1", "The phone has arrived."],
+  [4, 3, "It has arrived", "S10", "The old MME starts a timer, then it will clean up."],
+  [4, 5, "Modify Bearer", "S11", "New address for the downlink, and new MME."],
+  [5, 4, "Path is changed", "S11", "Data now flows through the new eNB. The PGW is told only if something for it has changed."],
+  [0, 4, "TAU Request", "NAS", "The phone sees that this area isn't in its list."],
+  [4, 6, "ULR", "S6a", "I serve this phone now."],
+  [6, 3, "CLR: forget it", "S6a", "Cancel Location to the old MME."],
+  [6, 4, "ULA", "S6a", "The profile for the new MME."],
+  [4, 0, "TAU Accept", "NAS", "New temporary name and new list of areas."] ] }
+});
+QUIZ.push([
+  ["In which message do IMSI, APN, IP address and Session-Id meet?", "CCR-I on Gx", "AIA on S6a", "RAA on Gx", "Path Switch on S1", "It's the best place to start when you follow one customer."],
+  ["A phone gets EMM cause 19. Where do you look first?", "At the ESM cause next to it", "At the SIM key in the HSS", "At the list of roaming partners", "At the frequency band of the cell", "19 means that the session part failed. The real reason is in the inner letter."],
+  ["Which TEID is in the header of the very first Create Session Request?", "0", "The TEID of the MME", "The EBI of the bearer", "The TEID of the PGW", "The receiver hasn't given a number yet."],
+  ["RAA has 2001. Is the rule active?", "Not sure: a CCR-U can still say INACTIVE", "Yes, 2001 confirms each rule in it", "No, rules become active after a CCA-U", "Yes, if the PCRF had sent it by name", "The PGW has accepted the rule, but the radio can still refuse the bearer later."],
+  ["Phones do nothing, but Gy load is high. Which field do you check?", "Validity-Time", "Rating-Group", "Called-Station-Id", "Service-Context-Id", "It forces the PGW to come back, used or not."],
+  ["Where do you find 5001, user unknown, on S6a?", "In Experimental-Result", "In Result-Code", "In Error-Message only", "In ULR-Flags", "Errors that belong to one interface have their own field. In Result-Code, 5001 means something else: AVP not supported."]
+], [
+  ["Two rules match a packet, with precedence 50 and 100. Which one is used?", "The one with 50", "The one with 100", "Both, one after the other", "The one that was installed last", "The lowest number is tried first, and the first match wins."],
+  ["The voice bearer is up, but the phone sends its voice over the default bearer. What do you check?", "The uplink filters in the TFT", "The APN in the profile", "The balance in the OCS", "The route on SGi", "The phone chooses the uplink bearer with its own filters."],
+  ["Pre-emption-Capability is missing in the ARP. What does the network assume?", "It may not push others out", "It may push out all others", "It copies the value of the default bearer", "It refuses the whole rule", "The default is disabled. Send it when a service must win."],
+  ["What does the value 0 mean in Pre-emption-Vulnerability?", "It can be pushed out", "It's fully protected", "The field isn't used", "It has the lowest priority", "0 is enabled, in both fields. Many mistakes start here."],
+  ["The PGW reports usage, and the answer has no new volume. What happens?", "Counting for this key stops", "The session is closed", "The old volume starts again", "The rule is removed", "If you want to go on counting, you must grant a new volume."],
+  ["The voice bearer fails in the radio. Who must tell the P-CSCF?", "The PCRF, on Rx", "The PGW, on Gy", "The HSS, on Cx", "The MME, on SGs", "The PGW tells the PCRF, and the PCRF tells the application, if it asked for it."]
+], [
+  ["In 4G roaming, who checks the answer of the SIM?", "Only the visited network", "Only the home network", "Both networks, one after the other", "The IPX between them", "The home network has to believe it. 5G changed this."],
+  ["The phone answers with sync failure. What is wrong?", "The counter is too old", "The key K is different", "The network is a fake", "The SIM is blocked", "The proof was right. AUTS brings the HSS up to date."],
+  ["What can a fake 4G cell get from a phone?", "Its IMSI", "Its key K", "Its web traffic in plain text", "Its KASME", "The phone answers an Identity Request before security is on."],
+  ["A foreign network cancels the location of your customer, who is at home. What should the edge do?", "Block it, and raise an alarm", "Forward it to the MME quickly", "Answer it with 2001 and wait", "Ask the PCRF for a new rule", "Only your own HSS may do this for your own customer at home."],
+  ["What does 4G normally NOT protect on the radio?", "Customer data against changes", "Customer data against reading", "Radio control against changes", "NAS messages against changes", "Data is encrypted, but normally without an integrity check."],
+  ["A phone shows 5G on an NSA network. Which login does it use?", "The 4G login", "The 5G login with SUCI", "Both, for safety", "None, the gNB trusts the eNB", "NSA uses MME and HSS. The name isn't sealed."]
+], [
+  ["How many resource blocks does a 10 MHz carrier have?", "50", "100", "10", "25", "5 MHz has 25, 10 MHz 50, 20 MHz 100."],
+  ["Who decides about a handover?", "The eNB", "The phone", "The MME", "The PGW", "The phone only measures and reports."],
+  ["When does a handover have to go over S1?", "When there's no X2 between the sites", "When the phone uses VoLTE at the moment", "When the PGW is in another city", "When the customer has used the quota", "Also when the MME changes."],
+  ["A phone leaves 4G coverage during a VoLTE call. What keeps the call?", "SRVCC", "CSFB", "PSM", "TAU", "It moves the running call to 2G or 3G. CSFB works only before a call."],
+  ["Which RAT-Type does the PCRF see in NSA?", "EUTRAN", "NR", "WLAN", "Both, in two fields", "For the core, the phone is on LTE."],
+  ["A meter uses PSM. When can you reach it?", "After it has spoken itself", "At any time by paging", "Each second", "Only over 2G", "It listens for a short time after its own contact, then it sleeps."]
+]);
+WORDS.push(...`S1AP|Language between eNB and MME. It carries the phone's NAS messages inside.
+EMM / ESM|Two parts of 4G NAS: EMM for joining and moving, ESM for sessions.
+EBI|Number of a 4G bearer, normally from 5 to 15.
+F-TEID|Address and tunnel number that a node gives for the answer.
+MSCC|One shelf in a Gy message: quota, result and limits for one rating group.
+T flag|Mark in a Diameter header: this may be a repeat. Don't charge it twice.
+TFT|List of packet filters for one bearer, used by the phone for the uplink.
+Pre-emption|Pushing a weaker bearer out of a full cell. Part of the ARP.
+KASME|4G main key for one phone in one network. Lives in phone and MME.
+SQN / AUTS|Counter in the SIM login, and the SIM's message when the counter is too old.
+IPX|Private network between operators for roaming.
+PRB|Resource block, the smallest piece of radio that is given to a phone.
+Carrier aggregation|Several frequency bands together for one phone.
+TAU|Tracking area update: the phone tells the network that it has left its area list, or that it's still there.
+CSFB|The phone goes to 2G or 3G before a call, because it has no VoLTE there.
+SRVCC|A running VoLTE call moves to 2G or 3G.
+EN-DC|5G NSA: LTE and 5G radio together on a 4G core.
+eDRX / PSM|Two ways for small devices to sleep longer.`.split("\n").map(l => l.split("|")));
+
 // Build the flow: why each message can't come earlier, one line per step of the same flow in FLOWS.
 const NEED = Object.fromEntries(Object.entries({
 attach: `This is the first message.
@@ -2300,8 +2570,92 @@ Object.assign(NEED, {
  ]
 });
 
+Object.assign(NEED, {
+ "field4": [
+  "This is the start: the first message from the radio site.",
+  "The MME must know which phone it is before it asks for the profile.",
+  "The HSS answers only when it is asked.",
+  "The MME needs the profile to know the APN and the QoS.",
+  "The SGW passes on only what it got from the MME.",
+  "The PGW doesn't know the session yet.",
+  "The PCRF decides only when it is asked.",
+  "The rating groups come from the PCRF's rules.",
+  "The OCS grants quota only when it is asked.",
+  "The PGW needs the policy before it can accept the session.",
+  "The SGW waits for the PGW's answer.",
+  "The eNB needs the SGW address and the QoS, which the MME has only now.",
+  "The eNB answers after it has set up the radio.",
+  "The MME needs the eNB's tunnel address first.",
+  "Usage can be reported only after traffic has flowed.",
+  "The OCS gives new quota only after a request.",
+  "The PCRF changes rules only for a session that already runs.",
+  "The PGW hasn't received the change yet."
+ ],
+ "rule4": [
+  "This is the start: the application asks for quality.",
+  "The PCRF needs the media details before it can make a rule.",
+  "The PCRF answers only after it has received the request.",
+  "The rule must be made before it can be sent.",
+  "The PGW answers only what it has received.",
+  "The PGW needs the rule before it can look for a bearer.",
+  "The PGW must first see that no bearer fits.",
+  "The SGW passes on only what the PGW sent.",
+  "The MME hasn't heard of the new bearer yet.",
+  "The eNB can check for room only after the request.",
+  "The phone gets the lane only after the eNB has made room.",
+  "The phone confirms only what it has received.",
+  "The eNB reports after the phone has confirmed.",
+  "The MME waits for the eNB.",
+  "The SGW waits for the MME.",
+  "The PGW can report success only when the bearer works.",
+  "The PCRF answers only after the report.",
+  "The PCRF must first know that the resources are there.",
+  "The P-CSCF answers only after it was told."
+ ],
+ "locks4": [
+  "This is the start: the phone says who it is.",
+  "The MME needs the IMSI first.",
+  "The HSS makes a vector only when it is asked.",
+  "The vector must be made first.",
+  "The MME has no challenge yet.",
+  "The SIM can check only what it has received.",
+  "The SIM complains only after its check.",
+  "The MME needs AUTS from the phone.",
+  "The HSS must first receive AUTS.",
+  "A fresh vector needs the corrected counter.",
+  "The MME doesn't have the new vector yet.",
+  "The SIM answers only a challenge that it accepts.",
+  "The MME needs the answer before it can compare.",
+  "NAS security starts only after the right answer.",
+  "The phone answers the command that it got.",
+  "The eNB gets its key only after NAS security is on.",
+  "The eNB needs KeNB first.",
+  "The phone answers the command of the eNB."
+ ],
+ "move4": [
+  "This is the start: the phone measures.",
+  "The eNB decides only after the report.",
+  "The old MME acts only when the eNB asks.",
+  "The new MME must first hear about the phone.",
+  "The new eNB answers only when it is asked.",
+  "The new MME needs the yes of the new eNB.",
+  "The old MME waits until the new side is ready.",
+  "The old eNB needs the command from the MME.",
+  "The phone goes only when it is told to.",
+  "The new eNB must see the phone first.",
+  "The new MME needs the news from the new eNB.",
+  "The path is switched only after the phone has arrived.",
+  "The SGW answers only when it was asked.",
+  "The phone reads the new area only in the new cell.",
+  "The new MME signs in after the phone's update request.",
+  "The HSS cancels only after it knows the new MME.",
+  "The HSS answers only when it was asked.",
+  "The new MME accepts after the HSS has answered."
+ ]
+});
+
 // Steps that may happen in either order, or that repeat. They are never offered against each other.
-const EITHER = { locks: [[14, 17], [15, 17], [16, 17]], fields: [[1, 2], [1, 3], [9, 13], [9, 14], [10, 13], [11, 13], [12, 13], [10, 14], [11, 14], [12, 14], [15, 16]], lane: [[2, 4], [3, 4], [3, 5], [13, 15], [13, 16], [13, 17], [14, 15], [14, 16], [14, 17]], wake: [[1, 2], [7, 9], [8, 9]], boost: [[6, 8], [6, 9], [6, 10], [6, 11], [6, 12], [7, 8], [7, 9], [7, 10], [7, 11], [7, 12], [7, 13], [9, 10], [9, 11]], e2e: [[16, 17], [16, 18], [16, 19], [16, 20], [16, 21], [16, 22], [21, 24], [22, 24], [23, 24]], hand5: [[4, 5], [5, 6], [5, 7], [10, 11], [10, 12], [10, 13]], roam5: [[10, 11], [13, 15], [13, 16], [14, 15], [14, 16]], shared: [[0, 1], [0, 2], ...[4, 5, 6].flatMap(a => [7, 8, 9, 10].map(b => [a, b])), [7, 10], [8, 10], [9, 10]], failover: [[3, 5], [4, 5], [5, 8], [6, 8], [7, 8], [5, 9], [6, 9], [7, 9], [8, 9]], cutover: [[0, 2], [1, 2], [2, 3]], plug: [[1, 3], [2, 3], [5, 6], [6, 7], [6, 8], [6, 9], [6, 10]], fault: [[2, 4], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8], [5, 9], [10, 11]], order: [[5, 6], [5, 7], [5, 8], [5, 9], [10, 11]], unpaid: [[0, 1], ...[1, 2, 3, 4, 5, 6].map(i => [i, 7])], attach: [[10, 11]], volte: [[2, 3], [3, 4, 5], [5, 6]], fupa: [[4, 5]], fupb: [[9, 10]], ftth: [[6, 7], [7, 8]], disc: [[0, 1], [1, 2, 3, 5], [4, 5]], reg5: [[11, 12]], pdu5: [[5, 6, 7, 8]], fallback: [[4, 5]] };
+const EITHER = { field4: [[7,9],[7,10],[7,11],[7,12],[7,13],[8,9],[8,10],[8,11],[8,12],[8,13],[14,16],[14,17],[15,16],[15,17]], rule4: [[2,3],[2,4],[2,5],[2,6],[2,7],[2,8],[4,5],[4,6],[4,7],[4,8],[4,9],[4,10],[16,17],[16,18]], move4: [[10,11],[10,12],[10,13],[10,14],[10,15],[10,16],[10,17],[11,13],[11,14],[11,15],[11,16],[11,17],[12,13],[12,14],[12,15],[12,16],[12,17],[15,16],[15,17]], locks: [[14, 17], [15, 17], [16, 17]], fields: [[1, 2], [1, 3], [9, 13], [9, 14], [10, 13], [11, 13], [12, 13], [10, 14], [11, 14], [12, 14], [15, 16]], lane: [[2, 4], [3, 4], [3, 5], [13, 15], [13, 16], [13, 17], [14, 15], [14, 16], [14, 17]], wake: [[1, 2], [7, 9], [8, 9]], boost: [[6, 8], [6, 9], [6, 10], [6, 11], [6, 12], [7, 8], [7, 9], [7, 10], [7, 11], [7, 12], [7, 13], [9, 10], [9, 11]], e2e: [[16, 17], [16, 18], [16, 19], [16, 20], [16, 21], [16, 22], [21, 24], [22, 24], [23, 24]], hand5: [[4, 5], [5, 6], [5, 7], [10, 11], [10, 12], [10, 13]], roam5: [[10, 11], [13, 15], [13, 16], [14, 15], [14, 16]], shared: [[0, 1], [0, 2], ...[4, 5, 6].flatMap(a => [7, 8, 9, 10].map(b => [a, b])), [7, 10], [8, 10], [9, 10]], failover: [[3, 5], [4, 5], [5, 8], [6, 8], [7, 8], [5, 9], [6, 9], [7, 9], [8, 9]], cutover: [[0, 2], [1, 2], [2, 3]], plug: [[1, 3], [2, 3], [5, 6], [6, 7], [6, 8], [6, 9], [6, 10]], fault: [[2, 4], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8], [5, 9], [10, 11]], order: [[5, 6], [5, 7], [5, 8], [5, 9], [10, 11]], unpaid: [[0, 1], ...[1, 2, 3, 4, 5, 6].map(i => [i, 7])], attach: [[10, 11]], volte: [[2, 3], [3, 4, 5], [5, 6]], fupa: [[4, 5]], fupb: [[9, 10]], ftth: [[6, 7], [7, 8]], disc: [[0, 1], [1, 2, 3, 5], [4, 5]], reg5: [[11, 12]], pdu5: [[5, 6, 7, 8]], fallback: [[4, 5]] };
 const REPEATS = { air: [0, 13, 14], wake: [0, 4, 5], hand5: [0], failover: [0, 1, 3], shared: [0, 1, 2], remote: [2, 3, 4, 5], fupb: [4, 5], disc: [2] };
 
 // Design desk. d: decisions [question, [[choice, 2 strongest / 1 workable / 0 risky, what follows]...]].
@@ -2733,7 +3087,46 @@ const TRACES = [
   why: "The cell expects knocks only from phones up to 5 km away. From 9 km the knock arrives too late, and the gNB doesn't recognise it.",
   q: ["The village is outside the planned random access range", "The AMF refuses phones from this village's area", "The phones in the village don't support this band"],
   fix: "Ask the radio team to plan the random access for the real distance, or to serve the village from another site. Then compare the setting with the coverage map for all sites in the country.",
-  code: "Hearing isn't being heard. A strong downlink says nothing about the uplink or about timing." }
+  code: "Hearing isn't being heard. A strong downlink says nothing about the uplink or about timing." },
+{ g: "4G for experts", t: "Attached, but only half awake", les: 28, say: "A new batch of business SIM cards attaches everywhere. Phones that send no APN name show a data sign, but no page opens. If the APN is typed in by hand, everything works.", key: 2, tr: [
+  ["10:05:00.000", "Phone", "MME", "Attach Request", "PDN Connectivity Request, no APN", "The phone names no APN. That's allowed: the network then takes the default."],
+  ["10:05:00.310", "MME", "HSS", "ULR", "IMSI …4410, RAT-Type EUTRAN", "The MME asks for the profile. Normal."],
+  ["10:05:00.352", "HSS", "MME", "ULA", "Default Context-Identifier: 2. APNs: 1 = internet, 2 = ims", ""],
+  ["10:05:00.380", "MME", "SGW", "Create Session Request", "APN: ims", "The MME follows the profile. It asks for the APN that the HSS calls the default."],
+  ["10:05:00.455", "SGW", "MME", "Create Session Response", "Cause 16, IPv6 address", "The session is accepted, but it's the one for voice. There's no way to the internet from here."]],
+  why: "The profile says that number 2 is the default, and number 2 is the voice APN. So every phone without an APN name lands there.",
+  q: ["The default APN in the profile is wrong", "The phones are sold without VoLTE", "The PGW has no free IP addresses"],
+  fix: "Correct the template for this batch in the HSS, and update the profiles that already exist. Then let the phones attach again. Add a check to the ordering system: the default must be a data APN.",
+  code: "In ULA, read the default Context-Identifier first. A list with the right APNs isn't enough." },
+{ t: "The call that wasn't allowed to push", les: 29, say: "During a cricket match, VoLTE calls in the stadium fail or are silent. Films on other phones go on. At normal hours everything works.", key: 0, tr: [
+  ["20:15:10.000", "PCRF", "PGW", "RAR", "Rule voice: QCI 1, Priority-Level 2. No Pre-emption-Capability", ""],
+  ["20:15:10.012", "PGW", "PCRF", "RAA", "Result-Code 2001", "The PGW has understood the message. The bearer isn't ready yet."],
+  ["20:15:10.060", "MME", "eNB", "E-RAB Setup Request", "QCI 1, ARP as in the rule", "The core passes on what it got. The reason came earlier."],
+  ["20:15:10.085", "eNB", "MME", "E-RAB Setup Response", "Failed: radio resources not available", "The cell is full. This is what happened, and the reason came earlier."],
+  ["20:15:10.120", "PGW", "PCRF", "CCR-U", "voice: INACTIVE, RESOURCE_ALLOCATION_FAILURE", "The failure is reported back properly."]],
+  why: "The rule has a high priority, but the right to push others out is missing. Without the field, the network assumes: no. In a full cell, priority alone doesn't make room.",
+  q: ["The voice rule may not push others out", "The voice rule has the wrong QCI in it", "The stadium has no VoLTE coverage"],
+  fix: "Send Pre-emption-Capability with the value for enabled (0) in the voice rule, and make sure that normal data can be pushed out. Test it in a cell that is filled on purpose, before the next match.",
+  code: "ARP has three parts. A missing Pre-emption-Capability means disabled. A missing Vulnerability means enabled." },
+{ t: "Three times offline before lunch", les: 30, say: "A minister's phone loses the network three times in one morning. After a restart it works again for an hour. The minister hasn't left the city.", key: 2, tr: [
+  ["09:02:11.000", "MME", "HSS", "ULR", "Origin-Realm: our network. IMSI …0017", "The phone signs in at home. Normal."],
+  ["09:02:11.040", "HSS", "MME", "ULA", "Result-Code 2001", "The home HSS has stored the location. All is well."],
+  ["09:58:40.000", "DRA", "MME", "CLR", "IMSI …0017, Subscription withdrawal. Origin-Realm: epc.mnc099.mcc999.3gppnetwork.org", ""],
+  ["09:58:40.020", "MME", "Phone", "Detach Request", "", "The MME obeys, and the phone is thrown out."],
+  ["10:03:25.000", "MME", "HSS", "ULR", "Origin-Realm: our network. IMSI …0017", "After the restart, the phone signs in again. Until the next time."]],
+  why: "The Cancel Location comes from a foreign network. But this is our own customer, at home. Only our own HSS may cancel it.",
+  q: ["A foreign network sends false cancel messages", "The phone's battery saving closes the session", "The home HSS has too many old locations"],
+  fix: "Block such messages at the edge: a Cancel Location for our own customers may come only from our own HSS. Look for other customers with the same pattern, and tell the partner and the IPX provider. Inform the security team before you call the minister.",
+  code: "For Cancel Location and other HSS messages from outside, check the sender's realm against the customer's home network. For Update Location, check place and time." },
+{ t: "The 5G plan that stays at 40", les: 31, say: "The new 5G plan promises 300 Mbps. Phones show the 5G sign, but the speed is exactly 40 Mbps. The network is NSA. In the PCRF, the customer has the plan 5G-300.", key: 1, tr: [
+  ["18:20:00.000", "MME", "SGW", "Create Session Request", "APN internet, RAT Type EUTRAN", "The phone attaches in 4G, as always in NSA."],
+  ["18:20:00.035", "PGW", "PCRF", "CCR-I", "RAT-Type: EUTRAN (1004)", ""],
+  ["18:20:00.050", "PCRF", "PGW", "CCA-I", "APN-AMBR 40 Mbps", "The PCRF gives the speed for customers who aren't on 5G. It works exactly as it was set."],
+  ["18:20:01.200", "eNB", "MME", "E-RAB Modification Indication", "Data path moved to the gNB", "The 5G radio is added now, a second later. The PCRF isn't asked again."]],
+  why: "The policy gives 300 Mbps only if the RAT-Type is 5G. In NSA the core always sees LTE, so the condition is never true.",
+  q: ["The policy waits for a RAT-Type that never comes", "The gNB gives the phone too few radio blocks", "The HSS doesn't allow a second radio"],
+  fix: "Give the speed by the plan, not by the radio type. If the product team wants to limit it to 5G, explain that the PCRF can't see this in NSA, and offer it for SA. Then test both cases with one phone.",
+  code: "NSA is LTE for the core: RAT-Type EUTRAN (1004) on Gx. The 5G sign on the phone isn't visible in policy." }
 ];
 
 // Node expert: one advanced page per node. k = saved progress key, never change it. keeps: what it remembers. talks: [interface, with, what for].
@@ -3367,12 +3760,12 @@ Business case|The sum behind a decision: cost, benefit, risk, and what happens i
 // Own tasks are saved by position (plan/week-item): add new ones at the end of a week, never reorder.
 const PLAN = [
 ["Power-on to IP address", ["l1", "n-mme", "n-hss", "t1", "t2", "lab3", [30, "Draw the 4G attach on paper from memory. Then compare it with the flow and mark what you forgot."]]],
-["Lanes on the road", ["l2", "n-sgw", "n-pgw", "t6", "lab5", [30, "Write in five lines: when does a phone need a second bearer, and who decides?"]]],
-["Policy and money", ["l3", "n-pcrf", "n-ocs", "t3", "t4", "t5", "c1", [30, "Think of one real policy fault from your work. Write it as a trace: what was asked, what came back, which line gave it away. Leave out customer names."]]],
+["Lanes on the road", ["l2", "n-sgw", "n-pgw", "t6", "lab5", [30, "Write in five lines: when does a phone need a second bearer, and who decides?"], "l28", "t32"]],
+["Policy and money", ["l3", "n-pcrf", "n-ocs", "t3", "t4", "t5", "c1", [30, "Think of one real policy fault from your work. Write it as a trace: what was asked, what came back, which line gave it away. Leave out customer names."], "l29", "t33"]],
 ["WiFi, fibre and FWA", ["l4", "n-aaa", "n-epdg", "t7", "t8", "t9", "t10", "c2", [30, "Draw one home with fibre, WiFi and mobile. Mark who checks the identity on each path."], "v1", "r4"]],
 ["Test: 4G without notes", ["n-dra", "n-wlc", "c3", "lab7", [60, "Exit test: explain power-on to the first data packet aloud, in five minutes, without notes. Record yourself and listen once."], [30, "Repeat the questions and flows that you missed in lessons 1 to 4."], "v4", "r1"]],
-["A core made of services", ["l5", "n-nrf", "m1", "t11", "t12", "lab8", [30, "Write one paragraph for a manager: why do the nodes talk HTTP now?"]]],
-["Joining a 5G network", ["l6", "n-gnb", "m5", "lab10", [30, "Draw the 5G registration beside the 4G attach. Circle three differences."]]],
+["A core made of services", ["l5", "n-nrf", "m1", "t11", "t12", "lab8", [30, "Write one paragraph for a manager: why do the nodes talk HTTP now?"], "l30", "t34"]],
+["Joining a 5G network", ["l6", "n-gnb", "m5", "lab10", [30, "Draw the 5G registration beside the 4G attach. Circle three differences."], "l31", "t35"]],
 ["The nodes that carry you", ["l19", "n-amf", "n-upf", "m3", [120, "Lab: capture a registration in your own 5G core. Find the AMF, the AUSF and the UDM in it."], "l27", "t31"]],
 ["The nodes that know and decide", ["l20", "n-udm", "n-ausf", "t13", "c10", [60, "Lab: give the simulated phone a wrong key. Find the message that shows it."]]],
 ["PCRF becomes PCF", ["l7", "n-smf", "n-pcf", "m2", "m4", "t18", [90, "Deliverable: one page that compares Gx with N7. Use your own words and one table."], "v3", "r2"]],
