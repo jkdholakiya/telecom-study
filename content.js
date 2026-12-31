@@ -3797,4 +3797,804 @@ const PLAN = [
 ["Final test: two listeners", [[60, "Present it as if to a CTO: risk, architecture, cost."], [60, "Present it as if to a product head: customers, time, price."], [60, "Answer the baseline questions from January again and compare."], [60, "Write your next goal: which role, which gap, which date."], "p9"]]
 ];
 
+// The network under and around the core: IP and transport (32-35), telco cloud (36-39), WiFi and fibre for experts (40-43)
+{
+// Small helpers: a star in front of a name gives it the strong colour
+const nd = (x, y, s) => s[0] === "*" ? [x, y, s.slice(1), "h"] : [x, y, s], key = i => "n" + i;
+const fan = (a, ...b) => ({ h: Math.max(170, 55 * b.length + 15), n: Object.fromEntries([["r", nd(65, 30 + 27.5 * (b.length - 1), a)], ...b.map((s, i) => [key(i), nd(240, 30 + 55 * i, s)])]), l: b.map((_, i) => ["r", key(i)]) });
+const join = (a, ...b) => ({ h: Math.max(170, 55 * b.length + 15), n: Object.fromEntries([...b.map((s, i) => [key(i), nd(85, 30 + 55 * i, s)]), ["r", nd(270, 30 + 27.5 * (b.length - 1), a)]]), l: b.map((_, i) => [key(i), "r"]) });
+const line = (n, ...t) => ({ h: 120, n: Object.fromEntries(n.map((s, i) => [key(i), nd(n.length === 2 ? 80 + 180 * i : n.length === 3 ? 52 + 118 * i : 40 + 86.6 * i, 60, s)])), l: n.slice(1).map((_, i) => t[i] ? [key(i), key(i + 1), t[i]] : [key(i), key(i + 1)]) });
+const tb = (...r) => "<table>" + r.map((x, i) => "<tr>" + x.split("|").map(c => i ? `<td>${c}</td>` : `<th>${c}</th>`).join("") + "</tr>").join("") + "</table>", ul = (...r) => "<ul>" + r.map(x => `<li>${x}</li>`).join("") + "</ul>", p = x => `<p>${x}</p>`;
+const part = (t, scene, pic, body, note, more) => ({ t, scene, pic, body, note, ...more });
+LESSONS.push(
+{ ph: 4, g: "IP and transport: the network under your core", t: "Addresses: IPv6 and CGNAT", s: "Too many phones, too few numbers", flow: "nat64", parts: [
+  part("One number for many homes", "A big office has one phone number outside and 200 extensions inside. Calling out is easy for everyone. But if a stranger calls the main number, somebody must know which extension is meant.",
+    line(["Phone", "*CGNAT", "Internet"], "private", "public"),
+    p("IPv4 has about 4.3 billion addresses, and the free ones are gone. So customers get an inside address, and many of them share one public address.") + tb("Range|Used for", "10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16|Private, inside a home or company", "100.64.0.0/10|Between the operator and its customers, for CGNAT", "All other normal ranges|Public, must be yours or rented"),
+    "Outgoing is easy with a shared address. Incoming needs a plan.", { fail: "The operator gives customers 192.168.1.x on the outside. The home router uses the same range inside, and nothing works any more. That's what 100.64.0.0/10 is for." }),
+  part("Ports are the real stock", "The office has one number, but only so many lines. If one department keeps 40 lines open, others hear the busy tone, although the number is fine.",
+    fan("One address", "*64,512 ports", "1,000 for each home", "64 homes"),
+    p("CGNAT tells customers apart by the <b>port</b>. One public address has about 64,500 usable ports for TCP, and the same again for UDP.") + tb("Ports for each customer|Customers on one address|Addresses for 10 lakh online", "500|129|7,752", "1,000|64|15,625", "2,000|32|31,250") + p("A modern web page can open dozens of connections at once, and a home has many devices. Give a <b>block</b> at the start, and allow one or two more blocks when it's full."),
+    "Count ports, not only addresses.", { fail: "The block is full. Open pages go on, new ones don't start. The customer says: half of the internet is broken.", arch: "Ask for a report of customers who reach their port limit. It shows the problem weeks before the complaints do." }),
+  part("Who used it last Tuesday?", "The police have the office number and the time of a call. The office can only help if it wrote down which extension was on which line at that moment.",
+    line(["Address", "Port, time", "*Customer"]),
+    p("With CGNAT, an address alone doesn't lead to a person. You need three things together: <b>public address, port and exact time</b>.") + ul("A log line for each connection: precise, but huge", "A log line for each <b>port block</b>: much smaller, and usually enough", "Fixed blocks by calculation: almost no log, but less flexible") + p("The log then has to meet your AAA or PGW records: inside address and time give the customer. So all clocks must agree. What you must store, and for how long, depends on the country."),
+    "Address, port, time. Without the port you find 64 suspects.", { fail: "A website stores the visitor's address, but not the port. With port-block logs, you can't say who it was.", arch: "This is close to your AAA world. In a tender, connect it: CGNAT log, accounting record, customer. Many offers forget the middle step." }),
+  part("IPv6: enough for everyone", "A new city gives each house its own street, not just a number. Nobody has to share, and visitors can find each door.",
+    fan("IPv6", "*Phone: a /64", "Home: a /56", "No sharing"),
+    p("An IPv6 address has 128 bits. You don't give single addresses to customers, you give <b>prefixes</b>:") + tb("Customer|Gets|How", "Phone|One /64 for each session|From the PGW or SMF, through a router advertisement", "Home router|Often a /56, which is 256 networks|DHCPv6 prefix delegation from the BNG", "On Gx and RADIUS|Framed-IPv6-Prefix, Delegated-IPv6-Prefix|Beside or in place of Framed-IP-Address") + p("The phone makes the second half of its address by itself and may change it. So policy and logs must look at the <b>prefix</b>. On Rx the P-CSCF sends the full address, and the PCRF must find the prefix that contains it."),
+    "Identify the customer by the prefix. The last 64 bits belong to the phone.", { fail: "The P-CSCF sends the full IPv6 address, and an old PCRF compares it with the prefix, letter by letter. No match, no voice bearer." }),
+  part("Living with both worlds", "A town changes from one electric plug to another. For ten years each hotel needs both sockets, or an adapter in each room.",
+    fan("Phone", "Dual stack: both", "*IPv6 only + NAT64", "Old app: 464XLAT"),
+    tb("Way|What the phone has|What you need", "Dual stack|IPv4 and IPv6|CGNAT for the IPv4 part", "IPv6 only|IPv6|NAT64 and DNS64 for the old internet", "464XLAT|IPv6, plus a small translator in the phone|NAT64") + p("<b>DNS64</b> invents an IPv6 address for a site that has only IPv4. The old address is hidden inside. <b>NAT64</b> takes it out again and connects.") + p("Some apps write an IPv4 address directly, without DNS. For them the phone has a translator, called <b>CLAT</b>. The whole way is 464XLAT."),
+    "DNS64 makes the address, NAT64 uses it, CLAT helps old apps.", { arch: "Each gigabyte that goes over IPv6 doesn't need CGNAT. Big video and social sites already use IPv6, so turning it on often makes the next CGNAT purchase much smaller." }),
+  part("What customers notice", "Because the whole office has one number, one rude caller is enough, and a shop blocks the number for all 200 people.",
+    fan("Shared address", "Games, cameras", "Blocked by a site", "*Wrong city"),
+    ul("<b>Incoming connections</b>: cameras at home, some games and servers don't work. Sell a public address, or use IPv6", "<b>Blocking</b>: a site sees thousands of logins from one address and asks for a captcha, or blocks it", "<b>Location</b>: the site thinks that the customer is where the CGNAT is", "<b>Quiet connections</b>: CGNAT forgets them after some minutes, and messages come late"),
+    "The customer never says CGNAT. They say: my camera doesn't work outside.", { fail: "An AAA or bank server allows five logins a minute from one address. Behind CGNAT that's five for 64 homes.", arch: "Put one line into the business offer: public address, price, and who needs it. It saves long calls with care later." })
+] },
+{ ph: 4, t: "Routing and BGP", s: "How traffic finds its way, and its way around", flow: "bgp", parts: [
+  part("The most exact sign wins", "One sign says: all of Gujarat, turn left. Another says: Surat, turn right. If you go to Surat, you follow the second one, because it's more exact.",
+    fan("To 10.1.5.9", "0.0.0.0/0: way A", "10.1.0.0/16: way B", "*10.1.5.0/24: way C"),
+    p("A router doesn't know the whole way. It knows the <b>next hop</b> for each group of addresses. If several entries fit, the longest prefix wins, so the most exact one.") + p("0.0.0.0/0 is the <b>default route</b>: for everything that I don't know."),
+    "Longest prefix first. Only then other rules count.", { fail: "Somebody adds a /32 route for a test and forgets it. Months later the server moves, and only this one address is lost." }),
+  part("Inside one company, between companies", "In your own house you know each door and the shortest way. Between cities you need contracts: who takes my letters, and at what price?",
+    line(["Your core", "*Border", "Provider"], "IS-IS", "BGP"),
+    tb("|Inside: OSPF, IS-IS|Between: BGP", "Question|What's the shortest way?|Which way do I want?", "Knows|Each link of its own network|Which networks are behind which neighbour", "Reacts|Within a second or so|Slower, up to minutes on the internet", "Decides by|Cost of the links|Rules, contracts, money") + p("Each operator has a number, the <b>AS</b>. A BGP message says: I can reach these addresses, and this is the list of AS numbers on the way."),
+    "Inside you look for the shortest way. Outside you choose the wanted one."),
+  part("Out and in are two decisions", "You decide which road you take to work. You can't decide which road your visitors take. You can only put up signs and hope that they follow them.",
+    fan("Your border", "*Out: Local Pref", "In: longer AS path", "In: MED, exact routes"),
+    p("BGP compares routes to the same prefix step by step. The most important steps:") + ul("<b>Local Preference</b>: the highest wins. It's your own decision, for traffic going out", "<b>AS path</b>: the shortest wins", "<b>MED</b>: the lowest wins. A hint to one neighbour with several links") + p("For traffic coming in, others decide. You can make one way look longer (prepending), or announce more exact prefixes on the other way."),
+    "Going out you command. Coming in you only suggest.", { fail: "Outgoing is spread well on both links, but all downloads come in on one. For an internet provider that's the big part, and this link is full.", arch: "Ask first which direction is big. For home and mobile customers it's incoming, up to ten times more." }),
+  part("A link fails: who notices?", "Two bridges cross the river. If one closes, the radio should say it at once. If drivers only find out at the broken bridge, there's a long queue.",
+    line(["Core", "*Border A", "Provider 1"], "", "broken"),
+    p("The failure must first be <b>seen</b>, then <b>told</b>, then a new way is used.") + tb("How it's seen|Time", "The light on the port goes out|Milliseconds", "BFD, small signs of life|Often under a second", "BGP hold timer alone|Up to 90 or 180 seconds") + p("Between two routers there's often a switch or a transport system. The far side fails, but your port stays green. Then only BFD or the timer finds it."),
+    "Without BFD, a green port can hide a dead link for minutes.", { fail: "Two links at 70 percent. One fails, and the other should carry 140. The backup worked, and the customers are still slow.", arch: "Two links, each for the full load at the busy hour. And test it once a year in reality, at night, with a plan to go back." }),
+  part("Routes to your customers", "A hotel tells the taxi centre: guests with room numbers 1 to 500, bring them to entrance A. If entrance A burns, somebody must change this sentence.",
+    fan("10.20.0.0/16", "*PGW 1 announces", "PGW 2: silent", "Router chooses"),
+    p("The PGW, UPF or BNG has a pool of customer addresses. It <b>announces</b> the pool to its router, often with BGP. So answers from the internet find the right box.") + ul("Two active boxes: each has its <b>own</b> pool", "If one dies, its route disappears. Its customers must connect again and get addresses from the other pool", "Pairs with copied sessions: the partner announces the same pool") + p("<b>Anycast</b> is the same idea for DNS: several servers announce one address, and each customer reaches the nearest."),
+    "A pool lives where its route is announced.", { fail: "The new pool was added on the PGW, but the border doesn't announce it. Customers get an address, can send, and never get an answer.", arch: "For each pool, write down: who announces it, who filters it, does CGNAT know it, does the firewall know it? Four teams, one new pool." }),
+  part("When the map is wrong", "Someone puts up a sign: airport, this way. It's a small village road. Within ten minutes all taxis of the city stand there.",
+    fan("False route", "Leak: a mistake", "Hijack: on purpose", "*Two ways, one guard"),
+    ul("<b>Route leak</b>: a customer passes on routes between two providers, and a small link gets half of the world", "<b>Hijack</b>: somebody announces your addresses. <b>RPKI</b> helps: a signed record says which AS may announce a prefix", "<b>Asymmetric ways</b>: out through firewall A, back through firewall B. B has never seen this connection and throws the answer away"),
+    "Routes are only claims. Filter what you accept, and sign what is yours.", { fail: "Both internet links work, both firewalls are green, and every second connection fails.", arch: "Behind each firewall or CGNAT, traffic must come back the same way, or the two boxes must share their sessions. Draw both directions, always." })
+] },
+{ ph: 4, t: "MPLS, VPNs and SD-WAN", s: "A bank, 200 branches and three offers", flow: "sdwan", parts: [
+  part("A label at the door", "At the airport your bag gets a label once. After that nobody opens it or asks who you are. Each belt only reads the label.",
+    line(["Branch", "*PE", "P", "PE 2"], "", "label"),
+    p("In <b>MPLS</b>, the first router of the operator reads the address and puts a label in front. The routers inside look only at the label.") + tb("Name|Where|Knows your customer?", "CE|At the customer|Yes, it's theirs", "PE|Edge of the operator|Yes", "P|Inside|No, only labels") + p("Newer networks use <b>segment routing</b>: the first router writes the way as a list of labels. Fewer protocols, same idea."),
+    "The edge is clever, the middle is simple. That's how it grows.", { fail: "The link works for small packets only: nobody made room for the 4 bytes of each label." }),
+  part("Two banks with the same addresses", "Two families live in one house, and both have a room called kitchen. No problem, as long as each family has its own front door and its own plan.",
+    fan("PE router", "*Table of bank A", "Table of bank B", "Table: internet"),
+    p("The PE keeps a separate routing table for each customer, a <b>VRF</b>. So two customers may both use 10.1.0.0/16.") + tb("Term|Job", "Route distinguisher (RD)|Makes equal addresses different while they travel in BGP", "Route target (RT)|Says which tables may import a route") + p("With route targets you can build: all branches see each other, or branches see only the head office, or two companies share one server."),
+    "RD keeps them apart, RT decides who meets.", { fail: "A wrong route target, and customer A suddenly sees the network of customer B. No alarm comes, because everything works.", arch: "MPLS VPN separates customers, but it doesn't encrypt. A bank should know this sentence before it signs, not after." }),
+  part("A long cable, or a big router?", "You can rent an empty tunnel and drive through it as you like. Or you can call a taxi company that knows the way. In both cases you arrive.",
+    fan("Business link", "E-Line: a cable", "E-LAN: a switch", "*L3VPN: a router"),
+    tb("Service|Feels like|Good for", "E-Line|One long cable between two places|Data centres, mobile backhaul", "E-LAN|One big switch|A few sites, own routers", "L3VPN|One big router|Many branches, little own staff") + p("Modern networks build all of these with <b>EVPN</b>: BGP carries the MAC and IP addresses, so the switches don't have to flood and guess."),
+    "Layer 2: the customer routes. Layer 3: you route for them.", { fail: "200 branches in one big layer 2 network. One loop in one branch, and all 200 stand still." }),
+  part("SD-WAN: clever at the edge", "A driver has two roads and a phone that shows the traffic. The doctor goes on the good road, the furniture on the cheap one. If one closes, the phone says so.",
+    { h: 170, n: { b: [55, 85, "Branch", "h"], i: [170, 35, "Internet"], m: [170, 135, "MPLS or 5G"], d: [285, 85, "Data centre"] }, l: [["b", "i"], ["b", "m"], ["i", "d"], ["m", "d"]] },
+    p("<b>SD-WAN</b> puts a box into each branch. It builds encrypted tunnels over any line, measures them, and chooses the way for each application.") + ul("<b>Controller</b>: one place for all rules", "<b>Zero touch</b>: the box is plugged in, calls home and gets its settings", "<b>Local exit</b>: cloud apps go straight to the internet, not first to the head office"),
+    "MPLS makes the road better. SD-WAN chooses between roads.", { fail: "Both lines of the branch lie in the same cable duct. One digger, and both are gone.", arch: "SD-WAN can hide some packet loss, by sending extra or double packets. It can't add speed or shorten a long way. Ask how the second line enters the building." }),
+  part("MPLS, SD-WAN, or both?", "The company bus is on time and costs the same each month. A taxi app is flexible, but in the rain nobody knows when it comes. Many companies use both.",
+    fan("Each branch", "*Critical: MPLS", "Normal: internet x 2", "Small: internet + 5G"),
+    tb("Question|MPLS VPN|SD-WAN on internet", "Promise for delay and loss|Yes, in the contract|Only measured, not promised", "New branch|Weeks, needs a line|Days, with any line", "Encrypted|Not by itself|Yes", "Access to cloud apps|Often through the head office|Direct", "Who is responsible|One operator|Often several") + p("Most large companies end with a mix: MPLS for a few critical places, two different internet lines for the rest, and SD-WAN over everything."),
+    "Don't choose for the company. Choose for each type of branch.", { arch: "Local exit to the internet means 200 small doors in place of one. Ask who guards them: the box, a cloud security service (SASE), or nobody?" }),
+  part("The bank's meeting", "A customer says: we want SD-WAN. That's like telling a doctor: I want the blue pills. First ask where it hurts.",
+    fan("200 branches", "What stops if offline?", "How long may it?", "*What's there today?"),
+    p("Ask before you draw:") + ul("Which applications, and where do they live: own data centre or cloud?", "What does one hour offline cost for a branch? And for a cash machine?", "Which lines exist today, and when do the contracts end?", "Who changes rules: the bank, or you as a managed service?", "Which rules does the bank have for encryption and logs?") + p("Then make three branch types, not 200 designs. Move ten branches first, and keep the old line until the new one has run for some weeks."),
+    "Three types, ten pilots, one way back.", { fail: "The offer has 200 boxes and no word about the old MPLS contract. It runs for two more years, and the bank pays twice.", arch: "Tunnels cost space: the inside packet must be smaller, often around 1,400 bytes. Set the MSS on the box, or large pages hang while small ones work." })
+] },
+{ ph: 4, t: "From the site to the core", s: "Transport, clocks and tunnels for 4G and 5G", flow: "haul", parts: [
+  part("Three parts of one road", "Milk goes from the cow to the village tank, then to the dairy, then to the shop. The first part must be fast, or the milk goes bad. The last part may take a night.",
+    line(["RU", "DU", "*CU", "Core"], "front", "mid", "back"),
+    tb("Part|Between|What it needs", "Fronthaul|RU and DU|Very much capacity, about 0.1 ms one way", "Midhaul|DU and CU|A few milliseconds", "Backhaul|CU or whole site and core|What the users really send") + p("In most networks DU and CU stand at the site, and you only see backhaul. Central DUs save space at the site, but they need fibre for the fronthaul."),
+    "The nearer to the antenna, the stricter the road.", { fail: "The plan puts all DUs in one place, 60 km away. Light alone needs 0.3 ms for this. It can't work.", arch: "Light in fibre needs about 5 microseconds for each km. Write this number on every drawing with a distance." }),
+  part("Fibre, microwave or satellite", "A letter can go by train, by motorbike or by plane. The question isn't which is best, but which one reaches this village.",
+    fan("Site", "*Fibre", "Microwave", "Satellite"),
+    tb("|Good|Watch", "Fibre|10 Gbps and more, low delay|Digging: time, permits, cuts", "Microwave|Ready in weeks, 1 to 10 Gbps|Clear view, and heavy rain in high bands", "Satellite, high orbit|Everywhere|About 600 ms for a round trip", "Satellite, low orbit|Everywhere it's allowed|Changing delay, shared capacity") + p("High microwave bands (<b>E-band</b>, 80 GHz) carry 10 Gbps, but only for a few kilometres. Good radios slow down in the rain rather than fail."),
+    "Design for the rain, not for the test day.", { fail: "The link passes the test in January. In July, in the first heavy rain, three sites lose 5G in the evening." }),
+  part("How big must the line be?", "Ten families share one car park. All of them are never home at once. But on one evening, one family has a party.",
+    join("*Line for 10 sites", "All sites: average", "One site: peak"),
+    p("A site has two numbers: the <b>peak</b> with one phone near the mast, and the <b>average</b> in the busy hour. The average is much lower.") + p("Common rule for a line: take the larger of these two:") + ul("The peak of one site", "The busy-hour average of all sites on this line") + p("Example with 10 sites, peak 3 Gbps, average 0.5 Gbps each: the average of all is 5 Gbps, one peak is 3. So plan 5 Gbps, plus about 15 to 25 percent for tunnels and growth. A 10 Gbps line fits well."),
+    "One peak, or all averages. The larger one counts.", { fail: "Somebody adds all peaks: 30 Gbps. The offer is three times too expensive, and the competitor wins." }),
+  part("Everyone needs the same clock", "Two trains use one track in turns. Each waits for its time. If one watch is wrong by a minute, both watches look fine, and the trains still meet.",
+    line(["GPS", "*Grandmaster", "Site"], "", "PTP"),
+    tb("Need|For|How exact", "Same speed (frequency)|All 4G and 5G|50 parts in a billion on the air", "Same time (phase)|TDD, where up and down take turns|Within 1.5 microseconds of the true time") + p("The time comes from a <b>satellite receiver</b> at the site, or over the network with <b>PTP</b>. For PTP, the routers on the way must help. If not, their waiting times spoil it."),
+    "TDD needs time, not only speed. 1.5 microseconds are the budget from the source to the antenna.", { fail: "One site loses its clock and runs early. Its neighbours suffer first, because it sends while they still listen. If it runs late, it suffers itself.", arch: "Many old transport networks carry data well, but not PTP. Ask this before you promise 5G on mid-band with existing routers." }),
+  part("Signs on the packets, and their size", "On the motorway there's a lane for ambulances. It only helps if the driver in the van knows that this is an ambulance, although it's packed in a box.",
+    line(["5QI", "*DSCP", "Queue"]),
+    p("The transport doesn't know 5QI. The gNB and UPF must write a mark on the <b>outside</b> of the tunnel: the <b>DSCP</b>. Routers put it into the right queue.") + p("Packets also get bigger on the way:") + tb("Added|Bytes", "GTP-U tunnel, IPv4 (IP 20, UDP 8, GTP 8)|36", "5G extra header with the QFI|8", "IPsec|About 50 to 80") + p("A phone packet of 1,500 bytes doesn't fit into a normal 1,500 line any more. Use larger packets on the transport (for example 1,700 or 9,000), or tell the phones to send smaller ones."),
+    "Mark outside, and make room for the tunnel.", { fail: "Voice has QCI 1 in the radio, but no mark on the outside. In the busy evening it waits behind the films.", arch: "Make one table: 5QI, DSCP, queue. Radio, transport and core teams sign the same page." }),
+  part("The tunnel from the mast", "The site is a small house in a field, with a lock from the shop. Whoever opens it has a cable that leads into your core.",
+    line(["gNB", "*SecGW", "Core"], "IPsec", "inside"),
+    p("The radio encryption ends at the site. From there to the core, <b>IPsec</b> protects the data, up to a <b>security gateway</b>.") + ul("The site shows a certificate, the gateway too", "Tunnels for control, user data and management", "Two gateways in two places, and a site that knows both") + p("If your own fibre and rooms are really closed, the standard lets you decide without it. Over rented lines or home internet, use it always."),
+    "The mast is the weakest door. IPsec is its lock.", { fail: "All certificates were made on the same day, and they end on the same day. In one night, 800 sites go dark.", arch: "In each design with a SecGW, write three lines: who renews certificates, who gets the warning, and what happens when the second gateway carries all sites." })
+] });
+Object.assign(FLOWS, {
+nat64: { t: "An IPv6 phone opens an old website", s: "The site has only IPv4. DNS64 and NAT64 build the bridge", n: ["Phone", "PGW / UPF", "DNS64", "NAT64", "Website", "Log"], st: [
+  [0, 1, "Session: IPv6", "NAS", "The phone asks for an IPv6 session."],
+  [1, 0, "Prefix /64", "RA", "It gets a prefix and makes the rest of the address itself."],
+  [0, 2, "AAAA for the site?", "DNS", "Give me the IPv6 address of this name.", "The phone uses a foreign DNS server: it doesn't know your NAT64, and old sites don't open."],
+  [2, 2, "Only IPv4 found", "in the DNS64", "The site has an A record (IPv4), but no AAAA record (IPv6)."],
+  [2, 0, "Made-up AAAA", "DNS", "The NAT64 prefix, with the IPv4 address of the site hidden at the end."],
+  [0, 3, "SYN over IPv6", "IPv6", "The packet goes to the made-up address. The route leads to the NAT64.", "The route to the NAT64 prefix is missing: DNS works, but nothing opens."],
+  [3, 3, "Pick address, port", "in the NAT64", "A public IPv4 address and a free port for this customer.", "All ports of the block are in use: new pages don't open, old ones go on."],
+  [3, 5, "Who has the block", "log", "Customer prefix, public address, port block and time.", "The clock is wrong: the log later points to the wrong customer."],
+  [3, 4, "SYN over IPv4", "IPv4", "The website sees a normal IPv4 visitor."],
+  [4, 3, "SYN-ACK", "IPv4", "The answer to the public address and port."],
+  [3, 0, "SYN-ACK in IPv6", "IPv6", "Translated back. The phone notices nothing."] ] },
+bgp: { t: "An internet link fails", s: "Two borders, two providers. What must happen in which order", n: ["Core router", "Border A", "Border B", "Provider 1", "Provider 2", "Internet"], st: [
+  [3, 1, "I know all routes", "BGP", "Provider 1 announces its routes to border A."],
+  [4, 2, "I know it too", "BGP", "Provider 2 announces its routes to border B."],
+  [1, 0, "Use me: 200", "BGP inside", "Border A passes the routes on, with Local Preference 200."],
+  [2, 0, "Or me: 100", "BGP inside", "Border B offers the same, with 100. The higher one wins, so traffic goes to A. For this, B needs the setting best external.", "Without best external, B keeps its offer back until A's route is gone: the change takes longer."],
+  [0, 1, "Normal traffic", "IP", "All outgoing traffic takes border A."],
+  [3, 1, "Line breaks", "fibre", "Somewhere on the way. The port on border A may stay green."],
+  [1, 1, "BFD: no answer", "in border A", "The small signs of life are missing, so the link counts as dead.", "BFD isn't set up: border A waits for the BGP timer, up to three minutes."],
+  [1, 0, "My routes are gone", "BGP inside", "Border A takes its routes back.", "Border A still offers a default route: the core keeps sending traffic into the hole."],
+  [0, 2, "Traffic to B", "IP", "The core uses the second offer.", "Link B is too small for everything: the backup works, and all are slow."],
+  [3, 5, "Not here any more", "BGP", "Provider 1 takes back your addresses, after it has noticed the failure too."],
+  [5, 4, "The other way in", "BGP", "The internet now uses the way through provider 2. This can take a minute or more."],
+  [4, 2, "Answers arrive", "IP", "Incoming traffic comes through border B. Now both directions work again.", "Border B has its own firewall without a copy of the sessions: old connections break."] ] },
+sdwan: { t: "A new branch opens", s: "The box arrives by post. Nobody in the branch is a technician", n: ["Branch box", "Internet line", "Start server", "Controller", "Data centre", "Cloud app"], st: [
+  [3, 2, "Box 4711: bank A", "before", "Serial number, customer and branch type are entered before the box is sent.", "The serial number is wrong: the box calls, and nobody knows it."],
+  [0, 1, "DHCP: address?", "line 1", "Someone plugs in power and cable. The box asks for an address."],
+  [1, 0, "Address, DNS", "line 1", "Now the box has internet, nothing more."],
+  [0, 2, "Who am I?", "HTTPS", "The box shows its serial number and its certificate from the factory.", "The clock of the box is wrong: the certificate seems not valid yet."],
+  [2, 0, "Your controller", "HTTPS", "You belong to bank A. Here is your controller."],
+  [0, 3, "Secure connection", "control", "Both sides check certificates."],
+  [3, 0, "Settings, rules", "control", "Branch type 2: networks, applications, ways, security."],
+  [0, 4, "Tunnel, line 1", "IPsec", "Encrypted, straight to the data centre.", "UDP 500 or 4500 is closed on this line: no tunnel."],
+  [0, 4, "Tunnel, line 2", "IPsec", "The same over 5G. Now there are two ways."],
+  [0, 0, "Measure both", "in the box", "Delay, loss and jitter, again and again."],
+  [0, 4, "Payments: line 1", "tunnel", "The rule says: under 100 ms and almost no loss. Today line 1 is the better one."],
+  [0, 5, "Cloud: direct", "internet", "The office app doesn't take the way through the head office."],
+  [0, 0, "Line 1 gets bad", "in the box", "Loss goes up to 4 percent. The line isn't dead, only bad."],
+  [0, 4, "Payments: line 2", "tunnel", "The box moves them within seconds. The cashier notices nothing.", "Both lines use the same last cable: both are bad at the same time."],
+  [0, 3, "Report", "control", "What happened, when and on which line. Good proof against the line provider."] ] },
+haul: { t: "A new 5G site goes on air", s: "Before the first phone: address, tunnel, clock and settings", n: ["gNB", "Site router", "Clock", "SecGW", "Management", "AMF"], st: [
+  [0, 1, "DHCP: address?", "transport", "The new gNB asks for an address on the management network."],
+  [1, 0, "Address, SecGW", "transport", "Address, and where to find the security gateway.", "Wrong VLAN on the port: no answer. The team on the mast waits."],
+  [0, 3, "IKE: certificate", "IPsec", "The gNB shows its operator certificate, which it got earlier with its factory one. The gateway shows its own.", "The gNB never got its operator certificate: no tunnel."],
+  [3, 0, "Tunnel is up", "IPsec", "Now the site can reach the inside, and nothing before."],
+  [0, 4, "Here I am", "management", "Serial number and place."],
+  [4, 0, "Software, settings", "management", "Cells, neighbours, network codes, tracking area, AMF addresses."],
+  [2, 0, "PTP: the time", "transport", "Sync messages from the clock, again and again.", "A router on the way doesn't support PTP: the time isn't exact enough."],
+  [0, 0, "Within 1.5 µs?", "in the gNB", "A TDD cell must not send before the time is right."],
+  [0, 5, "SCTP + NG Setup", "N2", "I'm this gNB, with these tracking areas and slices."],
+  [5, 0, "NG Setup answer", "N2", "The AMF knows the site.", "The tracking area is unknown in the AMF: setup is refused."],
+  [0, 0, "Cell on air", "radio", "Only now does the antenna send."] ] }
+});
+Object.assign(NEED, {
+nat64: ["This is the start: without a session there's no address.", "The prefix comes only after the request.", "The phone needs an address before it can ask the DNS.", "The DNS64 looks only after the question.", "The DNS64 must first see that there's no IPv6 address.", "The phone needs the made-up address first.", "The NAT64 chooses a port only when a packet arrives.", "The block must be chosen before it can be logged.", "The NAT64 needs a public address and port first.", "The website answers only a request.", "The NAT64 must first have the answer."],
+bgp: ["This is a start: a border can pass on only what it has learned.", "This is a start: border B learns its routes from its own provider.", "Border A must first have the routes from provider 1.", "Border B must first have the routes from provider 2.", "The core needs both offers before it can choose the better one.", "The story begins in normal operation.", "The link must fail before the signs of life are missing.", "Border A must notice the failure first.", "The core changes only when the better routes are gone.", "Provider 1 acts only after the failure.", "The internet looks for another way only after provider 1 has taken the routes back.", "Answers come this way only after the internet has changed it."],
+sdwan: ["This is the start: the box must be known before it calls.", "The box must be entered before it's sent and plugged in.", "The line answers only a request.", "The box needs an address first.", "The start server must first know who is calling.", "The box needs the name of its controller first.", "Settings come only over the secure connection.", "The box learns the data centre from its settings.", "The box learns the second line's rules from its settings.", "There must be two tunnels before they can be compared.", "The best line is known only after measuring.", "The rule for cloud apps comes with the settings.", "A change shows only after the lines are being measured.", "The box moves traffic only after it sees the problem.", "It can report the change only after it has happened."],
+haul: ["This is the start: without an address nothing works.", "The router answers only a request.", "The gNB must know the gateway's address first.", "The gateway must check the certificate first.", "Management is reachable only through the tunnel.", "Management must first know which site is calling.", "The site needs its settings to know its clock.", "The gNB can check the time only after it gets it.", "The gNB needs the AMF address from its settings.", "The AMF answers only a request.", "The cell needs the right time and a core that knows it."]
+});
+Object.assign(EITHER, { nat64: [[7, 8], [7, 9], [7, 10]], bgp: [[0, 1], [0, 3], [1, 2], [2, 3], [7, 9], [8, 9], [7, 10], [8, 10], [7, 11], [8, 11], [6, 9], [6, 10], [6, 11]], sdwan: [[7, 8], [7, 11], [8, 11], [9, 11], [10, 11], [11, 12], [11, 13], [11, 14]], haul: [[6, 8], [6, 9], [7, 8], [7, 9]] });
+QUIZ.push([
+  ["What does 100.64.0.0/10 serve for?", "Addresses between operator and customers behind CGNAT", "Public addresses for business customers", "Addresses for servers in the data centre only", "Multicast for television", "It can't collide with the private ranges in a home."],
+  ["Each customer gets 1,000 ports. About how many share one public address?", "64", "1,000", "16", "254", "About 64,500 usable ports divided by 1,000."],
+  ["The police ask who used a public address yesterday at 14:03. What else do you need?", "The port", "The name of the website", "The IMEI of the phone", "The size of the download", "With CGNAT many customers had this address at that moment."],
+  ["What does a phone normally get for an IPv6 session?", "A /64 prefix", "One single address from the HSS", "A /24 network", "Only a port block", "It makes the second half of the address itself."],
+  ["An app writes an IPv4 address directly, and the phone has only IPv6. What helps?", "The translator in the phone (CLAT)", "A bigger port block", "DNS64 alone", "A second APN for voice", "DNS64 helps only when a name is asked for."],
+  ["Which step makes the CGNAT purchase smaller?", "Turning on IPv6 for customers", "Using shorter log times", "Selling more public addresses", "Making the port blocks larger", "Traffic that uses IPv6 end to end doesn't touch CGNAT."]
+], [
+  ["A router has routes for 10.0.0.0/8 and 10.1.5.0/24. Where does a packet for 10.1.5.9 go?", "To the /24", "To the /8", "Half to each one", "To the default route", "The longest, most exact prefix wins."],
+  ["Which BGP value do you use to choose the way for outgoing traffic?", "Local Preference", "MED sent to the neighbour", "A longer own AS path", "The hold timer", "It's your own decision, and the highest value wins."],
+  ["The far end is dead, but your port stays green. What finds it fastest?", "BFD", "The BGP hold timer", "SNMP every five minutes", "A call from a customer", "Small signs of life several times a second."],
+  ["Customers with the new pool get an address, but no answers. What do you check first?", "If the pool is announced", "If the SIM keys are right", "If the radio is full", "If the OCS has balance", "Without a route, the internet can't send anything back."],
+  ["What does RPKI prove?", "Which AS may announce a prefix", "That a website is safe", "That the link has enough capacity", "Which customer uses an address", "It stops many false announcements, mostly mistakes."],
+  ["Traffic leaves through firewall A and comes back through B. What happens?", "B drops it, because it knows no session", "It gets faster on both ways", "A and B share the load well", "BGP corrects it within a second", "Bring it back the same way, or let the two share sessions."]
+], [
+  ["Which router in MPLS doesn't know the customers?", "P", "PE", "CE", "The one at the head office", "It only looks at labels."],
+  ["Two customers both use 10.1.0.0/16. What keeps them apart on the PE?", "A VRF for each one", "A faster line", "Different VLAN colours", "A shared firewall", "Each has its own routing table."],
+  ["The bank asks: is MPLS encrypted? What is right?", "No, only separated", "Yes, always with AES", "Yes, by the labels", "Only inside one city", "If it needs encryption, add it on top."],
+  ["What can SD-WAN not do?", "Make a slow line carry more than it can", "Choose a way for each application", "Use 5G as a second line", "Change rules from one place", "It can repair some loss and choose the better line, but it can't add capacity."],
+  ["Two internet lines, one digger, branch offline. What was forgotten?", "Different ways into the building", "A larger controller", "A longer contract", "A second VRF", "Two contracts can still use one duct."],
+  ["Small pages open, large ones hang over the tunnel. What do you suspect?", "The packet size (MTU)", "The route target", "The price plan", "The DNS server", "The tunnel needs space. Set the MSS or a smaller MTU."]
+], [
+  ["Which part of the transport is the strictest about delay?", "Fronthaul", "Backhaul", "Midhaul", "The link to the billing system", "About 0.1 ms one way between RU and DU."],
+  ["Ten sites, peak 3 Gbps and busy average 0.5 Gbps each. What do you plan for, before the extra?", "5 Gbps", "30 Gbps", "3 Gbps", "0.5 Gbps", "The larger one of: one peak, or all averages."],
+  ["Why does TDD need exact time?", "Sending and receiving take turns", "The SIM checks the clock", "Billing needs the hour", "The fibre gets warm", "If one site is early, it sends while its neighbours still listen."],
+  ["Who tells the transport that a tunnel packet is voice?", "gNB and UPF, with a DSCP mark outside", "The phone, with its APN", "The PCRF, directly over Gx", "The router, by listening to it", "The transport doesn't see 5QI."],
+  ["How many bytes does a GTP-U tunnel over IPv4 add in 4G?", "36", "4", "8", "150", "20 for IP, 8 for UDP and 8 for GTP."],
+  ["800 sites lose their tunnel in the same night. What do you check first?", "The end date of the certificates", "The weather", "The price plans", "The number of phones", "Many certificates are made on the same day."]
+]);
+TRACES.push(
+{ g: "IP and transport", t: "One game that never starts", les: 32, say: "A new data plan uses IPv6 only. Everything works, except one old game. On the old plan the same phone plays it well.", key: 3, tr: [
+  ["20:01:00.000", "PGW", "Phone", "Router advertisement", "Prefix 2001:db8:77:12::/64", "The session has an IPv6 prefix. Normal for this plan."],
+  ["20:01:05.110", "Phone", "DNS64", "AAAA for news.example", "", "A normal question for a name."],
+  ["20:01:05.140", "DNS64", "Phone", "AAAA answer", "64:ff9b::c633:6407", "The made-up address for an old site. NAT64 will do the rest. This part works."],
+  ["20:03:12.500", "Game", "Phone", "Connect to 198.51.100.20", "Error: network is unreachable. No IPv4 on this phone, CLAT: off", ""],
+  ["20:03:20.000", "Phone", "NAT64", "Data for news.example", "OK", "NAT64 is fine. The news page loads at the same moment."]],
+  why: "The game connects to an IPv4 address that is written in the app. It never asks the DNS, so DNS64 can't help. The phone would need its own translator, and it's off.",
+  q: ["The app uses a fixed IPv4 address", "The NAT64 has no free ports left", "The DNS64 gives a wrong address"],
+  fix: "Turn on 464XLAT for this phone model through the operator settings, or give the plan dual stack until it's ready. Test the ten most used apps before each new IPv6 plan.",
+  code: "Name asked: DNS64 and NAT64 are enough. Address written in the app: the phone needs CLAT." },
+{ t: "Every second page", les: 33, say: "A second internet link was added at the weekend. Since then, about every second connection fails. Both links show green.", key: 2, tr: [
+  ["09:15:01.000", "Customer", "Firewall A", "SYN to 203.0.113.80", "Session created", "The way out goes through firewall A. It remembers the connection."],
+  ["09:15:01.020", "Firewall A", "Website", "SYN", "Sent over link 1", "Normal."],
+  ["09:15:01.055", "Website", "Firewall B", "SYN-ACK", "Came in over link 2. No session found: dropped", ""],
+  ["09:15:02.000", "Customer", "Firewall A", "SYN, again", "Same session", "The phone waits for an answer and tries again."],
+  ["09:15:09.000", "Monitoring", "Team", "Link 1: up. Link 2: up", "Load 41% and 38%", "Both links are fine. That's why nobody finds the fault here."]],
+  why: "The answer comes back over the other link. Firewall B has never seen this connection, so it throws the answer away.",
+  q: ["The way back uses a firewall without the session", "The website blocks every second visitor", "The second link has too little capacity"],
+  fix: "Let the two firewalls share their sessions, or make sure that each address range leaves and returns through the same side. Before the next change, draw both directions.",
+  code: "SYN on one box, SYN-ACK on another: asymmetric routing. Always look at both directions." },
+{ t: "Small pages yes, big pages no", les: 34, say: "The first pilot branch is on SD-WAN. Chat works and ping is fine, but the bank's main application hangs on a white page.", key: 2, also: 4, tr: [
+  ["11:20:00", "Branch PC", "Data centre", "ping, 56 bytes", "Answer after 18 ms", "The way exists. But a small ping proves only small packets."],
+  ["11:20:10", "Branch PC", "Data centre", "ping, 1,372 bytes, don't fragment", "Answer after 19 ms", "Still fine. 1,372 plus 28 bytes of headers make 1,400."],
+  ["11:20:20", "Branch PC", "Data centre", "ping, 1,472 bytes, don't fragment", "No answer, and no message why", ""],
+  ["11:21:00", "Branch PC", "Data centre", "TCP SYN", "MSS 1460", "Normal for a PC. The SD-WAN box should lower this number on the way."],
+  ["11:21:00", "Data centre", "Branch PC", "Large answer, 1,500 bytes", "Sent 5 times, never confirmed", "The large answer never arrives. It shows the same fault from the other side."]],
+  why: "The tunnel has room for about 1,400 bytes. Larger packets may not be cut, so they are lost, and the message that would explain it is blocked on the way.",
+  q: ["Packets are too large for the tunnel", "The application server has too little memory", "The branch has the wrong DNS server"],
+  fix: "Set the MSS on the SD-WAN box, for example to 1,360, and the MTU of the tunnel to 1,400. Allow the ICMP messages about size through the firewall. Add a large ping to the acceptance test of each branch.",
+  code: "Small works, large hangs: test with a large ping that may not be cut." },
+{ t: "The healthy site that disturbs its neighbours", les: 35, say: "Since last night, five 5G sites in one area have a bad uplink. A sixth site between them has no alarm that anyone took seriously.", key: 3, tr: [
+  ["07:00:00", "Site 1 to 5", "Radio team", "Uplink noise", "15 dB higher than yesterday", "Five sites suffer. That's the result, not the reason."],
+  ["07:05:00", "Site 1", "Radio team", "Clock status", "PTP locked, offset 0.2 microseconds", "This site has the right time."],
+  ["07:06:00", "Site 3", "Radio team", "Clock status", "PTP locked, offset 0.3 microseconds", "This one too."],
+  ["07:08:00", "Site 6", "Radio team", "Clock status", "Holdover for 9 hours, estimated offset 6.8 microseconds early", ""],
+  ["07:09:00", "Site 6", "Radio team", "Traffic", "Normal", "The guilty site feels well. Its own phones follow its clock."]],
+  why: "Site 6 lost its time source and has gone on with its own clock. It's now several microseconds early, far over the limit of 1.5, so it sends while the neighbours still listen.",
+  q: ["Site 6 runs on its own clock and has drifted", "Sites 1 to 5 have broken receivers in the cold", "The transport line to the five sites is full"],
+  fix: "Switch the TDD cells of site 6 off now, then repair the time source. Set the gNB to stop sending when holdover is too long, and make the holdover alarm a serious one.",
+  code: "TDD: look for the site with a clock alarm, not for the sites with the complaints." }
+);
+WORDS.push(...`CGNAT|Many customers share one public IPv4 address, told apart by ports.
+Port block|A group of ports given to one customer on a shared address.
+NAT64 / DNS64|Pair that lets an IPv6-only phone reach IPv4-only sites.
+464XLAT / CLAT|Small translator in the phone for apps that use IPv4 addresses directly.
+Dual stack|Phone or line with IPv4 and IPv6 at the same time.
+AS|Number of one network in BGP, for example an operator.
+BGP|Protocol between networks: who can reach which addresses, and over whom.
+OSPF / IS-IS|Protocols that find the shortest way inside one network.
+BFD|Very fast signs of life between two routers.
+RPKI|Signed record that says which AS may announce a prefix.
+Anycast|Several servers announce the same address, and the nearest answers.
+MPLS|Forwarding by labels in place of addresses inside an operator's network.
+PE / P / CE|Edge router of the operator, inner router, router at the customer.
+VRF|Separate routing table for one customer on a shared router.
+EVPN|Modern way to build layer 2 and layer 3 services with BGP.
+SD-WAN|Boxes in the branches that choose the best line for each application.
+SASE|Security from the cloud, together with SD-WAN.
+Fronthaul|Line between radio unit and DU. Very strict about delay.
+PTP|Exact time over the network, needed for TDD.
+Holdover|A site goes on with its own clock after losing the time source.
+DSCP|Mark on an IP packet that tells routers which queue to use.
+MTU / MSS|Largest packet on a line, and largest piece of data in one TCP packet.
+SecGW|Gateway where the IPsec tunnels of the radio sites end.`.split("\n").map(l => l.split("|")));
+LESSONS.push(
+{ ph: 4, g: "Telco cloud: where a 5G core lives", t: "From a box to a container", s: "Kubernetes in telecom words", flow: "pod", parts: [
+  part("Own house, flat, hotel room", "In your own house, everything belongs to you, also the empty rooms. In a flat you share the building. A hotel room is ready in minutes, and nobody asks which room you had yesterday.",
+    fan("Software runs in", "A box: own house", "A VM: a flat", "*A container: a room"),
+    tb("|Contains|Starts in", "Box (appliance)|Hardware and software from one supplier|Weeks, by lorry", "Virtual machine|Own operating system, software|Minutes", "Container|Only the software and its files. It shares the operating system of the server|Seconds") + p("A network function in VMs is called <b>VNF</b>, in containers <b>CNF</b>. A 5G core is usually offered as CNF today."),
+    "The smaller the unit, the faster it starts, and the less it should remember.", { fail: "An old MME is packed into one giant container. It starts in 20 minutes and can't be split. It's the old box in new clothes." }),
+  part("Five words are enough to begin", "A shipping company has ships, containers and a harbour master. You don't say: put my box on ship 7. You say: I need three of these, somewhere safe.",
+    fan("Cluster", "Node: a server", "*Pod: smallest unit", "Deployment: how many"),
+    tb("Word|Meaning|In telecom words", "Cluster|All servers together|The core site", "Node|One server|Careful: not a network node!", "Pod|One or more containers that live together, with one IP address|One working copy, for example of the SMF", "Deployment|I want three equal pods|N+1", "Namespace|A named area in the cluster|A room for each team or product") + p("The brain is the <b>control plane</b>: the API server, a scheduler that chooses servers, controllers that watch, and <b>etcd</b>, the memory of the cluster."),
+    "Cluster, node, pod, deployment, namespace. With these you can follow most meetings.", { fail: "In a meeting, one person says node and means the AMF, the other means a server. Clear this up in the first five minutes." }),
+  part("Tell it what, not how", "You set the air conditioner to 24 degrees. You don't switch it on and off all day. It compares, and acts.",
+    line(["Wanted: 3", "*Compare", "Running: 2"]),
+    p("You write the <b>wanted state</b> in a file: three SMF pods, this version, this memory. Controllers compare it with the real state all the time and close the gap.") + ul("A pod dies: a new one is started, without a ticket", "You change 3 to 5: two more start", "Somebody deletes one by hand: it comes back") + p("It's the same idea as the closed loop in OSS. TMF calls it intent."),
+    "Kubernetes always asks: is it as you wished?", { fail: "A person repairs something by hand in a running pod. An hour later the pod is replaced, and the repair is gone.", arch: "The question in each review: is this in the file, or only in the system? What isn't in the file won't survive." }),
+  part("How do they find each other?", "In a hotel you call reception, not room 312. The person behind the desk changes, the number doesn't.",
+    line(["Client", "*Service", "3 pods"]),
+    p("Pods come and go, and each new one has a new IP address. So in front of them stands a <b>Service</b>: one fixed name and address that leads to the healthy pods.") + p("In 5G there are two phone books:") + tb("Book|Knows|Asks", "Kubernetes DNS and Service|Pods inside this cluster|Is there a healthy copy?", "NRF|Network functions, also in other sites|Who can do this slice, this area, this task?") + p("They work together: the AMF learns the address of the SMF from the NRF, and behind this address a Service or load balancer chooses a pod."),
+    "Kubernetes knows copies. The NRF knows abilities.", { fail: "An SMF registers its pod address in the NRF. The pod is replaced, and for minutes others call a number that no longer exists." }),
+  part("Where does the memory live?", "A hotel guest who changes rooms wants to find the luggage. If it stays in the old room, moving is no fun. If it's at reception, nobody notices.",
+    line(["SMF pod", "*Data store", "New pod"]),
+    p("A pod can disappear at any time. If it holds the sessions only in itself, they're gone too. So good CNFs keep the state outside:") + tb("What|Where", "Sessions, contexts|A fast data store, copied to several servers (in 5G words: UDSF, or the supplier's own)", "Subscriber data|UDR, a database with fixed storage", "Settings|In files in Git, given to the pod at the start") + p("Databases use a <b>StatefulSet</b>: each pod keeps its name and its own disk."),
+    "Pods may forget. The data store may not.", { fail: "The supplier says stateless, but a restart of one pod drops 50,000 sessions. The word was in the slides, not in the software.", arch: "Don't ask: is it cloud native? Ask: kill this pod while I watch. What do the customers notice?" }),
+  part("Who is to blame at 3 am?", "The oven is from one shop, the gas from another, the recipe from a third. The cake is burnt. Each of them says: not me.",
+    fan("5G core", "App: supplier A", "*Platform: B", "Servers: C"),
+    p("With a box you had one supplier and one number to call. Now there are layers:") + ul("<b>Application</b>: the network functions", "<b>Platform</b>: Kubernetes, storage, network", "<b>Hardware</b>: servers and switches") + p("Often three contracts. So you need two things: a list of tested combinations, and one partner who takes the call and finds the layer."),
+    "More freedom, more seams. Somebody must own the seams.", { fail: "The app is approved for platform version X only. The platform needs an urgent security update to Y. Nobody may do anything.", arch: "Small operator, small team: a full stack from one supplier can be right, although it's less open. Say this honestly in the options." })
+] },
+{ ph: 4, t: "A 5G core on Kubernetes", s: "Why telecom needs more than a web shop", flow: "scale", parts: [
+  part("Easy guests and difficult guests", "Most hotel guests want a bed. One brings a grand piano, needs the ground floor and may not be moved. The hotel can do it, but not in any room.",
+    fan("5G core", "Easy: PCF, NRF, UDM", "Middle: AMF, SMF", "*Hard: UPF"),
+    tb("|Like a web app|Special", "PCF, UDM, AUSF, NRF, NSSF|Yes, HTTP and a database|Little", "AMF|Mostly|SCTP to thousands of gNBs", "SMF|Mostly|PFCP to the UPF, many sessions", "UPF|No|Every packet of every customer, at full speed") + p("So a design often has two kinds of servers: normal ones for control, and special ones for the UPF."),
+    "Control is a web app with strict rules. The UPF is a router in a container.", { arch: "Ask for the UPF numbers with your packet size and with all features on, on this exact server. Slides often show large packets and no features." }),
+  part("One cable isn't enough", "A normal flat has one door. A restaurant needs one for guests, one for deliveries and one for the bins. If all use the front door, nobody is happy.",
+    fan("UPF pod", "eth0: Kubernetes", "*N3: to the sites", "N6: internet"),
+    p("Normally a pod has one network card. A telecom pod needs several, on separate networks: N2, N3, N4, N6.") + ul("<b>Multus</b> gives a pod more network cards", "<b>SR-IOV</b> gives a pod a piece of the real card, past the slow software in between", "Each one lands in its own VLAN or VRF outside") + p("That's the point where the cloud team and the network team must sit at one table."),
+    "Several networks for one pod: Multus. A direct way to the card: SR-IOV.", { fail: "The pod starts, all lights are green, but N3 is in the wrong VLAN. Kubernetes sees nothing: for it, only eth0 counts." }),
+  part("Packets at full speed", "A cashier who also answers the phone and signs for parcels is slow. Give one person only this cash desk, everything within reach, and the queue moves.",
+    fan("UPF", "*Own CPU cores", "Large memory pages", "Same side: NUMA"),
+    p("10 Gbps with small packets are almost 15 million packets each second. For each one, a CPU core has only a few hundred steps. So the UPF gets:") + tb("Help|Why", "DPDK or similar|The software takes packets straight from the card, without waiting for the system", "Fixed cores (CPU pinning)|Nobody else interrupts", "Huge pages|Less searching in the memory", "NUMA|Card, memory and core on the same side of the server"),
+    "Own cores, near memory, straight from the card.", { fail: "After a repair, the UPF runs on a server where the card is on the other side. Everything works, but at the busy hour it loses packets.", arch: "These cores are always at 100 percent, even at night, because the software always asks for packets. Tell the operations team, or they'll open a ticket each day." }),
+  part("The gNB wants a fixed address", "The postman has walked to the same door for 20 years. If you move each week, you need a mailbox that stays.",
+    line(["gNB", "*Fixed address", "AMF pods"], "SCTP"),
+    p("Each gNB keeps a long connection to the AMF, with <b>SCTP</b>. It isn't a short question like in HTTP. If the pod behind it dies, the connection breaks, and the gNB must build a new one.") + ul("The AMF needs a fixed address outside the cluster", "The load balancer must know SCTP. Many don't", "Good designs separate: one part holds the connection, another does the work", "An AMF Set shares the phones: another AMF of the set can go on"),
+    "HTTP asks and leaves. SCTP stays. Plan for it.", { fail: "The platform team moves pods at noon, as with any web app. 900 sites lose their connection to the AMF at once." }),
+  part("Not all eggs in one basket", "Three brothers work as guards, so that one is always awake. But they all sleep in the same house, and the house has one fuse.",
+    fan("3 AMF pods", "*3 servers", "2 racks or more", "2 power lines"),
+    tb("Word|What you say with it", "Request|I need at least this much CPU and memory. It's kept for me", "Limit|Never more than this", "Anti-affinity|Never two of us on one server", "Zone|Spread us over racks or rooms", "Priority|If space is short, I stay and the test system goes") + p("If a pod needs more memory than its limit, its container is killed and started again. If it needs more CPU, it only gets slower. Slow is harder to see."),
+    "Copies help only if they don't share the same fate.", { fail: "Three copies, one server. The scheduler prefers to spread them, but the others were full, and nobody had made it a rule.", arch: "Count the spare: if one server dies, do its pods still fit on the others? With 4 servers, each may be filled to 75 percent at most." }),
+  part("Growing and shrinking", "A restaurant calls two more waiters on Diwali evening. That works. But if a waiter goes home in the middle, somebody has to take over the tables.",
+    line(["Load", "*More pods", "Drain, stop"]),
+    p("A rule can say: above 70 percent CPU, start another pod. Growing is easy. Shrinking is the difficult half:") + ul("New sessions go to other pods (<b>drain</b>)", "Running sessions end, or move over the common data store", "Only then does the pod stop") + p("In telecom, CPU is often the wrong signal. Better: sessions, registrations per second, waiting messages."),
+    "Growing takes a minute. Shrinking takes patience.", { fail: "The rule reacts to CPU, up and down, every few minutes. Pods start and stop all evening, and each stop costs sessions.", arch: "Your licence may count sessions or pods. Ask before you turn on automatic growth, or the bill grows automatically too." })
+] },
+{ ph: 4, t: "Updates without an outage", s: "Rolling, canary, Git and the way back", flow: "canary", parts: [
+  part("One after the other", "A school paints its classrooms. It doesn't close the school. One class moves to the spare room, the room is painted, then the next.",
+    line(["Old 3", "*2 + 1", "New 3"]),
+    p("A <b>rolling update</b> starts a new pod, waits until it's ready, then stops an old one. Two numbers control it:") + tb("Number|Question", "maxSurge|How many extra may run during the update?", "maxUnavailable|How many may be missing?") + p("In between, old and new work <b>side by side</b>. So both versions must understand each other and the same data."),
+    "Rolling means: for some time you run two versions.", { fail: "The new version writes a new format into the session store. The old pods can't read it, and half of the customers have errors during the update." }),
+  part("Alive isn't the same as ready", "The cook is in the kitchen, but the oven is still cold. If the waiter takes orders now, guests wait and leave angry.",
+    fan("Kubernetes asks", "Startup: started?", "*Readiness: take work?", "Liveness: stuck?"),
+    tb("Probe|If the answer is no", "Startup|Wait. The other two don't begin yet", "Readiness|Send no traffic to this pod. It isn't restarted", "Liveness|Restart it"),
+    "Not ready: no guests. Not alive: restart.", { fail: "The liveness check also tests the database. The database is slow for a minute, and Kubernetes restarts all healthy pods at once. A small problem becomes a big one.", arch: "Ask what the readiness check really tests. An open port isn't enough. A PCF is ready when it reaches the UDR and is registered in the NRF." }),
+  part("First a few customers", "A sweet shop has a new recipe. It doesn't change all shops overnight. One shop sells it for a week, and the owner watches the faces.",
+    { h: 170, n: { u: [60, 85, "Customers"], o: [225, 35, "95%: old version"], n: [225, 135, "5%: new version", "h"] }, l: [["u", "o"], ["u", "n"]] },
+    tb("Way|How|Good for", "Canary|A small part goes to the new version, then more|Most changes", "Blue and green|Two full systems, then switch|Large jumps, needs double space", "Rolling|Pod by pod|Small, safe changes") + p("In 5G, you can choose with the NRF (priority and capacity of each function), or by area, slice or test SIM. Begin with your own staff."),
+    "Small group, clear numbers, fixed waiting time, then more.", { fail: "The canary runs for ten minutes at 3 am. It looks perfect, because nobody is awake. In the evening it breaks.", arch: "Write the stop rule before you start: if registrations fail for more than 0.5 percent, go back. In the night, nobody should have to discuss." }),
+  part("The truth is in Git", "A family has one recipe book. If someone changes the recipe, they write it in the book with date and name. Then everybody cooks the same.",
+    line(["Git", "*Check", "Cluster"]),
+    ul("<b>Git</b>: all settings as files. Who changed what, when and why", "<b>Helm</b>: a package with templates and values for one product", "<b>GitOps</b>: a program in the cluster compares it with Git and brings it in line", "<b>Pipeline</b>: tests before anything goes live") + p("A change is a proposal in Git. A second person reads it. Going back means: take the old version from Git."),
+    "What isn't in Git doesn't exist.", { fail: "At night somebody changes a value directly in the cluster to save the evening. In the morning GitOps sets it back, and the fault returns.", arch: "Passwords and keys don't belong in Git as plain text. Ask where they live: a vault, or encrypted files." }),
+  part("The data has no way back", "You can repaint a wall. If you've thrown away the old furniture, the old photo won't help you.",
+    line(["Add new", "*Use both", "Remove old"]),
+    p("Software goes back in a minute. A changed database doesn't. So change it in three steps, often weeks apart:") + ul("<b>Add</b> the new field. The old software ignores it", "<b>Use both</b>: the new software writes both. Copy the old data over, and only then read the new one", "<b>Remove</b> the old one, when no old version is left") + p("Take a backup before, and try to restore it. A backup that nobody has restored is only a hope."),
+    "Add, use both, remove. Never all in one night.", { fail: "The plan says: way back possible at any time. But step 3 has already deleted the old column." }),
+  part("The platform also gets older", "You have a flat, and the building gets a new lift every year. You don't have to do it yourself, but you must live with it, and plan the day.",
+    fan("Updates", "Kubernetes: 3 a year", "*About 14 months", "App: test each one"),
+    p("Kubernetes brings about three versions a year, and each is supported for about 14 months. In telecom, ten years without a change were normal. That's over.") + ul("Updating means: empty a server (<b>drain</b>), renew it, go to the next", "A <b>disruption budget</b> says: never take more than one AMF pod away", "Platform suppliers sell longer support. Ask for how long, and at what price"),
+    "A cloud core is never finished. Budget for its care.", { fail: "Three years without updates. Now it needs about nine jumps, one after the other, and each one with a full test.", arch: "Put it in the cost table: two platform updates a year, often with more than one version jump each, with test system, people and night work. Many offers leave this line out." })
+] },
+{ ph: 4, t: "When a server dies", s: "Minutes, majorities, two sites and safety", flow: "nodefail", parts: [
+  part("Why does it take five minutes?", "A colleague doesn't come to work. First you wait ten minutes: maybe the bus. Then you call. Only then do you give the work to someone else.",
+    line(["Silent", "*Not ready", "Moved"], "~ 45 s", "5 min"),
+    tb("Time|What happens, with normal settings", "0 s|The server loses power", "About 40 to 50 s|The cluster marks it as not ready. No new traffic to its pods", "5 minutes more|Pods of a Deployment are given up and started elsewhere. Database pods (StatefulSet) wait until the server is back or somebody removes it from the cluster") + p("For a web shop that's fine. For a core it isn't. So you don't wait for new pods: enough <b>copies already run</b> on other servers, and a load balancer or the partner notices in a second or two."),
+    "Self healing repairs the reserve. It doesn't save the call.", { fail: "The offer says: self healing, so one copy is enough. The first broken server means almost six minutes without an SMF.", arch: "Ask two questions: when does traffic leave the dead pod, and when is the reserve complete again? They have very different answers." }),
+  part("The majority decides", "Three friends keep the key together. Two must agree to open. If two are ill, the third stands in front of a closed door, although the key works.",
+    fan("etcd: 3 copies", "1 lost: goes on", "*2 lost: stands still", "Rule: over half"),
+    p("The memory of the cluster, <b>etcd</b>, and many databases need more than half of their copies:") + tb("Copies|May lose", "2|0", "3|1", "5|2") + p("Without a majority, the cluster can't change anything. Pods that run normally go on running, but no pod is replaced or moved. Only a crashed container is restarted on its own server."),
+    "Odd numbers: 3 or 5. And two rooms can never make a safe majority alone.", { fail: "Two rooms, with 2 copies here and 1 there. The larger room burns, and the smaller one can't decide.", arch: "For a real majority you need a third place. It can be small, only for the vote, but it must have its own power and its own line." }),
+  part("One big cluster, or two?", "Two shops under one roof share the cash desk, and one fire. Two shops in two streets need two cash desks, but one fire doesn't close both.",
+    { h: 170, n: { g: [60, 85, "gNBs"], a: [230, 35, "Site A: own cluster", "h"], b: [230, 135, "Site B: own cluster"] }, l: [["g", "a"], ["g", "b"]] },
+    p("For two sites, the usual answer in telecom is: <b>two independent clusters</b>. A wrong setting or a bad update then hits only one.") + ul("Each site can carry the full load", "The 5G functions share the work: AMF Set or pool, NRF, UDR copies", "Update site A first, wait some days, then site B") + p("Session data can be copied between sites. It costs a line with low delay, and careful tests."),
+    "The core's own redundancy goes between sites. Kubernetes works inside one.", { fail: "One cluster over two sites. An administrator deletes a namespace by mistake, and both sites are empty in the same second." }),
+  part("Watching a thing that moves", "In a hotel you don't watch room 312. You watch: do the guests get their breakfast, how long do they wait, how many complain?",
+    fan("Watch", "*Success rate", "Delay", "How full?"),
+    tb("Kind|Answers|Often used", "Metrics|How much, how fast?|Prometheus, Grafana", "Logs|What exactly happened?|A central log store", "Traces|Which way did one request take?|OpenTelemetry") + p("Don't wake anyone because one pod restarted. Wake them when registrations fail. Alarm on what customers feel, and use the rest to find the cause."),
+    "Alarm on the service. Look at the pods later.", { fail: "The pod is replaced, and its logs are gone with it. The only witness has left. Send logs out at once.", arch: "Old OSS systems expect fixed names and SNMP. Plan how pods that live for a day appear in inventory and alarms: show the service, not the pod." }),
+  part("Doors in the cloud", "A shared building has a porter, keys for each floor and a list of who may enter. If everyone has the master key, the porter is only decoration.",
+    fan("Cluster", "Who may do what", "*Who may talk", "Which software"),
+    tb("Lock|What it does", "RBAC|Each person and program gets only the rights that it needs", "Network policy|The PCF may talk to the UDR, the test pod may not", "Signed images|Only tested software from your own store starts", "No root|It's much harder for a broken pod to take over the server", "Secrets|Keys come from a vault and are changed regularly") + p("In 5G, the functions also use TLS and tokens between them. Both layers are needed."),
+    "By default, every pod can talk to every pod. Change that first.", { fail: "The control panel of the cluster can be reached from the office network, with one shared password." }),
+  part("Own room, or public cloud?", "You can buy a kitchen, rent one, or order food. A wedding, a small family and a hospital choose differently, and all are right.",
+    fan("Where?", "Own data centre", "*Edge at customer", "Public cloud"),
+    tb("Part|Often good in", "UPF|Near the users: own site or at the customer", "AMF, SMF, PCF|Own data centre. Public cloud is possible, with two regions and good lines", "Test system|Public cloud, switched off at night", "Data analysis, portals|Public cloud, if the law allows the data there") + p("Ask in this order: What does the law say about the data? What happens if the line to the cloud is cut? Who is on duty at night? Only then the price."),
+    "Law, line, people, price. In this order.", { fail: "The price of the cloud servers looked good. Nobody counted the traffic that leaves the cloud, and for a UPF that's all of it.", arch: "For a private 5G network in a factory: UPF, AMF, SMF and the subscriber data (UDM, AUSF) on site, so that work goes on when the internet is down. Management can be elsewhere." })
+] });
+Object.assign(FLOWS, {
+pod: { t: "A new PCF pod starts", s: "From one line in Git to the first policy request", n: ["Git", "API server", "Scheduler", "Server", "PCF pod", "NRF", "SMF"], st: [
+  [0, 1, "PCF: 3, not 2", "GitOps", "The new wish arrives in the cluster."],
+  [1, 1, "One is missing", "in the cluster", "The controller compares: wanted 3, running 2. It creates a new pod entry."],
+  [1, 2, "Pod without server", "in the cluster", "The scheduler sees a pod that has no server yet."],
+  [2, 1, "Take server 4", "in the cluster", "Enough CPU and memory, and no other PCF there.", "No server has enough space: the pod stays in the state Pending."],
+  [1, 3, "This one is yours", "kubelet", "The agent on server 4 sees its new pod."],
+  [3, 3, "Load the image", "from the store", "The software package comes from your own store.", "Wrong name or no access: ImagePullBackOff."],
+  [3, 4, "Start", "on the server", "The container starts with its settings and keys.", "A setting is missing: it starts, fails and starts again. That's CrashLoopBackOff."],
+  [3, 4, "Ready?", "readiness", "The agent asks again and again. At first the answer is no: the PCF is still loading."],
+  [4, 5, "Register me", "Nnrf", "The PCF tells the NRF what it can do."],
+  [4, 3, "Yes, ready", "readiness", "Now the Service may send traffic to it."],
+  [6, 5, "Who is a PCF?", "Nnrf", "An SMF looks for a PCF for this slice and network."],
+  [5, 6, "This address", "Nnrf", "The address of the PCF service. Behind it are now three pods."],
+  [6, 4, "Policy please", "N7", "The new pod gets its first request.", "The pod was called ready too early: the first requests fail."] ] },
+scale: { t: "A festival evening: one more SMF pod", s: "Growing is easy, shrinking needs patience", n: ["Phones", "AMF", "SMF service", "Old pods", "New pod", "Data store", "Kubernetes"], st: [
+  [0, 1, "Many want sessions", "N1", "It's 8 pm, and everyone sends pictures."],
+  [1, 2, "Create sessions", "N11", "The AMF sends the requests to the address of the SMF service."],
+  [2, 3, "Share the work", "in the cluster", "A proxy that understands HTTP/2 spreads the requests. A simple Service spreads only connections."],
+  [3, 6, "We're at 80%", "metrics", "Sessions per second are over the limit in the rule.", "The rule looks only at CPU: the queue grows, and nothing happens."],
+  [6, 4, "Start", "in the cluster", "A new pod on a server with free space.", "The licence allows only the old number of pods."],
+  [4, 5, "Load what's needed", "in the cluster", "The new pod connects to the common store with all sessions."],
+  [4, 6, "Ready", "readiness", "Only now does it get work."],
+  [2, 4, "New sessions", "in the cluster", "It takes its share. The others can breathe.", "Only a simple Service: the old connections stay with the old pods, and the new pod has nothing to do."],
+  [6, 6, "Quiet for an hour", "in the cluster", "11 pm. The rule waits, so that it doesn't jump up and down."],
+  [6, 4, "Take no new ones", "drain", "The pod leaves the service, but goes on working."],
+  [4, 5, "Everything saved", "in the cluster", "The last changes of its sessions are in the store.", "Sessions live only in the pod: when it stops, they're gone."],
+  [6, 4, "Stop", "in the cluster", "After a waiting time, the pod ends."],
+  [2, 3, "Old sessions too", "in the cluster", "The next message for these sessions goes to another pod. It reads them from the store."] ] },
+canary: { t: "A new PCF version, 5 percent first", s: "With a stop rule that was written before", n: ["Engineer", "Git", "Pipeline", "Cluster", "Old PCF", "New PCF", "Monitoring"], st: [
+  [0, 1, "Version 8, for 5%", "change", "The change is a proposal in Git. A second person reads it."],
+  [1, 2, "Test it", "pipeline", "The pipeline begins by itself."],
+  [2, 2, "200 test calls", "test system", "Registration, session, quota, voice, slow-down.", "The test system has other settings than the real one: the tests are green and prove little."],
+  [2, 3, "Go", "GitOps", "Only a tested version may enter."],
+  [3, 5, "Start beside", "in the cluster", "The new version runs beside the old one. Nobody is moved yet."],
+  [5, 3, "Ready", "readiness", "Connected to the data store and registered."],
+  [3, 5, "5% of new sessions", "N7", "A small group. Staff SIMs first is even better.", "The new version writes data that the old one can't read."],
+  [5, 6, "My numbers", "metrics", "Success, delay and errors of the new version, separate from the old one."],
+  [6, 6, "Compare for a day", "in monitoring", "Including the evening. The stop rule: over 0.5% errors, go back.", "Only an average of both is shown: 5% hide well in it."],
+  [6, 0, "It's good", "report", "Numbers, not feelings."],
+  [0, 1, "Now 100%", "change", "The next proposal, again with a second person."],
+  [3, 5, "All new sessions", "N7", "Step by step: 25, 50, 100 percent."],
+  [3, 4, "Drain, then stop", "in the cluster", "The old version stays for some days. That's the short way back."] ] },
+nodefail: { t: "A server loses power", s: "What saves the customers, and what only repairs the reserve", n: ["AMF", "Service", "SMF pod A", "SMF pod B", "Server 1", "Kubernetes", "Data store"], st: [
+  [0, 1, "Session update", "N11", "Normal work. Pod A runs on server 1, pod B on server 2."],
+  [1, 2, "To pod A", "in the cluster", "Pod A works on the session and saves it in the common store."],
+  [2, 6, "Saved", "in the cluster", "Copies lie on three servers.", "Copies on one server only: they die together with it."],
+  [4, 4, "Power off", "hardware", "Server 1 is dead, and pod A with it."],
+  [0, 1, "Next message", "N11", "The AMF knows nothing about it."],
+  [1, 0, "No answer", "timeout", "The request went to the dead pod. After a second or two the AMF gives up."],
+  [0, 1, "Once more", "N11", "A second try, with the same content.", "No second try in the AMF: the customer sees an error."],
+  [1, 3, "To pod B", "in the cluster", "The second try uses a new connection, and this time the healthy pod gets it."],
+  [3, 6, "Read the session", "in the cluster", "Pod B has never seen it, but finds it in the store."],
+  [3, 0, "Done", "N11", "The customer has noticed a short wait, at most."],
+  [5, 5, "Server 1 is dead", "after ~ 45 s", "No sign of life. Pod A is taken out of the service."],
+  [5, 5, "Give up pod A", "after 5 min more", "With normal settings the cluster waits this long."],
+  [5, 3, "Pod C beside you", "in the cluster", "A new copy on server 3. Now the reserve is complete again.", "The other servers are full: pod C waits, and the next failure hurts."] ] }
+});
+Object.assign(NEED, {
+pod: ["This is the start: somebody must want a third pod.", "The cluster can compare only after it knows the new wish.", "The pod entry must exist before it can be placed.", "The scheduler chooses only after it sees the pod.", "The server learns it only after the choice.", "The server must first know what to load.", "The image must be there before it can start.", "Only a started container can be asked.", "The PCF can register only when it runs.", "In this design it says yes only after it's registered. Others do it the other way round.", "The SMF asks when it needs a PCF. In this story that's after the start.", "The NRF answers only a question.", "The SMF needs the address first."],
+scale: ["This is the start: the load comes from the customers.", "The AMF acts only when phones ask.", "The service can share only what arrives.", "The pods must feel the load first.", "Kubernetes acts only after the numbers.", "The pod must run before it can connect.", "It's ready only after it has its connection.", "Work comes only after it's ready.", "The evening must first become quiet.", "Shrinking begins only after the waiting time.", "The pod saves the last changes after the new work has stopped.", "It may stop only when everything is saved.", "Another pod can read the session only after the last changes are saved."],
+canary: ["This is the start: the proposal.", "The pipeline needs a change to test.", "The tests run only after the pipeline has started.", "Only a tested version may go in.", "The cluster starts it only after the go.", "It can be ready only after the start.", "Customers come only when it's ready.", "Numbers exist only after real traffic.", "There must be numbers to compare.", "The result is known only after the day.", "The next step needs a good result.", "All sessions move only after the second proposal.", "The old version stops only when nobody needs it."],
+nodefail: ["This is the start: normal work.", "The service sends on only what arrives.", "The pod must first have worked on the session.", "The story needs a saved session before the failure.", "The next message comes after the power is off.", "The timeout comes only after a message to the dead pod.", "The AMF tries again only after the timeout.", "Pod B gets it only with the second try.", "Pod B looks in the store only when it has a message.", "It can answer only after it has read the session.", "This takes about 45 seconds. The customer was helped long before.", "The five minutes begin after the server is marked.", "The new pod starts only after the old one is given up."]
+});
+Object.assign(EITHER, { pod: [[7, 8], [8, 9]], scale: [[11, 12]] });
+QUIZ.push([
+  ["What does a container share with others on the server?", "The operating system", "Its files", "Its IP address", "Nothing at all", "That's why it's small and starts in seconds."],
+  ["In Kubernetes, what is a node?", "A server", "A network function", "A radio site", "A session", "Clear up this word early in each meeting."],
+  ["You delete one of three pods by hand. What happens?", "A new one is started", "The cluster stays at two", "The other two stop as well", "The version is updated", "The wanted state still says three."],
+  ["Pods change their addresses. What stays the same for the client?", "The Service", "The scheduler", "The image", "The namespace of etcd", "One fixed name in front of the healthy pods."],
+  ["What does the NRF know that Kubernetes doesn't?", "Which slice and area a function serves", "On which server a pod runs", "How much memory is free", "Which image is loaded", "Kubernetes knows copies, the NRF knows abilities."],
+  ["How do you test if a CNF is really stateless?", "Kill a pod and watch the sessions", "Read the product brochure", "Count the containers in it", "Look at the CPU at night", "The word is easy to print. The test takes one minute."]
+], [
+  ["Which function is the hardest to run in a normal cluster?", "UPF", "NRF", "NSSF", "AUSF", "It touches each packet of each customer."],
+  ["What does Multus do?", "It gives a pod more network cards", "It copies pods to other sites", "It encrypts the storage", "It counts the licences", "Telecom pods need separate networks, for example N3 and N6."],
+  ["The UPF cores are at 100 percent at night. What is likely?", "Normal: it always asks for packets", "An attack on the UPF", "A broken fan", "Too many registrations", "That's how DPDK works. Look at lost packets in place of CPU."],
+  ["Why is the AMF not like a normal web app?", "It holds long SCTP connections to the gNBs", "It has no settings", "It doesn't use HTTP at all", "It needs no memory", "If the pod dies, the connection must be built again."],
+  ["Three copies run on one server. Which rule was missing?", "Anti-affinity", "A larger limit", "A liveness probe", "A second namespace", "Without it, the scheduler may do this."],
+  ["A pod uses more memory than its limit. What happens?", "It's stopped", "It gets slower", "It moves to a larger server", "It borrows from its neighbour", "For CPU it would only get slower."]
+], [
+  ["During a rolling update, what must be true?", "Old and new version can work side by side", "All pods stop at the same time", "The database is empty", "Nobody uses the network", "For some time both serve customers."],
+  ["Readiness says no. What does Kubernetes do?", "It sends no traffic to this pod", "It restarts the pod at once", "It deletes the Deployment", "It calls the supplier", "Restarting is the answer to liveness."],
+  ["The canary was perfect from 3:00 to 3:10. Is that enough?", "No, it needs a busy evening too", "Yes, ten minutes are always enough", "Yes, if the CPU was low", "No, it needs a new cluster", "At night there's almost no load."],
+  ["A value was changed directly in the cluster. Next morning it's gone. Why?", "GitOps set it back", "The pod was full", "The licence ended", "The NRF deleted it", "Git is the truth. Change it there."],
+  ["How do you change a database field safely?", "Add, use both, remove later", "Delete, then add on the same night", "Change it while the old version writes", "Only with a new cluster", "So that the software can still go back."],
+  ["How long is a Kubernetes version supported, about?", "14 months", "10 years", "4 weeks", "5 years", "Suppliers sell longer support. Ask for the price."]
+], [
+  ["With normal settings, when are the Deployment pods of a dead server started elsewhere?", "After more than five minutes", "After one second", "After about 45 seconds", "Never", "First the server is marked, then the cluster waits five minutes."],
+  ["etcd has three copies. How many may fail?", "1", "0", "2", "3", "More than half must be alive."],
+  ["The cluster lost its majority. What happens to running pods?", "They go on, but lost pods aren't replaced", "They all stop at once", "They move to the other site", "They start twice", "The brain can't decide, the hands go on."],
+  ["Two sites for a 5G core. What is the usual choice?", "Two independent clusters", "One cluster over both sites", "One cluster and a backup tape", "Two sites with one etcd copy each", "A mistake then hits only one site."],
+  ["When should someone be woken up at night?", "When registrations fail", "When one pod was restarted", "When the CPU of a UPF is at 100 percent", "When a new image is loaded", "Alarm on what customers feel."],
+  ["A factory wants private 5G. The internet line fails. What must be on site?", "At least UPF and AMF, SMF", "Only the monitoring", "Only the website", "Nothing, the cloud does it", "Otherwise the machines stop together with the line. User data and SIM check are needed there too for new logins."]
+]);
+TRACES.push(
+{ g: "Telco cloud", t: "The pod that starts again and again", les: 36, say: "After an update, one SMF pod restarts about every ten minutes. Each time some session requests fail. The supplier says: our software is fine.", key: 3, tr: [
+  ["14:00:00", "Kubernetes", "SMF pod", "Start", "Memory limit 2 Gi", "The pod gets a limit. It's the same value as before the update."],
+  ["14:00:40", "SMF pod", "Kubernetes", "Readiness", "OK", "The pod starts normally and takes work."],
+  ["14:09:10", "SMF pod", "Metrics", "Sessions", "118,000 and growing", "Normal growth. The old version handled 150,000 here."],
+  ["14:10:05", "Kubernetes", "SMF pod", "Terminated", "Reason: OOMKilled, exit code 137", ""],
+  ["14:10:06", "Kubernetes", "SMF pod", "Restart", "Restart count 14", "It begins again. It will end the same way."]],
+  why: "OOMKilled means: the pod wanted more memory than its limit, and was stopped. The new version needs more memory for each session, and nobody raised the limit.",
+  q: ["The memory limit is too low for the new version", "The readiness check fails under load", "The server has lost its network card"],
+  fix: "Raise the limit to the value that the supplier has tested for this version. First check for a leak: if memory grows while the sessions don't, a higher limit only buys time. Compare memory for each session in the test system before each update. Set an alarm at 85 percent of the limit.",
+  code: "Exit code 137 with OOMKilled: memory limit. A failed liveness check gives another reason." },
+{ t: "Two copies, one goodbye", les: 37, say: "The core has two AMF pods, so one may fail. A single server broke, and all sites lost the AMF for six minutes.", key: 1, tr: [
+  ["02:00:00", "Kubernetes", "AMF", "Deployment", "Wanted 2, ready 2", "The number is right. But it says nothing about the place."],
+  ["02:00:01", "Kubernetes", "AMF", "Pod list", "amf-1: server 3. amf-2: server 3", ""],
+  ["02:14:20", "Server 3", "Kubernetes", "No sign of life", "", "A server fails. That's normal, and the design should survive it."],
+  ["02:14:35", "gNB", "AMF", "SCTP", "Connection lost, 412 sites", "All sites within seconds. A dead server says no goodbye, so SCTP must first notice the silence."],
+  ["02:20:10", "Kubernetes", "AMF", "Start", "amf-1: server 1. amf-2: server 2", "After the waiting time, new pods start. This time there was space on two servers."]],
+  why: "Both copies were on the same server. Kubernetes tries to spread them, but nobody had made it a rule.",
+  q: ["Both copies were on the same server", "The AMF pods had too little memory", "The gNBs had only one AMF address"],
+  fix: "Add an anti-affinity rule: never two AMF pods on one server, and spread them over racks. Set a disruption budget. Then switch a server off on purpose, in a quiet night, and look.",
+  code: "Don't only count copies. Look at the column with the server." },
+{ t: "Ninety seconds of errors", les: 38, say: "Each update of the PCF gives errors for about a minute and a half. The rolling update shows green all the time.", key: 1, tr: [
+  ["01:00:00", "Kubernetes", "PCF new", "Start", "Version 8.2", "The new pod starts. So far normal."],
+  ["01:00:03", "PCF new", "Kubernetes", "Readiness: OK", "Check: port 8080 is open", ""],
+  ["01:00:04", "Kubernetes", "PCF old", "Stop", "", "The new one said ready, so the old one may go. That's the rule."],
+  ["01:00:05", "SMF", "PCF new", "Create policy", "503, not available", "The first customer gets an error."],
+  ["01:01:33", "PCF new", "Log", "Connected to UDR", "Loaded 4,200 rules", "Only now can it really work."]],
+  why: "The check only asks if the port is open. That's true after three seconds. The PCF needs 93 seconds before it has its data.",
+  q: ["The pod is called ready too early", "The old pod runs for too long", "The UDR is too slow for the new version"],
+  fix: "Let the readiness check ask for what matters: connected to the UDR, rules loaded, registered in the NRF. Test it by watching the errors during an update, not only the colours.",
+  code: "Compare two times: when the pod said ready, and when its own log says that it can work." },
+{ t: "The cluster that didn't help itself", les: 39, say: "Room A lost power. The pods in room B went on, but nothing from room A was started there. The team had expected self healing.", key: 2, tr: [
+  ["18:30:00", "Room A", "Monitoring", "Power lost", "4 servers", "One of two rooms is dark."],
+  ["18:30:05", "Room B", "Monitoring", "Pods", "All running", "What ran in room B goes on running."],
+  ["18:30:20", "etcd", "Log", "Members", "1 of 3 can be reached. No leader", ""],
+  ["18:36:00", "Kubernetes", "Admin", "Command: list pods", "Timeout", "The API server can't answer without its memory. That follows from the line before."],
+  ["19:40:00", "Room A", "Monitoring", "Power is back", "3 of 3 members", "With the majority back, the cluster works again."]],
+  why: "Two of the three etcd copies were in room A. With only one left there's no majority, so the cluster can't decide anything, also not to start pods in room B.",
+  q: ["The cluster lost its majority together with room A", "Room B had no space left for the new pods", "The pods of room A had no readiness check"],
+  fix: "Put the three copies in three places. The third can be small, with its own power and line. Or build one cluster for each room, and let the core do the redundancy.",
+  code: "Lost pods aren't replaced and commands don't answer: look at the etcd members first." }
+);
+WORDS.push(...`VNF / CNF|Network function in virtual machines, or in containers.
+Container|Software with its files, sharing the operating system of the server.
+Kubernetes|Software that runs containers on many servers and keeps the wanted state.
+Pod|Smallest unit in Kubernetes: one or more containers with one IP address.
+Node (Kubernetes)|One server of the cluster. Not a network function.
+Deployment|The wish for a number of equal pods.
+StatefulSet|Pods with fixed names and their own disks, for databases.
+Namespace|Named area in a cluster for one team or product.
+etcd|The memory of a Kubernetes cluster. Needs a majority of its copies.
+Kubernetes Service|Fixed name and address in front of changing pods.
+Multus|Gives a pod more than one network card.
+SR-IOV|Gives a pod a piece of the real network card.
+DPDK|Way for software to take packets straight from the network card.
+Anti-affinity|Rule: don't put these pods on the same server.
+Readiness / liveness|Checks: may it take work, and must it be restarted?
+Canary|A new version for a small group first.
+Helm|Package format for software on Kubernetes.
+GitOps|A program keeps the cluster equal to the files in Git.
+Drain|Give no new work, finish the old, then stop.
+RBAC|Rights by role: who may do what.`.split("\n").map(l => l.split("|")));
+LESSONS.push(
+{ ph: 4, g: "WiFi and fibre: for experts", t: "WiFi radio, from 6 to 7", s: "Channels, air time, OFDMA, MLO and moving", flow: "roam", parts: [
+  part("Wide road or many roads?", "One hall, many groups talking. If each group gets the whole hall in turns, few talk. With small rooms, many talk at once, but each a bit less.",
+    fan("5 GHz", "20 MHz: many cells", "*40 MHz: middle", "80 MHz: few cells"),
+    tb("Band|Room for|Remember", "2.4 GHz|3 channels of 20 MHz without overlap: 1, 6, 11|Goes far, always full", "5 GHz|About 20 to 25 channels of 20 MHz, by country|Some must give way to radar (DFS)", "6 GHz|Up to 59 channels of 20 MHz|Only new devices, and rules differ a lot by country") + p("A channel of double width gives about double speed for one device, but only half as many channels. In a crowded place, neighbours with the same channel must wait for each other."),
+    "At home wide, in a stadium narrow.", { fail: "160 MHz in an office with 40 access points. There are only two such channels in the 5 GHz band, so everyone waits for everyone.", arch: "Before you promise 6 GHz, look up the rules of the country: which part of the band, indoor only, how much power." }),
+  part("Air time is the money", "At the bank, one customer brings a bag of coins. The queue behind waits, although each of them needs only a minute.",
+    line(["Far: slow", "*Air time", "All wait"]),
+    p("The access point and its devices share one channel and take turns. The number on the box isn't what you get:") + tb("Step|Example: WiFi 6, 80 MHz, 2 streams", "Best rate on the air|1,201 Mbps", "Real data, one device near|About 600 to 800 Mbps", "30 active devices, mixed places|Perhaps 200 to 400 Mbps together") + p("A device with a rate of 24 Mbps needs 25 times as long for the same page as one with 600."),
+    "Plan with half of the printed rate for one device, and less for many.", { fail: "One old scanner in the storeroom connects at 1 Mbps, and the whole channel becomes slow. Nobody suspects the scanner.", arch: "Count active devices for each radio, not square metres. 30 to 50 active ones are a careful number for normal use." }),
+  part("WiFi 6: a bus in place of taxis", "Thirty people each take a taxi for one small parcel. With one delivery van that stops at all doors, the street is free again.",
+    fan("WiFi 6", "*OFDMA: share a turn", "TWT: sleep longer", "Colour: ignore far ones"),
+    tb("Idea|What it does|Helps", "OFDMA|Several devices in one turn, each with a part of the channel|Many small packets", "MU-MIMO|Several devices at once, by direction|Large downloads, good places", "BSS colouring|A weak signal from a foreign cell may be ignored|Dense places", "TWT|A device agrees when it wakes up|Batteries, sensors") + p("<b>WiFi 6E</b> is WiFi 6 in the 6 GHz band. The gain comes only with devices that can do it. Old ones still take the taxi."),
+    "WiFi 6 is less about top speed, more about order in the crowd.", { fail: "The hotel bought WiFi 6 access points, and most guests have older phones. On day one, almost nothing changes." }),
+  part("WiFi 7: two roads at once", "A driver has two roads to the office and uses both: one bag on each. If one has a jam, the other goes on.",
+    { h: 170, n: { p: [55, 85, "Phone"], a: [170, 35, "5 GHz"], b: [170, 135, "6 GHz"], c: [285, 85, "WiFi 7 AP", "h"] }, l: [["p", "a"], ["p", "b"], ["a", "c"], ["b", "c"]] },
+    tb("New|Meaning|Honest view", "MLO|One connection over several bands|The best part: less waiting. Many phones switch between links rather than use both at once", "320 MHz|Double width|Only in 6 GHz, and only where it's allowed", "4096-QAM|About 20 percent more|Only close to the access point", "Puncturing|Use a wide channel although a piece is busy|Helps in busy places") + p("The access point also needs a faster cable (2.5 Gbps or more) and enough power over it (PoE)."),
+    "The strongest reason for WiFi 7 is lower waiting time, not the number on the box.", { fail: "New WiFi 7 access points on old 1 Gbps switches, with too little PoE. The radios switch a part of themselves off.", arch: "In an offer, put switches, cabling and PoE next to the access points. They're often the larger part of the cost." }),
+  part("Moving without silence", "At each checkpoint in the building you show your passport, and it's checked by phone with the head office. Or you show a stamp from the first checkpoint and walk on.",
+    line(["AP 1", "*Fast: 50 ms", "AP 2"]),
+    p("The phone decides when to change. What happens at the new access point takes the time:") + tb("Way|Asks the AAA?|Typical time", "Full login (802.1X)|Yes, several messages|Some hundred ms up to seconds", "Key from before (PMK caching)|No, but only where it was already|Short", "Fast transition (802.11r)|No|Under about 50 ms") + p("With 802.11r, the keys for the neighbours are made from the first login. The controller gives them out inside one <b>mobility domain</b>."),
+    "802.11k says where, v says please, r makes it fast.", { fail: "WiFi calling breaks at each corner of the hospital. The coverage is perfect. The AAA is in another city, and each change asks it again.", arch: "Some old devices don't join a network with 802.11r. Test with the customer's oldest devices, or make a separate network for them." }),
+  part("A plan before the ladder", "You don't place lamps by counting square metres. You ask what people do there: reading, sleeping, operating.",
+    fan("Plan", "*What do they do?", "How many devices?", "Which walls?"),
+    tb("Use|Signal|Also", "Mail, web|About −70 dBm|", "Voice, video calls|About −67 dBm|Two access points can be heard at each place", "Many people|−65 dBm or better|Small cells, low power") + p("Noise counts too: the signal should be about 25 dB above it. Then measure three times: before (walls, neighbours), as a plan on the computer, and after the installation."),
+    "First the use, then the number of people, then the walls.", { fail: "The survey was made in the empty hall. On the day of the fair there are 3,000 people, and people are mostly water. Water stops WiFi.", arch: "Turn the power down so that phone and access point hear each other equally well. A loud access point invites far phones, and can't hear them." })
+] },
+{ ph: 4, t: "WiFi login and guests", s: "WPA3, EAP, portals, changing addresses", flow: "portal", parts: [
+  part("Four kinds of doors", "An open garden, a house with one key for all, a house with a better lock, and an office where each person has a badge.",
+    fan("Networks", "Open", "One password", "*Own login: 802.1X"),
+    tb("Door|For|Watch", "Open|Guests|Everyone nearby can read what isn't encrypted by the app", "OWE (Enhanced Open)|Guests|Encrypted, no password. It doesn't prove whose network it is", "WPA2 password|Homes, small shops|A recorded login can be tried at home, with millions of guesses", "WPA3 password (SAE)|Homes, small shops|Guessing only works live, one try at a time", "802.1X|Companies, operators|Own login for each user, needs an AAA") + p("WPA3 also requires <b>protected management frames</b>. Then a stranger can't throw devices out with false messages. In 6 GHz, WPA3 or OWE is a must."),
+    "One password means: whoever leaves the company still has the key.", { fail: "The café has WPA2 with the password on the wall. That's not much better than open." }),
+  part("From the AAA to the radio key", "The head office tells the porter: this person is fine, and here's half of a code. The person has the same half. Now they agree on a new secret for today.",
+    line(["AAA", "*AP", "Phone"], "key", "4 steps"),
+    p("You know the first part: EAP between phone and AAA. At the end both have the same key, the <b>MSK</b>. The AAA sends it to the access point inside the Access-Accept, in the two <b>MS-MPPE</b> attributes.") + p("Then come four small messages, the <b>4-way handshake</b>: both sides prove that they have the key, without sending it, and make fresh keys for this connection."),
+    "Accept isn't the end. Without the four messages there's no traffic.", { fail: "The AAA says Accept, the phone still can't connect. A proxy in between has removed the two MS-MPPE attributes, or not encrypted them again for the next hop. The access point has no good key, and the 4-way handshake fails. A wrong RADIUS secret looks different: the packets are dropped in silence, and there's no Accept at all.", arch: "When you change the AAA or put a proxy in front, test a real login up to the web page. The Accept in the log proves only half." }),
+  part("Which EAP, and who checks whom?", "A man in uniform asks for your password. Do you first look at his badge, or do you just tell him?",
+    fan("EAP", "*TLS: two badges", "PEAP: password inside", "AKA: the SIM"),
+    tb("Method|Phone proves itself with|Good for", "EAP-TLS|Certificate|Companies with managed devices", "PEAP, EAP-TTLS|Name and password in a TLS tunnel|Schools, older systems", "EAP-AKA, AKA'|SIM|Operators") + p("With the first two, the phone must check the <b>server certificate</b>: the right issuer <b>and</b> the right name. If users just press accept, a false access point can collect passwords."),
+    "The phone must check the server too. If it doesn't, the best AAA doesn't help.", { fail: "The certificate of the AAA ends on Sunday. On Monday no laptop connects, and the AAA log shows only that phones stop in the middle.", arch: "Devices need the settings, not only the password: issuer, server name, method. Ask who brings them onto private phones." }),
+  part("How a portal catches you", "At the hotel door someone stops each new guest and shows the way to reception. After that, the porter knows you and lets you walk.",
+    line(["Phone", "*Gateway", "Portal"], "http?", "redirect"),
+    p("The phone tests by itself after connecting: it opens a small known page over plain HTTP. The gateway answers with a <b>redirect</b> to the portal, and the phone shows it in a small window.") + ul("<b>HTTPS can't be redirected</b> without a certificate warning. That's how it should be", "<b>Walled garden</b>: portal, payment page and the needed DNS must be open before the login", "Newer way: DHCP or the router advertisement tells the phone the address of the portal's API (RFC 8910)") + p("After the login, the AAA opens the door with a <b>CoA</b>, or the gateway asks it again."),
+    "The portal lives from one unencrypted question of the phone.", { fail: "The login with a social account doesn't work. Its pages use ten other addresses, and the walled garden knows only one.", arch: "Which data you ask from guests, how you check it and how long you keep it depends on the country. Clear this up before you design the page." }),
+  part("The phone wears a mask", "A regular guest comes each day with another hat. The porter knows only hats, and asks each time: are you new here?",
+    line(["Phone", "*Random MAC", "New guest?"]),
+    p("New phones don't show their real MAC address. They invent one for each network, and some change it from time to time.") + tb("What used the MAC|What happens", "Remember a guest for 30 days|Asked again after the change", "One free hour each day|New address, new hour", "Counting visitors|Too many", "Lists of allowed devices|Private phones drop out") + p("You can recognise it: the second character of the address is <b>2, 6, A or E</b>."),
+    "A MAC address is no longer a person, and not even a device.", { fail: "The licence counts devices in 30 days. The number doubles, and so does the invoice, with the same number of guests.", arch: "Move the identity up: an account, a voucher, a SIM or a Passpoint profile. The address is only good for one visit." }),
+  part("No portal at all", "With your bank card you can get money in another bank's machine. You don't open an account there. The two banks have an agreement and a clearing house.",
+    line(["Visited WiFi", "*Hub", "Home AAA"], "RadSec", "RadSec"),
+    p("<b>Passpoint</b> lets the phone see before connecting: does this network work with my provider? Then it logs in by itself, encrypted, with SIM or profile.") + ul("<b>OpenRoaming</b> is a large federation of such networks and providers, run by the WBA", "<b>RadSec</b>: RADIUS inside TLS over TCP. Good for the way through the internet", "The answer can bring rules too: VLAN (Tunnel-Private-Group-ID), speed, time"),
+    "Passpoint finds the partner, RadSec carries the question, the home AAA decides.", { fail: "Two operators have signed the roaming agreement, but the realm isn't in the proxy. The phone sees the network, tries, and gives up in silence.", arch: "Here you're ahead of most people: AAA, realms, proxies and EAP-AKA are your daily work. For airports, cities and malls this is a real offer: no portal, and safe." })
+] },
+{ ph: 4, t: "Fibre access for experts", s: "GPON to XGS-PON, light, queues, protection", flow: "pon", parts: [
+  part("One glass, several colours", "On one road, cars drive on the ground, trains on a bridge above. They don't meet. So you can build the new line without closing the old one.",
+    fan("One fibre", "GPON: 1490 / 1310", "*XGS-PON: 1577 / 1270", "Video: 1550"),
+    tb("System|Down|Up", "GPON|2.5 Gbps|1.25 Gbps", "XG-PON|10 Gbps|2.5 Gbps", "XGS-PON|10 Gbps|10 Gbps", "50G-PON|50 Gbps|Up to 50 Gbps") + p("The numbers in the picture are wavelengths in nm, down and up. Because they differ, GPON and XGS-PON can share fibre and splitters. After all overhead, XGS-PON gives about 8.5 Gbps."),
+    "New colour, same glass. The expensive part stays in the ground.", { fail: "The first ONTs were bought without a filter for other colours. When XGS-PON is switched on, the old ones are disturbed.", arch: "Digging is by far the largest cost of a fibre network. So spend a little more on ducts and spare fibres now. Electronics are changed every ten years anyway." }),
+  part("The light calculation", "You start with a full bucket. Each hole on the way takes some water. At the end enough must be left, also on a bad day.",
+    line(["OLT +3", "*Losses −23", "ONT −20"]),
+    p("The <b>budget</b> is what may be lost between OLT and ONT. A common class, B+, allows <b>28 dB</b>. C+ allows 32.") + tb("Part|Loss", "Splitter 1:32|About 17 dB", "Splitter 1:64|About 20 to 21 dB", "1 km of fibre|0.35 dB at 1310 nm, less at 1490", "A connector|0.3 to 0.5 dB", "A splice|About 0.1 dB") + p("Example: 1:64 (20.5), 10 km (3.5), 4 connectors (2), 5 splices (0.5) makes 26.5 dB. With B+ only 1.5 dB are left. That's too little: plan <b>3 dB</b> for repairs and age."),
+    "Add everything, then keep 3 dB in the pocket.", { fail: "It passes on the day of the test. Two years and three repairs later, the last homes of the street have errors.", arch: "Far villages: use a smaller split or a stronger class. Decide it for each area, not once for the country." }),
+  part("Who may send, and how much?", "Each family has its own envelopes: one for school money, one for food, one for fun. Food comes first. Fun gets what's left.",
+    fan("One ONT", "*Voice: fixed", "Business: assured", "Internet: best effort"),
+    p("Upstream, all homes share one fibre, so the OLT gives out time. It doesn't give it to the ONT as a whole, but to its queues:") + tb("Word|Meaning", "T-CONT|A queue group in the ONT that gets time. Its number is the Alloc-ID", "GEM port|The label for one kind of traffic inside", "DBA|The method that shares the time by need, thousands of times a second") + p("Each T-CONT has a contract: <b>fixed</b> (always, even if empty), <b>assured</b> (when needed), <b>best effort</b> (if something is left)."),
+    "T-CONT is the queue, GEM is the label, DBA is the one who shares.", { fail: "Someone sells 100 business lines with fixed bandwidth on one port. The time is given away even when they're silent, and nothing is left for the homes." }),
+  part("VLANs: one house or one street?", "The postman can carry one bag for the whole street, with names on the letters. Or one bag for each house. The second is clearer, but there are more bags.",
+    { h: 170, n: { h: [50, 85, "Homes"], o: [150, 85, "OLT", "h"], a: [270, 35, "N:1, one VLAN"], b: [270, 135, "1:1, own VLAN"] }, l: [["h", "o"], ["o", "a"], ["o", "b"]] },
+    tb("|N:1|1:1", "Idea|One VLAN for a service, many homes|Own VLAN pair for each home", "Who is it?|Option 82 or the PPPoE tag from the OLT|The VLAN itself", "Good for|Internet, IPTV|Business, wholesale", "Watch|Homes must not see each other|4,094 numbers: use two tags") + p("Two tags (<b>QinQ</b>): the outer one for the OLT or port, the inner one for the home. In a wholesale network, the outer tag often stands for the partner."),
+    "N:1 needs a good line ID. 1:1 needs good bookkeeping.", { fail: "In N:1, the OLT software is updated and writes option 82 in a new format. The AAA knows no line any more, and a whole town is rejected.", arch: "Write the exact format of the line ID into the contract between OLT, BNG and AAA teams. It's one line of text, and it can switch off a city." }),
+  part("One cut, how many homes?", "A bridge is the only way to the village. When it breaks, everyone waits. A second bridge costs money, so you ask first: who lives there?",
+    { h: 170, n: { o: [60, 35, "OLT 1", "h"], p: [60, 135, "OLT 2: ready"], s: [190, 85, "Splitter"], h: [295, 85, "Homes"] }, l: [["o", "s"], ["p", "s"], ["s", "h"]] },
+    tb("Protection|What is double|For whom", "None|Nothing|Normal homes", "Type B|Fibre to the splitter and OLT port, best in two places|Whole areas, business parks", "Type C|Everything, up to the ONT|Hospitals, banks, mobile sites") + p("When power fails at a home, the ONT sends a last message, <b>dying gasp</b>. So you can tell: no power at the customer, or a cut fibre? If 40 homes disappear in one second <b>without</b> it, it's the fibre."),
+    "Dying gasp: the customer's power. Silence from many: your cable.", { fail: "Two fibres, two OLT ports, but the same duct and the same OLT. On paper protected, in reality one digger is enough." }),
+  part("From GPON to XGS-PON", "The village gets a second train line. The old one runs on. Each family changes when it wants to, and nobody has to leave home on the same day.",
+    { h: 170, n: { a: [65, 35, "GPON port"], b: [65, 135, "XGS port", "h"], c: [185, 85, "Filter"], d: [285, 85, "Splitter"] }, l: [["a", "c"], ["b", "c"], ["c", "d"]] },
+    p("Two ways to bring both onto one fibre:") + ul("A <b>coexistence filter</b> in front of the two ports. It costs about 1 dB or more", "A <b>combo port</b> with both in one module. Less space and no filter") + p("Then change only homes that buy more than about 1 Gbps, and business customers. A new ONT is enough, nobody touches the cable.") + p("When is a GPON port full? Look at the evening: 64 homes with 3 to 4 Mbps on average make about 250 Mbps. The port has 2,400. So most ports aren't full. It's the <b>1 Gbps offer</b> that asks for XGS-PON, not the traffic."),
+    "Change by customer and offer, not by street and date.", { fail: "The filter takes 1.5 dB. The homes at the end had only 1 dB left. They fail on the day of the improvement.", arch: "Tell the board both numbers: the real evening load, and the speed that marketing wants to print. They lead to different investments." })
+] },
+{ ph: 4, t: "Fibre services and quality", s: "Speed tests, TV, BNG failure, finding the cut", flow: "iptv", parts: [
+  part("Why does 1 Gbps show 940?", "A lorry may weigh 10 tons. A part of it is the lorry itself and the boxes. What you can sell is what's inside.",
+    line(["1,000", "*Headers", "About 940"]),
+    p("A gigabit cable carries 1,000 Mbps, but each packet has packing: Ethernet, IP and TCP. Of 1,538 bytes on the cable, about 1,448 are data. That's 94 percent, so <b>about 940 Mbps</b>.") + p("What else limits a test?") + ul("WiFi: usually the first limit", "An old laptop, or a cable with only four good wires: then exactly about 94 Mbps", "The test server, far away", "The speed profile on the BNG or OLT"),
+    "940 is perfect. 94 is a cable. Everything between is worth a question.", { fail: "Care sends a technician because of 940 Mbps. Twelve times a week.", arch: "If the offer says 1 Gbps, set the profile a little higher where the port allows it. And write in the terms what is measured, and where." }),
+  part("TV: one copy for all", "A teacher doesn't dictate to each child alone. The teacher speaks once, and everybody who wants to listens.",
+    { h: 170, n: { s: [50, 85, "TV source"], o: [170, 85, "OLT", "h"], a: [285, 30, "Home 1"], b: [285, 85, "Home 2"], c: [285, 140, "Home 3"] }, l: [["s", "o"], ["o", "a"], ["o", "b"], ["o", "c"]] },
+    p("With <b>multicast</b>, a channel goes once over each line, no matter how many watch. The box in the home says <b>join</b> with IGMP, and the OLT copies the stream.") + tb("|Multicast|Unicast (streaming)", "1,000 homes, 8 Mbps|8 Mbps for each channel|8,000 Mbps", "Good for|Live TV, cricket|Films when you want", "Needs|All devices on the way must play along|Only internet, and caches near the customer"),
+    "Multicast counts channels, unicast counts viewers.", { fail: "The home router doesn't know multicast on WiFi well and sends it to everyone at the slowest rate. TV runs, WiFi stands still.", arch: "Many operators now stream TV like any app and put caches into the network. Ask how many still watch live before you build multicast again." }),
+  part("PPPoE or IPoE, seen from a failure", "At one door you sign in, and the porter calls every minute: still there? At the other you just walk in. If the porter changes, only the first door notices at once.",
+    fan("Home router", "PPPoE: login, echo", "*IPoE: DHCP, line ID", "1,492 or 1,500"),
+    tb("|PPPoE|IPoE (DHCP)", "Packet size|1,492 bytes, 8 are for PPPoE|1,500", "Sees a dead BNG|After some missed echoes, often within a minute|Perhaps only when the address must be renewed", "Leaves a clear end|Yes|Not always, the time must run out", "Customer changes the router|Needs name and password|Just works, if the line is the identity"),
+    "PPPoE notices failure itself. IPoE needs help: short leases, or a BNG pair with copied sessions.", { fail: "Lease time 24 hours, BNG dies, the second one takes over without the sessions. The routers believe that all is well, and the customers are offline until they restart them.", arch: "Changing from PPPoE to IPoE is popular. In the plan, the first question must be: what happens to a running home when the BNG fails?" }),
+  part("When the BNG fails", "The only bank in town closes for a day. The next town has one, but suddenly it has double the queue, and everybody must show a passport first.",
+    line(["OLT", "*BNG pair", "AAA"]),
+    p("40,000 homes on one BNG are 40,000 logins when it fails. Your AAA must survive this:") + ul("40,000 homes that try again each 30 seconds: about 1,300 requests a second on average, and much more if they all try together", "Routers should wait a random time, and longer after each failure", "The BNG can limit how many logins it starts per second") + p("Better: a pair with copied sessions. Then nobody logs in again. New designs separate control and data (<b>CUPS</b>), as in the 5G core: one brain, several data boxes."),
+    "Plan the AAA for the day after the failure, not for a normal evening.", { fail: "The second BNG has space for the sessions, but its address pool was planned for its own homes only.", arch: "Fewer homes for each BNG means a smaller fire. Ask the business: how many homes may be dark at once? That number decides the size, not the brochure." }),
+  part("Where is the cut?", "You shout into a valley and count the seconds until the echo. With the time you know how far the wall is.",
+    line(["OTDR", "*Echo", "4.2 km"]),
+    p("An <b>OTDR</b> sends light pulses and listens to the echo. It shows each splice, connector and cut, with the distance.") + tb("What you see|Think of", "All homes of a port gone|Main fibre or OLT port", "All homes behind one splitter|The cable to this splitter", "One home, light too low|Its own cable, a bend, a dirty connector", "Light good, many errors|A rogue ONT, or reflections", "Got worse slowly|Water in a closure, a bend, age") + p("You don't need the OTDR first. The OLT knows the light of all ONTs. Compare neighbours, and you know the piece before anybody drives out."),
+    "First compare neighbours on the screen. Then drive with the OTDR.", { fail: "The technician cleans the connector in the home. The light doesn't change, because all eight neighbours have the same problem since yesterday.", arch: "Store the light of each ONT every day. A slow loss of 3 dB over months is a repair that you can plan." }),
+  part("Fibre, FWA or first WiFi?", "Not every village needs a motorway tomorrow. But a village without any road doesn't wait for five years either.",
+    fan("Which access?", "*Fibre: dense, long", "FWA: fast, limited", "WiFi: one building"),
+    tb("Question|Fibre|FWA", "Start|Months, permits, digging|Days, if the site has room", "Cost|High for each home passed, low later|Low at the start, grows with use", "Limit|Practically none|The radio cell, in the evening", "Good for|Towns, new buildings|Countryside, start-up, backup") + p("Two numbers decide a fibre case: cost for each home <b>passed</b>, and the share that really buys (<b>take rate</b>). If a home passed costs 10,000 rupees and 25 percent buy, each customer costs 40,000, before the ONT and the installation."),
+    "The take rate is the lever. From 25 to 50 percent, and the cost for each customer is halved.", { fail: "The plan counts homes passed, and the board hears customers. A year later, two different numbers are in one room.", arch: "A good path: FWA first, watch where people buy, then dig there. Keep one identity and one bill, so that changing over is only a new device." })
+] });
+Object.assign(FLOWS, {
+roam: { t: "A WiFi call moves to the next access point", s: "Company WiFi with 802.11k, v and r", n: ["Phone", "AP 1", "AP 2", "Controller", "AAA"], st: [
+  [0, 1, "Connect", "802.11", "The phone joins the first access point and says that it can do 802.11r."],
+  [0, 4, "EAP login", "EAP, RADIUS", "The full login with the AAA. It takes time, but nobody is on a call yet."],
+  [4, 3, "Accept + key", "RADIUS", "The key for this phone goes to the controller."],
+  [3, 1, "Key for AP 1", "inside", "Made from the first key, only for this access point."],
+  [0, 1, "4-way handshake", "802.11", "Both prove that they have the key. Now data flows, and the call begins."],
+  [0, 1, "Who is near?", "802.11k", "The signal gets weaker. The phone asks for a list of neighbours."],
+  [1, 0, "AP 2, channel 44", "802.11k", "So the phone doesn't have to search all channels."],
+  [1, 0, "Please move", "802.11v", "A suggestion. The phone may ignore it.", "Some phones stay with a far access point for too long, and the call gets bad before it moves."],
+  [0, 2, "I come, with key", "802.11r", "The phone goes to AP 2 and names its first key.", "802.11r is off: the full login starts again, and the call has a hole of a second."],
+  [2, 3, "Key for it?", "inside", "AP 2 needs its own key. Often it already has it."],
+  [3, 2, "Here it is", "inside", "Made from the first login. The AAA isn't asked.", "AP 2 belongs to another mobility domain: there's no key."],
+  [2, 0, "Welcome", "802.11r", "The two short exchanges also make the fresh keys, so no extra handshake is needed."],
+  [0, 2, "The call goes on", "data", "The gap was some tens of milliseconds. Nobody has heard it."] ] },
+portal: { t: "A guest in the mall", s: "Portal, SMS code and CoA", n: ["Phone", "WiFi gateway", "Portal", "AAA", "SMS sender", "Internet"], st: [
+  [0, 1, "Connect, DHCP", "WiFi", "Open network. The phone gets an address."],
+  [1, 3, "Know this MAC?", "RADIUS", "MAC login: maybe the guest was here before."],
+  [3, 1, "Portal only", "RADIUS", "Unknown. Accept, but with a rule: only the walled garden, and the address of the portal."],
+  [0, 1, "Test page, HTTP", "HTTP", "The phone checks if it has real internet.", "The gateway drops it silently: no window opens, and the guest thinks that WiFi is broken."],
+  [1, 0, "Go to the portal", "redirect", "The answer is a redirect, with session details in the link."],
+  [0, 2, "Open the portal", "HTTPS", "The page with the terms and the number field.", "The portal's certificate has ended: a big warning, and the guest leaves."],
+  [0, 2, "My number", "HTTPS", "The guest gives the number and accepts the terms."],
+  [2, 4, "Send this code", "API", "A code with a short life."],
+  [4, 0, "Code 4 8 1 6", "SMS", "It comes over the mobile network, not over WiFi.", "Bad mobile coverage in the basement, or a foreign number that gets no SMS."],
+  [0, 2, "4 8 1 6", "HTTPS", "The guest types it in."],
+  [2, 3, "This one is fine", "API", "The portal tells the AAA: session, number, plan of the guest."],
+  [3, 1, "CoA: open", "RADIUS", "New rule: internet, 10 Mbps, 2 hours.", "The gateway doesn't accept CoA from this address: the guest is logged in, and still locked."],
+  [1, 3, "CoA-ACK", "RADIUS", "Done."],
+  [0, 5, "Internet", "IP", "Now everything opens."],
+  [1, 3, "Accounting", "RADIUS", "Time and volume, again and again."] ] },
+pon: { t: "A new ONT wakes up", s: "From the first light to the first address", n: ["ONT", "OLT", "OSS", "BNG", "AAA"], st: [
+  [2, 1, "Serial, services", "before", "The order has put the serial number and the services into the OLT.", "A typing error in the serial number: the ONT is seen, but not accepted."],
+  [1, 0, "Light: O1 to O2", "GPON", "The ONT finds light and gets in step with it. So it leaves O1.", "Light too low: it stays in O1."],
+  [1, 0, "New ones: speak!", "GPON", "The OLT opens a quiet window for unknown ONTs."],
+  [0, 1, "My serial number", "GPON", "After a random wait, so that two new ones don't speak together."],
+  [1, 0, "You are number 17", "GPON", "The ONT-ID on this port."],
+  [1, 0, "How far are you?", "ranging", "The OLT asks and measures the time."],
+  [0, 1, "Here", "ranging", "The answer shows the distance."],
+  [1, 0, "Your delay. O5", "GPON", "Now its time slots fit between the others. It's in operation."],
+  [1, 0, "Queues, VLANs", "OMCI", "T-CONTs, GEM ports, VLANs, ports of the ONT.", "Wrong profile: light is green, internet is dead."],
+  [0, 1, "DHCP Discover", "IPoE", "The router behind it asks for an address."],
+  [1, 3, "+ line ID", "option 82", "The OLT adds: this port, this ONT.", "The format of the line ID has changed: the AAA doesn't know it."],
+  [3, 4, "Access-Request", "RADIUS", "With the line ID as the name."],
+  [4, 3, "Accept + profile", "RADIUS", "Speed, address pool, services."],
+  [3, 0, "Address", "DHCP", "After offer, request and confirmation, the home is online."] ] },
+iptv: { t: "Changing the channel", s: "Multicast from the join to the picture", n: ["TV box", "Home router", "OLT", "BNG / router", "TV source"], st: [
+  [4, 3, "Channel 5, once", "multicast", "The source sends each channel one time into the network."],
+  [0, 1, "Leave channel 3", "IGMP", "You press the button. The box says goodbye to the old channel."],
+  [0, 1, "Join channel 5", "IGMP", "And asks for the new one."],
+  [1, 2, "Join, passed on", "IGMP", "The router passes it on to the OLT.", "The router has the TV network on the wrong port: the join never arrives."],
+  [2, 2, "Allowed?", "in the OLT", "Does this home have this channel? How many streams may it have?"],
+  [2, 2, "Already here?", "in the OLT", "If a neighbour watches channel 5, it's already at the OLT."],
+  [2, 3, "I need channel 5", "IGMP", "Nobody has it yet, so the OLT asks for it once."],
+  [3, 2, "Stream", "multicast", "One copy to the OLT, for all homes there."],
+  [2, 1, "Copy for you", "multicast", "On the PON even one copy serves several homes."],
+  [1, 0, "Stream", "home", "By cable, best without WiFi."],
+  [0, 0, "Wait for a picture", "in the box", "The box needs a full picture to begin. That's often the longest part."],
+  [3, 2, "Still watching?", "IGMP query", "About every two minutes.", "Nobody asks: the OLT or a switch forgets the group, and the picture freezes after some minutes."],
+  [0, 2, "Yes, channel 5", "IGMP report", "The stream goes on."] ] }
+});
+Object.assign(NEED, {
+roam: ["This is the start: the phone must join a network.", "The phone needs a connection to an access point for the login.", "The AAA answers only after the login.", "The controller needs the first key.", "AP 1 must have the key first.", "The phone looks for others only when it's connected and the signal gets weaker.", "The list comes only after the question.", "The suggestion comes while the phone is still at AP 1.", "The phone must know where to go.", "AP 2 asks only when the phone knocks.", "The controller answers only a question.", "AP 2 needs the key before it can say yes.", "Data flows only after the welcome."],
+portal: ["This is the start: the phone joins.", "The gateway asks only when it sees a phone.", "The AAA answers only a question.", "The phone tests only when it has an address and a rule applies.", "The redirect is the answer to the test page.", "The phone must first know the portal's address.", "The page must be open before a number can be typed.", "The portal needs the number first.", "The code comes only after the portal has ordered it.", "The guest needs the code first.", "The portal must check the code first.", "The AAA opens the door only after the portal's message.", "The gateway confirms only what it has received.", "The door must be open first.", "Volume is reported only after there's traffic."],
+pon: ["This is the start: the order prepares the OLT.", "In this story the OLT is prepared before the ONT is plugged in.", "The ONT can hear the question only when it's in step with the light.", "The ONT speaks only when it's asked.", "The OLT must first know the serial number.", "The OLT measures only an ONT that has a number.", "The ONT answers only the question.", "The delay is known only after measuring.", "OMCI works only when the ONT is in operation.", "The router's packets need the queues and VLANs.", "The OLT can add the line ID only to a packet that arrives.", "The BNG needs the line ID for its question.", "The AAA answers only a question.", "The BNG gives an address only after the Accept."],
+iptv: ["This is the start: the channel must exist.", "The story begins with the button. The box first leaves the old channel.", "In this story the box leaves the old channel first.", "The router passes on only what the box has sent.", "The OLT checks only after the join.", "It looks for the stream only for a home that is allowed.", "The OLT asks upwards only when it doesn't have the channel.", "The stream comes only after the request.", "The OLT can copy only what it has.", "The router must have the stream first.", "The box needs data before it can show a picture.", "The check comes later, while the stream runs.", "The box answers only the question."]
+});
+Object.assign(EITHER, { roam: [[5, 7], [6, 7]], portal: [[12, 13]], iptv: [[1, 2], [0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [10, 11]] });
+QUIZ.push([
+  ["Which 2.4 GHz channels don't overlap?", "1, 6 and 11", "1, 2 and 3", "All 13", "5, 6 and 7", "That's why the band is full so quickly."],
+  ["40 access points in one office. Which width in 5 GHz is the careful choice?", "20 or 40 MHz", "160 MHz", "320 MHz", "As wide as the devices allow", "You need many different channels, so that neighbours don't wait."],
+  ["What is OFDMA good for?", "Many small packets from many devices", "One very large download", "A longer range outside", "Saving a cable", "Several devices share one turn."],
+  ["What is the most useful part of WiFi 7 in a busy place?", "MLO: one connection over several bands", "4096-QAM far from the access point", "The new name", "320 MHz in the 2.4 GHz band", "Less waiting, because there's a second way."],
+  ["WiFi calls break when people walk, but the coverage is good. What do you check?", "802.11r and the time of a full login", "The colour of the access points", "The IPv6 prefix", "The size of the internet line", "Each full login asks the AAA and takes too long for a call."],
+  ["Why can too much power on an access point be bad?", "Far phones hear it, but it doesn't hear them", "It makes the cable hot", "It needs a new licence each day", "It changes the channel width", "The weak side of the link is the phone."]
+], [
+  ["What is better in WPA3 with a password than in WPA2?", "Guessing offline from a recording doesn't work", "It needs no password at all", "It works without an access point", "It hides the name of the network", "Each guess needs a live try."],
+  ["Access-Accept is sent, but the phone doesn't connect. What comes next in the login?", "The 4-way handshake", "The PADI message", "A DNS question", "The Diameter CCR", "If the key is missing or broken, it fails there."],
+  ["What must a phone check with PEAP?", "Issuer and name of the server certificate", "The MAC address of the server", "The colour of the logo", "The speed of the network", "Or it gives the password to a false access point."],
+  ["Why doesn't the portal open when a guest types an https address?", "An encrypted page can't be redirected cleanly", "The guest has no SIM", "HTTPS is slower", "The portal is too small", "The phone's own HTTP test page is what opens it."],
+  ["A MAC address begins with d6. What does it tell you?", "It's probably a random one", "It's a router from one maker", "It's a WiFi 7 device", "It's blocked", "The second character is 2, 6, A or E."],
+  ["What carries RADIUS safely through the internet to a partner?", "RadSec", "OMCI", "IGMP", "Option 82", "RADIUS inside TLS."]
+], [
+  ["Why can GPON and XGS-PON use the same fibre?", "They use different wavelengths", "They send at different hours", "They have the same speed", "They use two cores in the cable", "New colour, same glass."],
+  ["Splitter 20.5 dB, fibre 3.5, connectors 2, splices 0.5. The class allows 28. What do you say?", "Too tight, only 1.5 dB are left", "Fine, there's plenty left", "Impossible, it's over 28", "The splitter doesn't count", "Plan about 3 dB for repairs and age."],
+  ["What does DBA do?", "It shares the upstream time by need", "It encrypts the downstream", "It gives out IP addresses", "It measures the distance", "The distance is measured by ranging."],
+  ["In an N:1 VLAN design, how does the AAA know the home?", "By the line ID that the OLT adds", "By the VLAN number alone", "By the colour of the fibre", "By the WiFi name", "So its format must never change by surprise."],
+  ["40 homes vanish in one second, without dying gasp. What is likely?", "A cut fibre", "A power cut at the homes", "A wrong price plan", "40 broken routers", "With a power cut, most ONTs would send a last message."],
+  ["What usually forces the move to XGS-PON?", "Offers of 1 Gbps and more", "A full port each evening", "The age of the fibre", "The number of phones", "Average evening load is far below the port's capacity."]
+], [
+  ["A test on a gigabit cable shows 940 Mbps. What do you do?", "Nothing, that's the maximum", "Send a technician", "Change the ONT", "Open a ticket for the BNG", "The rest is packing: Ethernet, IP and TCP."],
+  ["A cable test shows exactly 94 Mbps. What is likely?", "The link runs at 100 Mbps", "The customer has used the quota", "The splitter is too large", "WPA3 is on", "Often a bad cable with only four good wires."],
+  ["1,000 homes watch the same match in multicast, 8 Mbps. How much reaches the OLT?", "8 Mbps", "8,000 Mbps", "1,000 Mbps", "80 Mbps", "One copy, no matter how many watch."],
+  ["A BNG dies. Which homes may notice it late?", "IPoE homes with long leases", "PPPoE homes with echo", "Homes with a new ONT", "Homes with IPTV only", "DHCP asks again only when the lease must be renewed."],
+  ["Eight homes behind one splitter lost 8 dB since yesterday. Where do you look?", "At the cable to this splitter", "In each of the eight homes", "At the AAA", "At the OLT's fan", "Compare neighbours first."],
+  ["A home passed costs 10,000 rupees, and 25 percent buy. What does one customer cost, before the ONT and the installation?", "40,000 rupees", "10,000 rupees", "2,500 rupees", "12,500 rupees", "10,000 divided by 0.25."]
+]);
+TRACES.push(
+{ g: "WiFi and fibre for experts", t: "Silence at each corner", les: 40, say: "Nurses use WiFi phones. At each corner the call is silent for a second. The signal is good everywhere.", key: 1, tr: [
+  ["10:12:04.000", "AP 1", "Phone", "802.11v: please move", "Candidate: AP 2", "The network helps the phone. That's fine."],
+  ["10:12:04.120", "Phone", "AP 2", "Reassociation Request", "802.1X, no fast transition, no key from before", ""],
+  ["10:12:04.150", "AP 2", "Phone", "EAP Identity Request", "", "So the full login begins. It's the result of the line before."],
+  ["10:12:04.190", "AP 2", "AAA", "Access-Request", "First of 9 rounds, about 95 ms each", "The AAA is far away. Each round costs time."],
+  ["10:12:05.110", "AAA", "AP 2", "Access-Accept", "", "Almost a second later. The nurse has asked three times: are you still there?"]],
+  why: "The phone comes to the new access point without a key that could be used there. So each change needs the full login with a far AAA.",
+  q: ["Each change needs a full new login", "The access points use too little power", "The call has no priority on the air"],
+  fix: "Turn on 802.11r in the network and in the phones, and put all access points of the building into one mobility domain. If the phones can't do it, use key caching over the controller, and an AAA near the hospital.",
+  code: "After a change, look for EAP messages. If there are any, it wasn't a fast change." },
+{ t: "The day pass that ends at lunch", les: 41, say: "Guests buy a pass for 24 hours. Some must log in again after a few hours, and complain. The AAA has no errors.", key: 3, tr: [
+  ["09:10:00", "Gateway", "AAA", "Access-Request", "Calling-Station-Id 3E-11-08-5C-20-A7", "The first visit in the morning."],
+  ["09:12:30", "AAA", "Gateway", "CoA", "Pass: 24 hours, for 3E-11-08-5C-20-A7", "The pass was bought. It's tied to this address."],
+  ["12:40:00", "Gateway", "AAA", "Accounting-Stop", "Reason: user left. 3E-11-08-5C-20-A7", "The guest goes to lunch. Normal."],
+  ["13:35:00", "Gateway", "AAA", "Access-Request", "Calling-Station-Id D6-4B-90-13-7E-02. Same phone, says the guest", ""],
+  ["13:35:00", "AAA", "Gateway", "Access-Accept", "Rule: portal only", "For the AAA this is a new device. It does what it should."]],
+  why: "The pass belongs to a MAC address, and the phone now shows another one. Both are random addresses: the second characters are E and 6. Most phones keep the address longer. But some take a new one when they reconnect and the old one is more than a day old, or when the guest has deleted the network. That's why it hits only some guests.",
+  q: ["The phone came back with a new random address", "The AAA deletes passes after a few hours", "The gateway sends the wrong stop reason"],
+  fix: "Tie the pass to an account or a code that the guest can enter again on any device. Better for regular guests: a Passpoint profile. Tell the front desk about it, so that nobody pays twice.",
+  code: "Second character 2, 6, A or E: a random MAC. Never tie money to it." },
+{ t: "Eight homes, one evening", les: 42, say: "Several homes in one street have a slow or broken connection since yesterday evening. Two technicians have already changed routers.", key: 2, tr: [
+  ["08:00:00", "OLT", "NOC", "Port 0/3", "61 of 64 ONTs in operation", "Most work. So the port and the main fibre are fine."],
+  ["08:00:10", "OLT", "NOC", "Light at ONTs 1 to 24", "−19 to −21 dBm, as last week", "These homes have what they should have."],
+  ["08:00:20", "OLT", "NOC", "Light at ONTs 25 to 32", "−28 to −29 dBm. Last week −20 to −21", ""],
+  ["08:00:30", "OLT", "NOC", "Light at ONTs 33 to 64", "−19 to −22 dBm, as last week", "Also fine."],
+  ["08:01:00", "Inventory", "NOC", "ONTs 25 to 32", "All behind splitter S4, in the box at house 12", "It helps to find the place. But the proof is the light."]],
+  why: "Exactly the homes behind one splitter have lost about 8 dB at the same time. So the damage is in the common piece, at this splitter or just before it, not in the homes.",
+  q: ["The fibre to splitter S4 is bent or dirty", "Eight routers broke on the same evening", "The laser of the OLT port is too weak"],
+  fix: "Send one technician to the box at house 12, with an OTDR and cleaning tools, and stop the visits to the homes. Then add a rule: if several homes behind one splitter lose more than 3 dB together, make one ticket.",
+  code: "Compare the light with last week and with the neighbours. A common loss has a common place." },
+{ t: "The match freezes after four minutes", les: 43, say: "After a new switch was installed, live TV freezes about four minutes after each channel change. Changing the channel helps, for four minutes.", key: 3, tr: [
+  ["20:00:00", "TV box", "Switch", "IGMP Join", "Channel 5", "The box asks for the channel. Normal."],
+  ["20:00:00", "Switch", "TV box", "Stream", "Channel 5, 8 Mbps", "The picture is there at once. So the way is right."],
+  ["20:02:05", "Router", "Switch", "Log", "IGMP query: off on this network", "Here a setting is missing. What it does shows a bit later."],
+  ["20:04:20", "Switch", "Log", "Group removed", "Channel 5: no report for 260 seconds", ""],
+  ["20:04:21", "TV box", "Customer", "Picture", "Frozen", "The stream has stopped. The box is still waiting."]],
+  also: 2, why: "Nobody asks: are you still watching? So the box doesn't answer, and after 260 seconds the switch believes that nobody is there.",
+  q: ["Nobody sends the regular IGMP question", "The TV stream is too large for the line", "The box has lost its IP address"],
+  fix: "Turn on the IGMP querier in this network, normally on the router. In the acceptance test of TV, watch one channel for at least ten minutes, not one.",
+  code: "Freezes after a fixed time, about 260 seconds: look for the missing IGMP query." }
+);
+WORDS.push(...`DFS|Rule in the 5 GHz band: leave the channel when radar is there.
+Air time|The time a device uses the channel. The real currency of WiFi.
+OFDMA|Several devices share one turn on the channel. New in WiFi 6.
+MLO|One WiFi 7 connection over several bands.
+802.11k / v / r|Help for moving: neighbour list, suggestion, fast login.
+SAE|The password login of WPA3. No guessing from a recording.
+OWE|Encryption for open networks, without a password.
+4-way handshake|Four messages that make the fresh keys between phone and access point.
+Captive portal|Login page that appears before a guest gets internet.
+Walled garden|Addresses that are open before the login.
+OpenRoaming|Large group of WiFi networks and providers with automatic login.
+RadSec|RADIUS inside TLS, for the way through the internet.
+XGS-PON|Fibre access with 10 Gbps in both directions on one PON.
+Light budget|Loss that is allowed between OLT and ONT, in dB.
+T-CONT|Queue group in the ONT that gets sending time.
+GEM port|Label for one kind of traffic on a PON.
+DBA|Method of the OLT to share the upstream time.
+QinQ|Two VLAN tags, one inside the other.
+IGMP|How a TV box joins and leaves a multicast channel.
+OTDR|Tool that finds cuts and losses in a fibre by the echo of light.
+Homes passed / take rate|Homes that could buy, and the share that does.`.split("\n").map(l => l.split("|")));
+// Weeks with room for the new lessons
+[[15, 32], [16, 33], [17, 34], [18, 35], [9, 36], [19, 37], [20, 38], [21, 39], [26, 40], [27, 41], [24, 42], [25, 43]].forEach(([w, l]) => PLAN[w - 1][1].push("l" + l, "t" + (l + 4)));
+}
+
 if (typeof module !== "undefined") module.exports = { LESSONS, FLOWS, BREAK, QUIZ, WORDS, PHASES, LAB, NEED, EITHER, REPEATS, DESK, TRACES, NODES, MATCH, PLAN, FIVE, MEET, REPLY, RFP, SIZE, OBJ, PITCH };
