@@ -5031,4 +5031,20 @@ DESK.push(
 // Weeks with room for these cases
 [[32, 13], [34, 14], [30, 15], [33, 16], [36, 17], [31, 18]].forEach(([w, n]) => PLAN[w - 1][1].push("c" + n));
 
-if (typeof module !== "undefined") module.exports = { LESSONS, FLOWS, BREAK, QUIZ, WORDS, PHASES, LAB, NEED, EITHER, REPEATS, DESK, TRACES, NODES, MATCH, PLAN, FIVE, MEET, REPLY, RFP, SIZE, OBJ, PITCH };
+// Skill map: every lesson belongs to one topic
+const SKILL = [
+  { t: "4G core and policy", s: "Attach, bearers, Gx, Gy, Rx, security, radio", les: [1, 2, 3, 28, 29, 30, 31] },
+  { t: "5G core", s: "SBA, registration, sessions, slices, every node", les: [5, 6, 7, 8, 19, 20, 21] },
+  { t: "5G in depth", s: "Moving, roaming, messages, QoS, keys, radio", les: [22, 23, 24, 25, 26, 27] },
+  { t: "Voice", s: "IMS, VoLTE, WiFi calling, voice quality", les: [44, 45, 46, 47] },
+  { t: "WiFi and fibre", s: "RADIUS, BNG, guest login, WiFi 7, PON, IPTV", les: [4, 40, 41, 42, 43] },
+  { t: "Charging and BSS", s: "OCS, billing, orders, partners", les: [9, 10, 11, 12] },
+  { t: "OSS and automation", s: "Inventory, alarms, from complaint to cause", les: [13, 14, 15] },
+  { t: "IP and transport", s: "IPv6, CGNAT, BGP, MPLS, SD-WAN, backhaul", les: [32, 33, 34, 35] },
+  { t: "Telco cloud", s: "Containers, Kubernetes, updates, failures", les: [36, 37, 38, 39] },
+  { t: "Solution design", s: "Convergence, sizing, proposals", les: [16, 17, 18] }
+];
+// Left out of the skill check: they need the lesson's own example, or the wording gives the answer away
+const NOCHECK = "2-4 3-2 3-7 7-2 10-5 12-4 12-6 13-3 13-6 14-4 14-6 16-2 17-4 18-2 18-4 18-6 35-2 35-3 38-3 47-1 47-6".split(" ");
+
+if (typeof module !== "undefined") module.exports = { NOCHECK, SKILL, LESSONS, FLOWS, BREAK, QUIZ, WORDS, PHASES, LAB, NEED, EITHER, REPEATS, DESK, TRACES, NODES, MATCH, PLAN, FIVE, MEET, REPLY, RFP, SIZE, OBJ, PITCH };
