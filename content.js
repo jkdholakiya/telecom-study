@@ -4593,8 +4593,285 @@ QinQ|Two VLAN tags, one inside the other.
 IGMP|How a TV box joins and leaves a multicast channel.
 OTDR|Tool that finds cuts and losses in a fibre by the echo of light.
 Homes passed / take rate|Homes that could buy, and the share that does.`.split("\n").map(l => l.split("|")));
+// Voice deep dive (lessons 44 to 47)
+LESSONS.push(
+{ ph: 3, g: "Voice deep dive: from the SIM to the last word", t: "IMS: signing in for voice", s: "SIP, the CSCFs, Cx and the two registrations", flow: "imsreg", parts: [
+  part("Why does voice need its own core?", "A road brings you to the wedding hall. But the road doesn't know who is invited, where you sit and when the music starts. For this you need someone in the hall.",
+    line(["Phone", "4G core", "*IMS"], "", "APN ims"),
+    p("The 4G core carries packets. It doesn't know what a call is. <b>IMS</b> is the voice core behind it: it knows numbers, finds the other person, and gives services such as call forwarding.") + tb("Question|Answered by", "Is the phone allowed in the network?|MME, HSS", "Does the voice have a good lane?|PCRF, PGW", "Who is called, and where is this person?|IMS", "What does the call cost?|TAS with the OCS") + p("The phone opens a second session for it, with the APN <b>ims</b>, beside the internet session. Its signalling uses <b>QCI 5</b>, the voice itself <b>QCI 1</b>."),
+    "4G carries, IMS connects. Two logins, two places to look for a fault.", { fail: "Data works, so the team says: the network is fine. But the second session was never built, and nobody can call." }),
+  part("Four desks in one hall", "At the hotel, the doorman lets you in, the reception looks up your booking, your personal host knows your wishes, and the kitchen does the special things.",
+    line(["*P: door", "I: lookup", "S: host", "TAS"]),
+    tb("Node|Job|Talks to", "P-CSCF|The phone's only contact. Protects SIP, asks for the voice lane|PCRF, over Rx", "I-CSCF|Finds the right S-CSCF|HSS, over Cx", "S-CSCF|Keeps the registration, follows the filters of the profile|HSS over Cx, TAS over ISC", "TAS|Services: forwarding, waiting, conference, charging|HSS over Sh, OCS over Ro") + p("In products, several of these often run in one box, and the P-CSCF is often part of an <b>SBC</b>, the border guard for voice."),
+    "P is the door, I looks up, S is the host, TAS does the services."),
+  part("SIP: letters that people can read", "Unlike Diameter, SIP looks like an email: who from, who to, which subject. You can read it without a dictionary.",
+    fan("SIP answer", "1xx: working on it", "*2xx: yes", "4xx 5xx 6xx: no"),
+    tb("Request|Meaning", "REGISTER|I'm here", "INVITE|I'd like to talk", "UPDATE, PRACK|Small steps before the call is up. UPDATE also checks later if it still lives", "BYE|I hang up", "CANCEL|I've changed my mind before you answered") + tb("Header|Question", "From, To|Who, to whom? Can be faked", "P-Asserted-Identity|The number that the network has checked", "Call-ID|Which call is it? Follow this one", "Via|Which way does the answer take back?", "P-Access-Network-Info|From 4G, 5G or WiFi, and which cell?") + p("The <b>SDP</b> is the attachment: codecs, addresses and ports for the voice."),
+    "Follow the Call-ID. Trust P-Asserted-Identity, not From.", { fail: "A server in the middle starts a second call with its own Call-ID. You filter by the first one and believe that the call ends there." }),
+  part("Why is the first answer a no?", "You knock. A voice says: what's the secret word for today's question? You answer, and the door opens. The first no was part of the plan.",
+    { h: 170, n: { p: [55, 85, "Phone"], a: [230, 30, "401 + question"], b: [230, 85, "Answer of the SIM"], c: [230, 140, "200 OK", "h"] }, l: [["p", "a"], ["p", "b"], ["p", "c"]] },
+    p("The first REGISTER brings a <b>401</b> with a challenge. The SIM calculates the answer, as you know it from the attach (AKA). The second REGISTER carries it. Then comes 200 OK.") + tb("Name|What it is", "IMPI|The private name, for the login. Like the IMSI", "IMPU|The public name: a number or a SIP address. A person can have several", "ISIM|An own application on the SIM for this. If it's missing, the names are made from the IMSI"),
+    "One 401 for each sign-in is healthy. If 401 comes again and again and no 200 follows, look for a fault.", { fail: "The alarm says: 50 percent of all REGISTER messages fail. It counts each first 401 as an error." }),
+  part("Cx: your Diameter skills in voice", "The reception doesn't know the guests by heart. It asks the office: is this person booked, who takes care of them, what did they order?",
+    line(["I / S-CSCF", "*HSS", "Profile"], "Cx"),
+    tb("Message|Who asks|Question", "UAR / UAA|I-CSCF|May this person register? Which S-CSCF?", "MAR / MAA|S-CSCF|Give me the keys for a challenge", "SAR / SAA|S-CSCF|I serve this person now. Give me the profile", "LIR / LIA|I-CSCF|Somebody calls this number. Which S-CSCF has it?", "RTR, PPR|HSS|Throw this person out. The profile has changed") + p("You know the pattern from S6a: ask for keys, report who serves, get the profile. Only the names are different."),
+    "UAR and LIR come from the I-CSCF, MAR and SAR from the S-CSCF.", { fail: "Everyone can call, nobody can be called. Look at LIR: only incoming calls need it.", arch: "Some operators use the same HSS for data and voice, others have two. In a migration, ask this first: a new SIM must then be created in both." }),
+  part("Staying signed in", "A library card is valid for a year. If you don't renew it, your name disappears from the list, although you still think that you're a member.",
+    line(["*Registered", "Renew", "Ended"]),
+    p("The registration has an end. The phone renews it before. In between, the S-CSCF tells the TAS about it (<b>third-party registration</b>), so the services know that you're there.") + ul("Phone switched off properly: it signs out", "Battery empty: the network finds out only at the next call, or when the time has run out", "S-CSCF loses its memory: the phone believes that it's registered, the network doesn't"),
+    "The phone and the network each have their own opinion. The registration time brings them together.", { fail: "An S-CSCF restarts empty. Outgoing calls repair themselves, because the phone hears an error and registers again. Incoming calls stay dead until then.", arch: "A long registration time saves load, a short one shortens such faults. Ask if S-CSCF data are copied, or can be restored from the HSS." })
+] },
+{ ph: 3, t: "A call, from the first digit to the bill", s: "Offer, lane, ringing, charging, other operators", flow: "call", parts: [
+  part("Two halves of one call", "When you send a parcel, your post office checks if you've paid. The post office of the other side checks if the receiver is at home or has moved.",
+    line(["*A's side", "HSS: where?", "*B's side"]),
+    p("Each call has two halves, also when both people have the same operator:") + tb("Half|Services", "Originating: the caller|Is it allowed? Is there balance? Hide the number?", "Terminating: the called one|Forward? Busy? Voicemail? Which device?") + p("Between the halves, someone must find the number: in the own network with <b>LIR</b>, otherwise with a number database (often <b>ENUM</b>, or a query for moved numbers)."),
+    "First ask: which half is broken? The caller's or the called one's?", { fail: "The complaint says: I can't call my brother. Half an hour later you find that nobody can call the brother." }),
+  part("Agreeing on a language", "Two people meet. One says: I speak Gujarati, Hindi and English. The other says: Hindi is good. From then on nobody discusses it.",
+    fan("Offer", "AMR: narrow, old", "*AMR-WB: HD voice", "EVS: best"),
+    p("The INVITE carries an <b>offer</b> with codecs, the answer picks from it.") + tb("Codec|Sound|Rate", "AMR (narrowband)|Like an old phone|up to 12.2 kbps", "AMR-WB|HD voice|often 12.65 or 23.85", "EVS|Better, also with lost packets|often 9.6 to 24.4") + p("Every 20 ms one packet leaves, so 50 a second. With all headers over IPv6, a call needs about 38 kbps in each direction at 12.65, and about 49 at 23.85. On the radio the headers are packed small."),
+    "Offer, answer, done. No common codec means: someone must translate, or there's no call.", { fail: "Calls to one partner sound dull. A translator in the middle changes HD voice to the old codec and back. Nobody noticed, because the calls work." }),
+  part("First the lane, then the ringing", "A good waiter doesn't call you to the table before it's laid. Otherwise you sit there and look at an empty plate.",
+    line(["183", "*Lane ready", "180 rings"]),
+    p("The phone of the called person gets the INVITE, but it doesn't ring yet. It answers with <b>183</b>: I agree on this codec, let's prepare. Then both sides build their QCI 1 lane.") + ul("<b>P-CSCF to PCRF</b>: AAR with codec and ports, for each side", "<b>PCRF to PGW</b>: RAR with the rule", "<b>UPDATE</b>: my lane is ready", "Only now: <b>180 Ringing</b>") + p("This is called <b>preconditions</b>. Some networks leave it out, to be faster."),
+    "183 prepares, 180 rings, 200 is picked up.", { fail: "Calls take eight seconds until they ring. SIP looks clean, but between AAR and the lane there are five seconds.", arch: "Voice setup is a chain of six systems. Give each one a time budget. Good networks ring in 2 to 4 seconds from VoLTE to VoLTE." }),
+  part("When does the money start?", "In a taxi the meter starts when you get in, not when you call the taxi. And if you wait in front of the door for ten minutes?",
+    line(["180", "*200 OK", "BYE"], "free", "paid"),
+    p("Normally charging begins with <b>200 OK</b> for the INVITE: someone has picked up. Before that, a message or ringing tone may be heard (<b>early media</b>), and it's free.") + p("For prepaid, the TAS asks the OCS for time over <b>Ro</b>, the same family as Gy: reserve 60 seconds, report, reserve again. When the balance ends, it plays a message and ends the call.") + p("The data core should <b>not</b> charge these packets: the ims APN is normally free there, or the customer pays twice."),
+    "Voice is counted in the TAS by seconds, not in the PGW by bytes.", { fail: "A new plan charges all data, also on the APN ims. Customers pay for minutes and for megabytes of the same call." }),
+  part("How a call ends, and what the number says", "Behind a closed door there can be many reasons: nobody at home, already has a guest, doesn't like you, or the bell is broken.",
+    fan("No call", "486: busy", "480: not there", "*503: network"),
+    tb("Code|Meaning|Whose problem?", "486|Busy|Normal", "480|Not reachable at the moment|Phone off, or registration lost", "487|The caller gave up|Normal, but ask: after how long?", "404|Number unknown|Number data, HSS", "403|Not allowed|Barring, profile", "408, 504|Someone didn't answer|Look one step further on", "500, 503|Server fault or overload|Network, act now") + p("In reports, never add them all up. 486 and 487 aren't network faults."),
+    "Codes say who refused, not always why. Look for the node that sent it first.", { fail: "The success rate falls to 60 percent on New Year's Eve. All lines were busy: 486, not a fault." }),
+  part("Leaving your own network", "At the border your letter gets a new envelope. The guard also checks what's inside, and hides which room of the ministry it came from.",
+    line(["S-CSCF", "*Border", "Partner"]),
+    tb("Partner|Way|Node", "Another operator with IP|SIP to SIP|IBCF, usually an SBC", "Old network|SIP to ISUP, voice is changed too|MGCF and media gateway", "Moved number|First ask the number database|ENUM or MNP query") + p("At the border, codecs, number formats and headers often don't match. Most voice projects between operators are about these three, not about capacity."),
+    "At the border: formats, codecs, addresses. In this order.", { fail: "One side sends +91 98…, the other expects 098…. All calls in one direction fail with 404.", arch: "In a tender for interconnect, ask for a test list with 30 calls: forwarding, hidden number, long calls over 30 minutes, tones, fax if needed. Simple calls always work." })
+] },
+{ ph: 3, t: "Voice over WiFi, 5G and abroad", s: "VoWiFi, VoNR, emergency calls, SMS, roaming", flow: "vowifi", parts: [
+  part("Calls through a foreign house", "You walk through a stranger's garden to your office. The garden isn't yours, so you go through a closed tunnel. At the end you show your badge, as always.",
+    line(["Phone", "WiFi", "*ePDG", "IMS"], "", "IPsec"),
+    p("With <b>VoWiFi</b> the phone builds a tunnel to the <b>ePDG</b>. The SIM proves itself with EAP-AKA to the AAA. Behind the tunnel stands the usual PGW, and the phone registers in the same IMS.") + tb("Interface|Between|You know it as", "SWu|Phone and ePDG|IPsec", "SWm|ePDG and AAA|Diameter with EAP", "SWx|AAA and HSS|Keys and profile", "S2b|ePDG and PGW|GTP", "S6b|PGW and AAA|Stores which PGW is used") + p("The IMS sees nearly the same call. Only P-Access-Network-Info says: WiFi."),
+    "Three of these five interfaces end at your AAA: SWm, SWx and S6b.", { arch: "There's no QCI 1 in a home router. You can promise a good setup, but not the sound. Write this sentence into each VoWiFi offer." }),
+  part("Out of the door during a call", "You talk on the phone and change from the house to the car. Nobody hears it, because the other side still holds the same end of the line.",
+    { h: 170, n: { p: [50, 85, "Phone"], w: [170, 35, "WiFi, ePDG"], l: [170, 135, "4G"], g: [290, 85, "Same PGW", "h"] }, l: [["p", "w"], ["p", "l"], ["w", "g"], ["l", "g"]] },
+    p("The trick is the <b>same PGW</b>. The phone attaches over 4G and says: this is a handover. The MME gets the PGW's name from the HSS and goes to it. So the IP address stays, and SIP doesn't notice.") + ul("The phone decides when to change, by its own limits", "The voice lane must be built again in 4G: QCI 1", "In the other direction it's the same, through the ePDG"),
+    "Same PGW, same address, same call.", { fail: "The HSS doesn't know the PGW, so the MME refuses the handover (cause 54). The phone starts again as new. New address, dead call.", arch: "Compare the limits for changing. If WiFi is left too late, each call at the front door is bad for ten seconds, and customers turn WiFi calling off." }),
+  part("5G: talk here, or step outside?", "In the new office there's no phone yet. When it rings, you quickly walk to the old office. It works, but everyone waits for a moment.",
+    fan("Call on 5G", "*VoNR: stay", "EPS fallback: to 4G", "Data then: 4G speed"),
+    tb("|VoNR|EPS fallback", "Voice on|5G, with 5QI 1|4G, with QCI 1", "Extra time for setup|Little|About 1 to 3 seconds", "Data during the call|5G|4G", "Needs|Dense 5G, good neighbours to 4G|N26, or another prepared way to 4G") + p("Most networks begin with EPS fallback and turn on VoNR later, area by area. Both use the same IMS."),
+    "Fallback is the safe start. VoNR is the goal when 5G has no holes.", { fail: "VoNR is turned on in the whole city on one day. At the edge of the 5G cells, the calls drop: the way back to 4G was never tuned." }),
+  part("The call that must always work", "In the hospital, the emergency entrance has no reception. First you get help. The name comes later.",
+    line(["112", "*E-CSCF", "Police"]),
+    p("Emergency calls have their own rules:") + ul("The phone uses any network it finds, also without a valid SIM where the law allows it", "An own session for emergency, with high priority (ARP)", "The <b>E-CSCF</b> finds the right centre by <b>location</b>, not by number", "The location is sent along: cell, or better, GPS of the phone") + p("On WiFi, the phone first tries a mobile network. WiFi often doesn't say exactly where the person is. Rules differ by country."),
+    "For emergency calls: no balance, no barring, no login that can fail. And the location.", { fail: "After the 3G switch-off, the network was tested with the operator's own phones. An old phone of a guest had no VoLTE emergency call.", arch: "Emergency calls belong in the first chapter of each voice design, with a test plan and a signature. Here a fault can cost a life." }),
+  part("SMS lives in three worlds", "A postcard can go by train, by bus or by bicycle. The reader doesn't care. But if the bank's code doesn't arrive, they care very much.",
+    fan("SMS", "*Over IMS: SIP", "Over MME: SGs", "5G: SMSF, NAS"),
+    tb("Way|Used when", "SMS over IMS|The phone is registered for voice, also over WiFi", "SMS over SGs|4G phone, old MSC still there", "SMS in MME (SGd)|4G phone, no MSC needed. SGd is Diameter", "SMS over NAS with the SMSF|5G phone without SMS over IMS") + p("The SMS centre must know which way works at the moment. It asks the HSS or UDM. If the answer is old, the SMS waits until the phone shows up again."),
+    "SMS looks small, but it carries bank codes. Treat it like an important service.", { fail: "The MSC is switched off, SGs with it, and nobody built SGd. Phones without IMS still have data, but no codes from the bank.", arch: "Before you switch off an MSC, count for one week which SMS take which way. The surprise is usually in machines and old phones." }),
+  part("Calls from another country", "In a foreign city you can eat at the hotel of your own chain: the food is as at home, but it comes from far. Or you eat locally, and the two kitchens settle the bill.",
+    { h: 170, n: { p: [50, 85, "Guest"], v: [165, 85, "Visited 4G"], h: [287, 85, "Home IMS", "h"] }, l: [["p", "v"], ["v", "h", "S8"]] },
+    p("The usual way today is <b>S8 home routing</b> (S8HR): the visited network only carries the packets. PGW, PCRF, IMS and services are at home.") + ul("Good: quick to start with a new partner, all services as at home", "The visited network must allow QCI 1 and QCI 5 for guests", "Delay: the voice travels home and back", "Emergency calls are still handled locally", "Local laws, for example on interception, need their own solution") + p("When 2G and 3G are gone, a guest without VoLTE roaming has no voice at all."),
+    "S8HR: voice is made at home. The guest network is only a good road.", { fail: "Data roaming works with 200 partners, VoLTE roaming with 30. In a country without 3G, your customers can surf but not call.", arch: "Make a list by country: 3G end date, VoLTE roaming yes or no, number of your travellers. Sort it. That's your work plan." })
+] },
+{ ph: 3, t: "Voice quality and faults", s: "What you hear, what you measure, where to look", flow: "drop", parts: [
+  part("What makes a voice bad?", "A song on the radio: some crackling is fine, a gap in the word isn't. And if the answer comes a second later, both people talk at the same time.",
+    fan("Bad voice", "Delay: both talk", "*Loss: words missing", "Jitter: robot"),
+    tb("Fault|Good|You hear", "Delay, mouth to ear|Under 150 ms. Up to 400 is possible|Interrupting each other", "Lost packets|Under 1 percent|Holes, metal sound", "Jitter|A buffer hides 20 to 60 ms|Robot, or more delay") + p("The <b>MOS</b> puts it into one number from 1 (bad) to 5. HD voice reaches a bit over 4. Most systems calculate it from loss, delay and codec. Nobody has really listened."),
+    "Loss makes holes, delay makes people interrupt, jitter becomes one of the two.", { fail: "The average MOS is 4.1, and all are happy. But one cell with 2.0 hides in it. Look at the worst five percent, not at the average." }),
+  part("Five numbers for the morning", "A doctor doesn't measure everything. Temperature, pulse, pressure: three numbers, and you know who needs help first.",
+    fan("Each morning", "*Registered?", "Set up? How fast?", "Dropped? Clear?"),
+    tb("Number|Good value, roughly|If it's bad", "Registration success|Over 99 percent, without the first 401|HSS, S-CSCF, P-CSCF", "Call setup success|Over 99 percent, without busy|Bearer, partner, TAS", "Setup time|2 to 4 seconds|PCRF, fallback, number query", "Drop rate|Under 0.5 percent|Radio, handover", "Silent calls|Under 0.5 percent|Bearer, SBC, addresses") + p("Always split them: by cell, phone model, access (4G, 5G, WiFi) and partner. One phone model after a software update explains many mysteries."),
+    "Registered, set up, fast, held, heard. In this order.", { arch: "When you sell a voice core, agree on these five with their exact formula before the contract. Two suppliers count success in two ways, and both are right." }),
+  part("Silence: who doesn't hear whom?", "Two people stand at a wall with two pipes, one for each direction. If one pipe is blocked, one talks and the other says: hello, hello?",
+    { h: 170, n: { a: [55, 85, "A"], x: [170, 85, "SBC", "h"], b: [285, 85, "B"] }, l: [["a", "x", "RTP"], ["x", "b", "RTP"]] },
+    tb("What happens|Look at", "Nobody hears anything|Voice lane, codec, SBC", "One side hears nothing|Address in the SDP, filters, firewall", "Silence after some time|Handover, NAT timer", "Call ends after a fixed time|Session timer", "Silence at the start only|Lane comes late", "Echo|The other person's phone or headset") + p("First question: do voice packets (<b>RTP</b>) arrive at the SBC from both sides? The SBC counts them. Within a minute you know which of the four pieces is guilty."),
+    "Count RTP at the SBC: from A, to B, from B, to A.", { fail: "Everyone looks at SIP for two days. SIP is perfect: it has built the call correctly, to the wrong address." }),
+  part("One call, many traces", "Six cameras saw the same car. Each has its own time and picture. The number plate brings them together.",
+    fan("One call", "SIP: Call-ID", "*Rx, Gx: IP address", "Bills: ICID"),
+    p("To follow a call over all nodes, you need a bridge between the numbers:") + tb("From|To|With", "SIP|Rx|IP address of the phone, ports in the SDP", "Rx|Gx|The PCRF binds both by IP address", "SIP on both sides of a server|One call|ICID in P-Charging-Vector", "IMS|TAS and bill|ICID in the record") + p("That's close to your daily work: Rx and Gx are your field, SIP is only the first part of the way."),
+    "Call-ID for one piece, ICID for the whole call, IP address for Rx and Gx.", { arch: "In a tender for monitoring, ask: show me one call over SIP, Rx, Gx, radio and bill on one page. Few can, and it halves the time for each fault." }),
+  part("When everyone calls at once", "After a power cut, the whole street turns on the lights in the same second. The fuse blows again, and it starts from the beginning.",
+    line(["Failure", "*Register wave", "Limit it"]),
+    p("A P-CSCF with 10 lakh phones fails. All register again:") + ul("10 lakh phones in 10 minutes: about 1,700 a second", "Each one needs two REGISTER, about four Cx questions, and a message to the TAS", "So the HSS gets about 7,000 requests a second, only for voice") + p("Protection: <b>503 with Retry-After</b> (come back in 5 minutes), a random waiting time in the phone, and a limit in the P-CSCF. Emergency calls always pass."),
+    "Protect the HSS. It's needed for data, voice and SMS at the same time.", { fail: "The voice core is back after two minutes. The HSS isn't, because of the wave. Now data fails too.", arch: "The same thought as with the BNG and your AAA. If you can calculate one, you can calculate the other." }),
+  part("Fraud: calls that cost money", "Somebody rings once and hangs up. You call back out of politeness, and pay five dollars a minute to an island.",
+    fan("Voice fraud", "*Call-back trap", "Hacked office PBX", "False number"),
+    tb("Trick|How it works|What helps", "Wangiri|Rings once, waits for the call back|Block number ranges, warn", "Hacked PBX|At night, thousands of calls to expensive numbers|Limits by customer and hour, alarm", "False caller number|Pretends to be your bank|Check P-Asserted-Identity at the border, national rules", "SIM box|Foreign calls appear as local ones|Look for SIM cards that only call and never move") + p("The SBC protects the door: it hides your inner addresses, limits calls and drops broken messages."),
+    "Fraud happens at night and on holidays. Limits must work without people.", { fail: "The alarm for expensive calls arrives by email on Friday evening. On Monday the bill is higher than the customer's yearly revenue.", arch: "You can build a good limit with things you know: OCS, a spending limit, and a rule that doesn't need anyone awake." })
+] });
+Object.assign(FLOWS, {
+imsreg: { t: "A phone signs in for voice", s: "Two rounds: first the question, then the answer. The ims session is already there", n: ["Phone", "P-CSCF", "I-CSCF", "S-CSCF", "HSS", "TAS"], st: [
+  [0, 1, "REGISTER", "SIP", "The phone knows the P-CSCF from its ims session.", "The session came without a P-CSCF address: the phone doesn't know where to register."],
+  [1, 2, "REGISTER on", "SIP", "The P-CSCF finds the home network by the name in the message."],
+  [2, 4, "UAR: allowed?", "Cx", "May this person register, and with which S-CSCF?"],
+  [4, 2, "UAA", "Cx", "Yes. Nobody serves this person yet, so choose one.", "5001: the customer isn't created for IMS. Data works, voice doesn't."],
+  [2, 3, "REGISTER to host", "SIP", "The I-CSCF has chosen an S-CSCF."],
+  [3, 4, "MAR: keys?", "Cx", "The S-CSCF needs a challenge for this SIM."],
+  [4, 3, "MAA", "Cx", "Random number, network proof, expected answer and two keys."],
+  [3, 1, "401 + question", "SIP", "Back over the I-CSCF. The P-CSCF takes out the two keys and keeps them."],
+  [1, 0, "401", "SIP", "The phone gets only the question, not the keys."],
+  [0, 0, "SIM calculates", "in the SIM", "The same method as in the attach."],
+  [0, 1, "REGISTER + answer", "SIP in IPsec", "Phone and P-CSCF now protect their messages.", "The phone doesn't accept the chosen protection, or IPsec is blocked on the way: no second REGISTER arrives."],
+  [1, 3, "REGISTER on", "SIP", "Over the I-CSCF, which asks the HSS again. Left out here."],
+  [3, 4, "SAR: I serve", "Cx", "The answer was right. The HSS now marks the person as registered at this S-CSCF."],
+  [4, 3, "SAA + profile", "Cx", "Public numbers and filters.", "One number is missing in the set: the customer can't be called on it."],
+  [3, 0, "200 OK", "SIP", "Registered. The phone also learns for how long, and all its numbers."],
+  [3, 5, "He's here", "ISC", "The filter says: tell the voice server.", "The TAS doesn't answer: the filter decides if the phone stays registered without services, or is signed out."] ] },
+call: { t: "A VoLTE call, from INVITE to BYE", s: "Both people have the same operator. Some small messages are left out", n: ["Phone A", "P-CSCF", "S-CSCF", "TAS", "Phone B", "PCRF"], st: [
+  [0, 1, "INVITE + offer", "SIP", "I'd like to talk to this number. I can do these codecs."],
+  [1, 2, "INVITE", "SIP", "The P-CSCF adds the checked number of the caller."],
+  [2, 3, "INVITE", "ISC", "The filter says: first to the voice server.", "The TAS doesn't answer: the filter decides if the call goes on without it or ends."],
+  [3, 2, "Go on", "ISC", "Allowed, and enough balance."],
+  [2, 1, "To B's side", "SIP", "LIR has shown where B is registered. B's services are checked too.", "The registration of B is lost: 480."],
+  [1, 4, "INVITE", "SIP", "B's phone gets the call. It doesn't ring yet."],
+  [4, 1, "183 + answer", "SIP", "This codec, these ports. I'm waiting for my lane."],
+  [1, 5, "AAR, both sides", "Rx", "In reality one for each phone. Codec, speed and ports."],
+  [1, 0, "183 + answer", "SIP", "Now A knows the codec too."],
+  [5, 1, "Lanes are up", "Rx", "The PCRF has sent the rules over Gx, and the PGW reports that it worked.", "The cell is full: no lane. The call is refused, or starts without a guarantee."],
+  [0, 4, "UPDATE: ready", "SIP", "My lane is ready. Is yours? B confirms."],
+  [4, 0, "180 Ringing", "SIP", "Now it rings for B, and A hears the tone."],
+  [4, 0, "200 OK", "SIP", "B has picked up."],
+  [0, 4, "ACK", "SIP", "Understood. The setup is finished."],
+  [3, 3, "Clock starts", "in the TAS", "The 200 OK came through here. From now on the call costs money."],
+  [0, 4, "Voice", "RTP, QCI 1", "50 packets a second in each direction. It doesn't go through the CSCFs."],
+  [0, 4, "BYE", "SIP", "A hangs up. The clock stops."],
+  [1, 5, "STR", "Rx", "The lanes aren't needed any more.", "This message is lost: a voice lane stays without a call and holds radio room."] ] },
+vowifi: { t: "WiFi calling is getting ready", s: "From the DNS question to the registration in IMS", n: ["Phone", "DNS", "ePDG", "AAA", "HSS", "PGW", "IMS"], st: [
+  [0, 1, "Where's the ePDG?", "DNS", "The name is made from country and network code."],
+  [1, 0, "Address", "DNS", "One or more addresses.", "No answer: no new WiFi calling, although all nodes are healthy."],
+  [0, 2, "Start the tunnel", "IKEv2", "Agree on methods and keys, UDP 500.", "The hotel's firewall closes UDP 500 and 4500."],
+  [0, 2, "Who I am", "IKEv2", "Name from the IMSI, and the wish: APN ims."],
+  [2, 3, "EAP: this SIM", "SWm", "The ePDG passes the login on."],
+  [3, 4, "MAR: keys?", "SWx", "The AAA asks for a challenge."],
+  [4, 3, "MAA", "SWx", "The same method as in 4G."],
+  [3, 0, "Question", "EAP-AKA", "Through the ePDG to the SIM."],
+  [0, 3, "Answer", "EAP-AKA", "The SIM has calculated it."],
+  [3, 4, "SAR", "SWx", "The AAA serves this person now."],
+  [4, 3, "SAA + profile", "SWx", "Which APNs, and is WiFi access allowed?", "WiFi access is barred in the profile: refused here. No WiFi subscription at all: refused already in the MAA."],
+  [3, 2, "Success + key", "SWm", "The key finishes the tunnel."],
+  [2, 5, "Create Session", "S2b", "RAT type WLAN, APN ims."],
+  [5, 2, "Address, P-CSCF", "S2b", "The PGW also tells the AAA its name, so that a later change to 4G finds it."],
+  [2, 0, "Tunnel is up", "IKEv2", "With the inner address and the P-CSCF."],
+  [0, 6, "REGISTER", "SIP", "As in 4G, but with the remark: I'm on WiFi."],
+  [6, 0, "200 OK", "SIP", "After the usual 401 round. Now the phone shows WiFi calling."] ] },
+drop: { t: "A call breaks in the tunnel", s: "How the network learns that one side is gone", n: ["Phone A", "eNB", "MME", "PGW", "PCRF", "P-CSCF", "Phone B"], st: [
+  [0, 1, "Voice", "radio", "Everything is normal. The train goes into the tunnel."],
+  [1, 1, "No signal", "in the eNB", "The eNB doesn't hear the phone any more."],
+  [0, 1, "Can I return?", "radio", "The phone looks for a cell for a short time. Here it finds none.", "With a good neighbour cell in the tunnel, the call would go on here."],
+  [1, 2, "Phone is lost", "S1", "Release request: radio connection lost."],
+  [2, 3, "Voice lane is lost", "S11, S5", "Lanes with a guarantee don't survive this. The default lane stays."],
+  [3, 4, "CCR-U: lost", "Gx", "The voice rule is inactive: loss of bearer."],
+  [4, 3, "CCA-U", "Gx", "Received."],
+  [4, 5, "ASR: voice lost", "Rx", "All flows of this call are gone, so the PCRF ends the Rx session. If only the video were lost, it would send RAR.", "It didn't ask: B talks to nobody, and the clock runs on."],
+  [5, 4, "ASA", "Rx", "Received."],
+  [5, 6, "BYE", "SIP", "The P-CSCF ends the call for the lost phone. On the way, the TAS stops the clock."],
+  [6, 5, "200 OK", "SIP", "B's phone shows: call ended."],
+  [5, 4, "STR", "Rx", "Close the Rx session for this call."],
+  [4, 5, "STA", "Rx", "Done. Nothing is left over."] ] }
+});
+Object.assign(NEED, {
+imsreg: ["This is the start: the phone says that it's here.", "The P-CSCF passes on only what it gets.", "The I-CSCF asks only when someone wants to register.", "The HSS answers only a question.", "The I-CSCF needs the answer before it can choose a host.", "The S-CSCF asks for keys only for a person who has arrived.", "The HSS answers only a question.", "The S-CSCF needs the challenge from the HSS first.", "The P-CSCF must get the 401 first.", "The SIM needs the question first.", "The phone needs the SIM's answer first.", "The P-CSCF passes on only what it gets.", "The S-CSCF reports only after the right answer.", "The HSS sends the profile only after the report.", "The S-CSCF needs the profile before it says yes.", "The filters come with the profile."],
+call: ["This is the start: A dials.", "The P-CSCF passes on only what it gets.", "The S-CSCF needs the call before it can follow a filter.", "The TAS decides only when it has the call.", "The S-CSCF goes on only after the TAS.", "The call must first reach B's side.", "B can answer only an offer that it has.", "The codec and ports are known only after B's answer.", "A gets the answer only after B has given it.", "The PCRF must be asked first.", "A can say ready only when its lane is up.", "B rings only when both lanes are ready.", "B can pick up only when it rings.", "A confirms only a call that was picked up.", "The clock starts only with the 200 OK.", "They talk only after the setup.", "You can hang up only a call that exists.", "The lanes go only when the call is over."],
+vowifi: ["This is the start: the phone needs an address.", "The DNS answers only a question.", "The phone needs the ePDG's address first.", "The name is sent only after the first keys are agreed.", "The ePDG must first know who is calling.", "The AAA asks only after the login has begun.", "The HSS answers only a question.", "The AAA needs the keys before it can ask the SIM.", "The SIM answers only a question.", "The AAA reports only after the right answer.", "The HSS sends the profile only after the report.", "The AAA must see the profile first.", "The ePDG builds the session only for an accepted phone.", "The PGW answers only a request.", "The ePDG needs the inner address first.", "The phone needs the tunnel and the P-CSCF address first.", "The IMS answers only a REGISTER."],
+drop: ["This is the start: a normal call.", "The signal must be there before it can be lost.", "The phone looks for a new cell only after the loss.", "The eNB gives up only after some time.", "The MME hears it from the eNB.", "The PGW must first learn that the lane is gone.", "The PCRF answers only a report.", "The PCRF must know it before it can tell others.", "The P-CSCF answers only a message.", "The P-CSCF ends the call only after the news.", "B answers only the BYE.", "The P-CSCF closes the Rx session only after the PCRF's message.", "The PCRF answers only the request."]
+});
+Object.assign(EITHER, { imsreg: [[14, 15]], call: [[7, 8], [8, 9], [13, 14], [14, 15]], drop: [[6, 7], [6, 8], [6, 9], [6, 10], [6, 11], [8, 9], [8, 10], [9, 11], [9, 12], [10, 11], [10, 12]] });
+QUIZ.push([
+  ["Data works, but the phone can't call. What do you check first?", "The ims session and the registration", "The speed of the internet plan", "The number of antennas", "The quota in the OCS for data", "Voice has a second session and a second login."],
+  ["What does the first 401 to a REGISTER mean?", "It's the normal question to the SIM", "The customer is blocked", "The HSS is down", "The password has expired", "The second REGISTER carries the answer."],
+  ["Which header shows the number that the network has checked?", "P-Asserted-Identity", "From", "Contact", "Via", "From can be written by anyone."],
+  ["Which Cx question is needed only for incoming calls?", "LIR", "MAR", "SAR", "UAR", "It asks which S-CSCF serves the called number."],
+  ["What does the S-CSCF get with SAA?", "Public numbers and filters", "The voice packets", "The price of a minute", "The address of the ePDG", "The filters decide which calls go to the TAS."],
+  ["An S-CSCF restarts with an empty memory. Who notices it last?", "People who are being called", "People who make a call", "The monitoring of the S-CSCF", "People who switch on their phone", "An outgoing call gets an error, and the phone registers again. An incoming one only fails."]
+], [
+  ["What is agreed with offer and answer?", "Codec, addresses and ports", "The price of the call", "The number of the S-CSCF", "The length of the call", "They travel in the SDP."],
+  ["Why doesn't B's phone ring at once?", "The voice lanes are prepared first", "The HSS counts the balance", "B's phone is looking for WiFi", "The TAS plays a message to B", "With preconditions, 180 comes only when both lanes are ready."],
+  ["When does charging for a call normally begin?", "With 200 OK for the INVITE", "With the INVITE", "With 180 Ringing", "With the AAR on Rx", "Somebody has picked up."],
+  ["Which code isn't a network fault?", "486", "503", "500", "504", "Busy is normal. Don't count it as a failure."],
+  ["All calls to one partner fail with 404, in one direction. What do you suspect?", "The number format", "The radio", "The codec", "The quota", "For example +91 against 0 at the start."],
+  ["Customers pay for minutes and also for data of the same call. What's wrong?", "The APN ims is charged in the data core", "The TAS starts the clock too early", "The codec is too large", "The partner sends double records", "This APN is normally free in the PGW."]
+], [
+  ["Why does a call survive the change from WiFi to 4G?", "The same PGW keeps the IP address", "The phone calls again quickly", "The ePDG goes with the phone", "The WiFi router tells the eNB", "The MME gets the PGW's name from the HSS."],
+  ["What does EPS fallback do?", "It moves the phone to 4G for the call", "It sends the voice over WiFi", "It lowers the codec", "It ends data for the customer", "The setup takes one to three seconds longer."],
+  ["How does the network choose the right emergency centre?", "By location", "By the price plan", "By the caller's home address in the CRM", "By the free lines of the TAS", "That's the job of the E-CSCF."],
+  ["The MSC and SGs are switched off, and the MME has no SGd. Which phones lose their SMS?", "4G phones without SMS over IMS", "All 5G phones", "Phones on WiFi calling", "None, because SMS uses data", "They have no other way."],
+  ["What does the visited network do in S8 home routing?", "It carries packets with the right QoS", "It runs the voice services", "It charges the customer directly", "It stores the profile for ever", "PGW and IMS are at home. Emergency calls are the exception."],
+  ["What can you not promise with WiFi calling?", "The sound quality on a foreign WiFi", "A login with the SIM", "Encryption up to the ePDG", "The same phone number", "There's no guaranteed lane in a home router."]
+], [
+  ["Words are missing, and the voice sounds like metal. What do you suspect?", "Lost packets", "Too much balance", "A wrong number format", "A long registration time", "From about one percent people notice it."],
+  ["Why isn't the average MOS enough?", "Bad cells hide in it", "It's only for video", "It's measured in seconds", "It counts only busy calls", "Look at the worst five percent."],
+  ["A hears B, but B doesn't hear A. SIP is clean. What do you check?", "The way of A's voice packets, and the address in B's SDP", "The registration of A", "The balance of B", "The filters in the S-CSCF", "Count RTP at the SBC, for each direction."],
+  ["What connects a call in SIP with your trace on Rx and Gx?", "The IP address of the phone", "The Call-ID", "The cell name", "The S-CSCF's name", "The PCRF binds Rx and Gx by it."],
+  ["A P-CSCF fails, and 10 lakh phones register again. Who needs protection most?", "The HSS", "The WiFi", "The billing", "The media gateway", "Data, voice and SMS all need it."],
+  ["What should stop a hacked office PBX at 3 am?", "An automatic limit by customer and hour", "An email to the sales team", "The monthly bill", "A longer registration", "Fraud happens when nobody looks."]
+]);
+TRACES.push(
+{ g: "Voice for experts", t: "They can call, but nobody reaches them", les: 44, say: "Since 8:30, some customers can't be called: the caller hears that they aren't reachable. If they make a call themselves, everything is fine afterwards.", key: 1, also: 4, tr: [
+  ["08:10:12", "S-CSCF 1", "Phone B", "200 OK for REGISTER", "Valid for 60 minutes", "B is registered until 9:10, and will renew only at about 9:00."],
+  ["08:31:00", "S-CSCF 1", "Log", "Restart finished", "Registrations in memory: 0", ""],
+  ["08:44:05", "I-CSCF", "HSS", "LIR", "Who serves number …8812?", "Somebody calls B. The usual question."],
+  ["08:44:05", "HSS", "I-CSCF", "LIA", "S-CSCF 1", "For the HSS nothing has changed. Nobody told it about the restart."],
+  ["08:44:06", "S-CSCF 1", "I-CSCF", "480", "No registration for this number", "The S-CSCF has forgotten B. It asked the HSS with SAR (left out here), but no contact data were stored there. So: 480."]],
+  why: "The S-CSCF has lost all registrations in the restart. The HSS still sends calls to it, and the phones don't know that they must register again.",
+  q: ["The S-CSCF forgot its registrations", "The HSS has stored the wrong number for phone B", "B's phone has no voice lane"],
+  fix: "Use an S-CSCF with copied registrations, or let it restore them from the HSS. As a quick help now, end the ims sessions in the core: the phones build them again and register. Running calls are cut. For the future, a shorter registration time shortens such faults. Before planned work, move the customers to another S-CSCF.",
+  code: "Can call, but can't be called: compare the phone's registration, the HSS and the S-CSCF. All three must agree." },
+{ t: "A quarter of an hour, then silence", les: 45, say: "Calls to one other operator end after about 15 minutes. Always. Nobody has pressed a button.", key: 2, tr: [
+  ["18:00:00", "Our SBC", "Partner", "INVITE", "Session-Expires: 1800, refresher: caller's side", "Both sides agree: every half hour at the latest, somebody must say that the call still lives."],
+  ["18:00:07", "Partner", "Our SBC", "200 OK", "Session-Expires: 1800", "Agreed. The call runs, the voice is fine."],
+  ["18:15:07", "Our SBC", "Partner", "UPDATE, sent 11 times", "No answer", ""],
+  ["18:15:39", "Our SBC", "Partner", "BYE", "Sent by our side", "32 seconds without an answer: the check has failed. So our side ends the call."],
+  ["18:15:40", "Partner", "Our SBC", "200 OK", "For the BYE", "The connection to the partner is alive. Only the UPDATE got no answer."]],
+  why: "After half of the time, our side asks if the call still lives. The partner never answers this UPDATE, so our side ends the call half a minute later.",
+  q: ["The partner doesn't answer the sign of life", "The customer's balance is used up", "The voice lane is lost in the radio after a quarter of an hour"],
+  fix: "Ask the partner to allow and answer UPDATE inside a running call. Until then, use re-INVITE for the refresh with this partner. Add a call of 40 minutes to the test list for each interconnect.",
+  code: "Calls that end after a fixed time: look for Session-Expires, then for the refresh without an answer." },
+{ t: "Nine seconds until it rings", les: 46, say: "On 5G phones, calls take about nine seconds until they ring. On 4G phones it's three. Voice quality is fine.", key: 2, tr: [
+  ["12:00:00.000", "Phone", "P-CSCF", "INVITE", "Over 5G", "The call begins."],
+  ["12:00:00.450", "SMF", "gNB", "Add voice flow", "5QI 1", "The usual order for a voice lane. It came quickly, so policy isn't the problem."],
+  ["12:00:00.520", "gNB", "Phone", "Release, go to 4G", "Target: 4G frequency 1850. This site's 4G uses 1300 and 3050", ""],
+  ["12:00:06.300", "Phone", "MME", "TAU Request", "From 4G", "Almost six seconds later. The phone had to search all bands first."],
+  ["12:00:07.100", "MME", "eNB", "Voice bearer", "QCI 1", "From here on it goes at the usual speed."]],
+  why: "The gNB sends the phone to a 4G frequency that doesn't exist here. The phone finds nothing there and searches everywhere, and this takes most of the time.",
+  q: ["The gNB names the wrong 4G frequency", "The PCF needs too long for the rule", "The 4G cell has no room for one more voice lane"],
+  fix: "Correct the list of 4G frequencies in each 5G cell, so that the gNB names one that is really on air there. Better: a real handover over N26 with a measurement before. Then measure the setup time again.",
+  code: "EPS fallback: look at the time between the order to go and the first message in 4G." },
+{ t: "Hello? Hello?", les: 47, say: "On calls to a new partner, our customers hear the other side, but aren't heard. SIP shows no error.", key: 1, also: 3, tr: [
+  ["15:20:00", "Our SBC", "Partner", "INVITE", "SDP: our address 203.0.113.20, port 30200", "We say where we want to hear the voice. This works: we hear the partner."],
+  ["15:20:03", "Partner", "Our SBC", "200 OK", "SDP: address 10.44.3.9, port 41000", ""],
+  ["15:20:04", "Partner", "Our SBC", "RTP", "From 198.51.100.7, 50 packets a second", "Their voice arrives. But look at the sender: it isn't the address from their SDP."],
+  ["15:20:04", "Our SBC", "10.44.3.9", "RTP", "No route to this address", "Our voice goes to an address that we can't reach. It follows from the SDP."],
+  ["15:21:10", "Customer", "Partner", "BYE", "After 67 seconds", "Hello? Hello? Then someone gives up."]],
+  why: "The partner writes a private address into its SDP. Our SBC sends the voice exactly there, and it's lost.",
+  q: ["The partner's SDP has a private address", "Our customers have no voice lane", "The two sides have no common codec"],
+  fix: "The partner must put its public address into the SDP, normally in its SBC. As a quick help, our SBC can send the voice to the address from which the partner's voice arrives. Test both directions before each new interconnect goes live.",
+  code: "One side is silent: compare the address in the SDP with the address from which RTP really comes." }
+);
+WORDS.push(...`IMS|The voice core behind 4G and 5G: finds people and connects calls.
+SIP|Language for calls. Readable like an email.
+SDP|Attachment of a SIP message: codecs, addresses and ports.
+CSCF|The SIP servers of IMS: P is the door, I looks up, S is the host.
+TAS|Voice server for services such as forwarding and charging.
+SBC|Border guard for voice between networks.
+Cx|Diameter interface between CSCFs and HSS.
+IMPI / IMPU|Private name for the voice login, and public numbers or addresses.
+P-Asserted-Identity|Caller number that the network has checked.
+AMR-WB / EVS|Codecs for HD voice.
+Preconditions|The phone rings only when the voice lanes are ready.
+Early media|Sound before the call is picked up. Normally free.
+ENUM|Database that turns a phone number into an address.
+IBCF / MGCF|Border nodes to other IP networks and to old networks.
+VoWiFi|Calls over WiFi through the ePDG.
+E-CSCF|IMS node for emergency calls. Chooses the centre by location.
+S8HR|Roaming for voice: the call is made at home, the visited network only carries it.
+RTP|The voice packets themselves.
+MOS|Voice quality in one number from 1 to 5.
+ICID|Number that connects all parts of one call for charging.
+Session-Expires|Time after which a SIP call ends without a sign of life.
+Wangiri|Fraud: rings once and hopes for an expensive call back.`.split("\n").map(l => l.split("|")));
 // Weeks with room for the new lessons
-[[15, 32], [16, 33], [17, 34], [18, 35], [9, 36], [19, 37], [20, 38], [21, 39], [26, 40], [27, 41], [24, 42], [25, 43]].forEach(([w, l]) => PLAN[w - 1][1].push("l" + l, "t" + (l + 4)));
+[[15, 32], [16, 33], [17, 34], [18, 35], [9, 36], [19, 37], [20, 38], [21, 39], [26, 40], [27, 41], [24, 42], [25, 43], [22, 44], [23, 45], [28, 46]].forEach(([w, l]) => PLAN[w - 1][1].push("l" + l, "t" + (l + 4)));
+PLAN[28][1].push("l47"); PLAN[32][1].push("t51");
 }
 
 // Calculators for lessons 32 to 43. A 7th value in an input means: 0 is allowed. A result may be a word in place of a number
@@ -4752,6 +5029,6 @@ DESK.push(
   ask: ["Joseph asks: the competitor has 2 Gbps everywhere. Do you want me to look small?", "No. From next month you can print 2 Gbps too, for the whole town, because we can switch on most ports within days after an order. Only on 40 weak ports we repair the line first, which takes a week longer. You only don't pay for 375 ports today when perhaps 200 will be used in the first year. Your evening traffic is 4 percent of a port, so nobody is slow because of GPON. I'd use the difference for the 14,400 homes that have our fibre at the door and don't buy yet. That hurts the competitor more than a bigger number.", ["I gave the CEO the poster", "I showed with one number that it isn't urgent", "I turned the saving into an attack", "I promised only what we can deliver in time"]] }
 );
 // Weeks with room for these cases
-[[22, 13], [22, 14], [30, 15], [29, 16], [28, 17], [28, 18]].forEach(([w, n]) => PLAN[w - 1][1].push("c" + n));
+[[32, 13], [34, 14], [30, 15], [33, 16], [36, 17], [31, 18]].forEach(([w, n]) => PLAN[w - 1][1].push("c" + n));
 
 if (typeof module !== "undefined") module.exports = { LESSONS, FLOWS, BREAK, QUIZ, WORDS, PHASES, LAB, NEED, EITHER, REPEATS, DESK, TRACES, NODES, MATCH, PLAN, FIVE, MEET, REPLY, RFP, SIZE, OBJ, PITCH };
