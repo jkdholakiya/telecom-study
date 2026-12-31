@@ -1625,6 +1625,267 @@ UDR|The store behind the UDM and the PCF.
 Xn|Direct link between two gNBs.`.split("\n").map(x => x.split("|")));
 WORDS.sort((a, b) => a[0].localeCompare(b[0], "en"));
 
+// 5G deep dive: inside the messages, QoS and slicing, security, radio (lessons 24 to 27)
+LESSONS.push(
+{ ph: 2, g: "5G deep dive: look inside", t: "Inside the messages", s: "The fields that matter, from N1 to N40", flow: "fields", parts: [
+  { t: "Four languages, one question", scene: "At an airport you hear four languages. You don't need to speak them all well. You need to find three things in each: who is it about, what do they want, and what was the answer?",
+    pic: { h: 235, n: { p: [50, 45, "Phone"], g: [50, 180, "gNB"], a: [170, 45, "AMF"], s: [290, 45, "SMF", "h"], c: [290, 112, "PCF, CHF"], u: [290, 200, "UPF"] }, l: [["p", "a", "NAS"], ["g", "a", "NGAP"], ["a", "s", "JSON"], ["s", "c"], ["s", "u"]] },
+    body: "<table><tr><th>Where</th><th>Language</th><th>Whose message is it?</th></tr><tr><td>N1</td><td>NAS, binary</td><td>5G-GUTI, PDU session ID</td></tr><tr><td>N2</td><td>NGAP</td><td>AMF and RAN UE NGAP ID</td></tr><tr><td>N4</td><td>PFCP</td><td>SEID, one per side</td></tr><tr><td>N7, N11, N40</td><td>HTTP + JSON</td><td>The address (URI) of the resource</td></tr></table><p>In Diameter, one Session-Id stays in all messages. In 5G each interface has its <b>own</b> number. To follow a customer, write down how one number leads to the next.</p>",
+    fail: "You filter a capture by SUPI and see only two messages? That's normal. After the first message, most of them carry only the short local number.",
+    note: "For each message ask: who, what, and which answer. Then find the number that ties it together." },
+  { t: "N1: the letter and the envelope", scene: "You send a letter to an office. On the envelope: which department. Inside: the request itself. The reception reads only the envelope, and the department reads only the letter.",
+    pic: { h: 170, n: { p: [45, 85, "Phone"], a: [165, 85, "AMF", "h"], s: [290, 85, "SMF"] }, l: [["p", "a", "envelope"], ["a", "s", "letter"]] },
+    body: "<p>For a new data session the phone sends:</p><table><tr><th>Part</th><th>Fields</th><th>Read by</th></tr><tr><td>Envelope (UL NAS Transport)</td><td>PDU session ID, request type, <b>DNN</b>, <b>S-NSSAI</b></td><td>AMF</td></tr><tr><td>Letter (Establishment Request)</td><td>Session type, SSC mode, what the phone supports</td><td>SMF</td></tr></table><p>The DNN and the slice are on the <b>envelope</b>, because the AMF needs them to choose an SMF.</p><p>In the Registration Request look at: registration type, identity (SUCI or 5G-GUTI), requested slices, and security capabilities.</p>",
+    fail: "Wrong DNN on the envelope: the AMF may refuse before any SMF hears of it. Then the SMF log is empty, and that is a clue. Or the PCF replaces the DNN, and the SMF sees another one.",
+    note: "DNN and slice are on the envelope for the AMF. The session details are in the letter for the SMF." },
+  { t: "N2: two tunnels, two answers", scene: "Two friends want to exchange parcels. Each must tell the other a house number. If only one of them does it, parcels go in one direction only.",
+    pic: { h: 170, n: { g: [60, 85, "gNB"], a: [170, 35, "AMF, SMF"], u: [285, 85, "UPF"] }, l: [["g", "a", "N2"], ["a", "u", "N4"], ["g", "u", "N3"]] },
+    body: "<ol><li><b>PDU Session Resource Setup Request</b>, to the gNB: session ID, slice, the UPF's address and TEID (uplink), and a list of QoS flows with QFI, 5QI and ARP</li><li><b>Setup Response</b>, from the gNB: its own address and TEID (downlink), and which flows were accepted</li></ol><p>The SMF writes the inner part, and the AMF only carries it. A flow can be in the <b>failed list</b>, although the whole message is a success. You know this from Gy: success outside, refusal inside.</p>",
+    fail: "Packets go up, and nothing comes down: check if the gNB's address and TEID from the response arrived at the UPF.",
+    note: "The request carries the uplink address, the response carries the downlink address. Read the failed list too." },
+  { t: "N7: Gx in new clothes", scene: "Your old colleague comes to the office in a new suit. After one minute of talking you notice: the same person, the same stories.",
+    pic: { h: 170, n: { s: [60, 85, "SMF"], p: [280, 45, "PCF", "h"], r: [265, 125, "Rules, QoS, price"] }, l: [["s", "p", "POST"], ["r", "s", "201"]] },
+    body: "<table><tr><th>Gx</th><th>N7</th></tr><tr><td>CCR-I</td><td><code>POST …/sm-policies</code></td></tr><tr><td>Session-Id</td><td>The address in the <code>Location</code> header</td></tr><tr><td>Charging-Rule-Install</td><td><code>pccRules</code></td></tr><tr><td>QCI, ARP</td><td><code>qosDecs</code>: 5qi, arp</td></tr><tr><td>Rating-Group</td><td><code>chgDecs</code>: ratingGroup</td></tr><tr><td>Event-Trigger</td><td><code>policyCtrlReqTriggers</code></td></tr><tr><td>APN-AMBR</td><td><code>sessRules</code>: authSessAmbr</td></tr><tr><td>RAR</td><td><code>POST {notificationUri}/update</code></td></tr></table><p>One thing is really new: a rule doesn't contain its QoS. It <b>points</b> to it by name (<code>refQosData</code>), and the QoS stands in its own list. Two rules can share one entry.</p>",
+    fail: "The rule points to a name that isn't in the list: the rule can't work, although the answer was 201.",
+    note: "Rules point to QoS and charging by name. Check that each name exists." },
+  { t: "N40: Gy in new clothes", scene: "At the petrol station you ask for ten litres, pay for them, and come back when the tank is nearly empty. The words on the receipt have changed. The litres haven't.",
+    pic: { h: 170, n: { s: [60, 85, "SMF"], c: [280, 85, "CHF", "h"], u: [170, 145, "Used, wanted"] }, l: [["c", "s", "granted"], ["s", "u"], ["u", "c"]] },
+    body: "<table><tr><th>Gy</th><th>N40</th></tr><tr><td>CCR-I</td><td><code>POST …/chargingdata</code></td></tr><tr><td>CC-Request-Number</td><td><code>invocationSequenceNumber</code></td></tr><tr><td>MSCC</td><td><code>multipleUnitUsage</code> in the request, <code>multipleUnitInformation</code> in the answer: one entry per rating group</td></tr><tr><td>Used-Service-Unit</td><td><code>usedUnitContainer</code></td></tr><tr><td>Granted-Service-Unit</td><td><code>grantedUnit</code></td></tr><tr><td>Volume-Quota-Threshold</td><td><code>volumeQuotaThreshold</code></td></tr><tr><td>Validity-Time</td><td><code>validityTime</code></td></tr><tr><td>Final-Unit-Indication</td><td><code>finalUnitIndication</code></td></tr></table><p>Each entry in the answer has its own <code>resultCode</code>. So one rating group can be refused while the HTTP code is 200.</p>",
+    note: "200 says that the CHF has answered. The resultCode of each rating group says what it answered." },
+  { t: "N4: the rule that meets the packet", scene: "At a sorting centre each parcel meets a small team: one finds it, one sends it on, one limits, one counts. They work from cards that somebody else wrote.",
+    pic: { h: 235, n: { k: [55, 115, "Packet"], p: [150, 115, "PDR: find", "h"], f: [275, 40, "FAR: send"], q: [275, 115, "QER: limit"], u: [275, 190, "URR: count"] }, l: [["k", "p"], ["p", "f"], ["p", "q"], ["p", "u"]] },
+    body: "<table><tr><th>Card</th><th>Fields to read</th></tr><tr><td>PDR</td><td>Precedence, from which side, TEID or phone's IP, filter</td></tr><tr><td>FAR</td><td>Apply Action (send, hold, drop), where to, new outer header</td></tr><tr><td>QER</td><td>Gate open or closed, speed limits, QFI</td></tr><tr><td>URR</td><td>What to measure, threshold, quota</td></tr></table><p>Read it from the packet's side: which PDR matches first? Then follow its numbers to FAR, QER and URR. Usually you need <b>two</b> PDRs for one flow, one for each direction.</p>",
+    fail: "Speed is right upwards and wrong downwards: compare the two PDRs. Often they point to different QERs.",
+    arch: "In a fault meeting, put the same flow on one line: PCC rule on N7, PDR on N4, QoS profile on N2, QoS rule on N1. The first difference is your suspect.",
+    note: "Start at the packet: PDR first, then its FAR, QER and URR." }
+] },
+{ ph: 2, t: "QoS and slicing, step by step", s: "One packet, and everyone who decides about it", flow: "lane", parts: [
+  { t: "Six decisions for one packet", scene: "You want to send a parcel quickly. Which company, which service, which box, which van, which road? If one person in this chain chooses wrongly, the express sticker doesn't help.",
+    pic: { h: 235, n: { a: [50, 45, "App"], p: [170, 45, "Phone: session", "h"], q: [285, 112, "Phone: flow"], g: [170, 180, "gNB: lane, turn"], u: [50, 180, "UPF"] }, l: [["a", "p"], ["p", "q"], ["q", "g"], ["g", "u"]] },
+    body: "<table><tr><th>Decision</th><th>Who</th><th>With what</th></tr><tr><td>Which session and slice?</td><td>Phone</td><td>URSP rules</td></tr><tr><td>Which flow, upwards?</td><td>Phone</td><td>QoS rules</td></tr><tr><td>Which flow, downwards?</td><td>UPF</td><td>PDR and QER</td></tr><tr><td>Which radio lane?</td><td>gNB</td><td>Its own settings</td></tr><tr><td>Who sends now?</td><td>gNB</td><td>5QI, load, signal</td></tr><tr><td>How fast at most?</td><td>UPF, gNB, phone</td><td>AMBR and flow limits</td></tr></table><p>The PCF wrote the plan for most of them, but it's never there when the packet passes.</p>",
+    note: "For poor quality ask: which of the six decisions was wrong? Start at the app." },
+  { t: "URSP: the phone's own map", scene: "A driver gets a list in the morning: medicine takes the motorway, letters take the normal road, and everything else also takes the normal road. The driver reads from the top and stops at the first line that fits.",
+    pic: { h: 170, n: { c: [55, 85, "PCF"], a: [150, 85, "AMF"], p: [270, 45, "Phone: rules", "h"], x: [270, 125, "App: match"] }, l: [["c", "a", "N15"], ["a", "p", "NAS"], ["p", "x"]] },
+    body: "<p>Each URSP rule has:</p><ul><li>A <b>precedence</b>: the lowest number is tried first</li><li>A <b>traffic descriptor</b>: which app, domain, address or DNN</li><li>One or more <b>routes</b>: slice, DNN, SSC mode, kind of access</li></ul><p>The last rule usually fits everything. The rules travel from the PCF through the AMF to the phone, and the AMF doesn't read them.</p><p>If no session fits the route, the phone opens a new one.</p>",
+    fail: "The general rule stands before the special one: the paid slice exists, and no packet ever uses it.",
+    arch: "Before you sell a slice for one app, test with the real phones. Not every phone and system version supports every kind of rule.",
+    note: "A slice without a working URSP rule is an empty motorway." },
+  { t: "5QI: one number, four promises", scene: "In a hospital, a colour on the wrist says a lot: how urgent, how long you may wait, and how careful we must be. Nobody has to read the whole file at the door.",
+    pic: { h: 170, n: { q: [60, 85, "5QI", "h"], a: [220, 30, "Guaranteed or not"], b: [220, 80, "Priority"], c: [220, 130, "Delay, loss"] }, l: [["q", "a"], ["q", "b"], ["q", "c"]] },
+    body: "<table><tr><th>5QI</th><th>Used for</th><th>Type</th><th>Priority</th><th>Delay</th></tr><tr><td>1</td><td>Voice</td><td>GBR</td><td>20</td><td>100 ms</td></tr><tr><td>2</td><td>Video call</td><td>GBR</td><td>40</td><td>150 ms</td></tr><tr><td>5</td><td>Voice signalling</td><td>Non-GBR</td><td>10</td><td>100 ms</td></tr><tr><td>9</td><td>Normal internet</td><td>Non-GBR</td><td>90</td><td>300 ms</td></tr><tr><td>82</td><td>Factory control</td><td>Delay-critical</td><td>19</td><td>10 ms</td></tr></table><p>A lower priority number is more important. The delay counts one way, between phone and UPF, not to the server on the internet. For voice, about 20 ms of it is meant for the path between gNB and UPF, so the radio has about 80.</p>",
+    fail: "UPF 1,500 km from the cell: the fibre alone takes 7.5 ms one way. 5QI 82 allows 10 ms one way, and only 1 ms of it is meant for the path between gNB and UPF. No chance.",
+    note: "5QI promises a treatment between phone and UPF. It promises nothing about the internet behind it." },
+  { t: "Flows, lanes, and a clever shortcut", scene: "Many kinds of parcels can travel in one van. In the van each keeps its own sticker. The driver decides which parcels share a van.",
+    pic: { h: 170, n: { a: [70, 35, "Flow 1: voice"], b: [70, 85, "Flow 2: web"], c: [70, 135, "Flow 3: mail"], d: [265, 35, "Lane A", "h"], e: [265, 110, "Lane B"] }, l: [["a", "d"], ["b", "e"], ["c", "e"]] },
+    body: "<p>In 4G: one quality, one bearer, one tunnel. In 5G: one tunnel for the session, and up to 64 flow numbers (<b>QFI</b>) inside. The <b>gNB</b> decides which flows share a radio lane (<b>DRB</b>).</p><ul><li><b>Reflective QoS</b>: the UPF marks a downlink packet, and the phone copies it: answer in the same flow. No new rule by NAS is needed</li><li><b>Notification control</b>: the gNB tells the core when it can't keep a guaranteed rate, and also when it can again. The app can then choose a smaller picture</li></ul>",
+    fail: "Flow accepted, but the gNB puts it into a lane with everything else: the core shows the right 5QI, and the customer feels nothing.",
+    note: "The core names the flow. The gNB chooses the lane." },
+  { t: "Five limits, and who watches each", scene: "Your card has a limit per payment, one per day and one per account. You pay less than each single limit allows, and the payment is still refused. Which limit was it?",
+    pic: { h: 170, n: { f: [70, 85, "Flow limit"], s: [175, 35, "Session limit"], u: [285, 85, "Phone limit", "h"], x: [175, 140, "Slice limit"] }, l: [["f", "s"], ["s", "u"], ["f", "x"], ["x", "u"]] },
+    body: "<table><tr><th>Limit</th><th>Counts</th><th>Watched by</th></tr><tr><td>Session-AMBR</td><td>Non-GBR flows of one session</td><td>UPF, and the phone upwards</td></tr><tr><td>UE-AMBR</td><td>Non-GBR flows of all sessions</td><td>gNB</td></tr><tr><td>GFBR and MFBR</td><td>One GBR flow: guaranteed and maximum</td><td>gNB, UPF</td></tr><tr><td>Rule limit</td><td>One service, such as video</td><td>UPF</td></tr><tr><td>UE-Slice-MBR</td><td>One phone on one slice</td><td>gNB, in newer releases</td></tr></table><p>Example: two sessions with 100 Mbps each, and a UE-AMBR of 150. Both together get at most <b>150</b>, not 200.</p>",
+    fail: "Speed is lower than the plan: write down all limits that count for this flow. The smallest one wins.",
+    note: "List the limits, take the smallest, and ask who enforces it." },
+  { t: "From a slice number to a promise", scene: "A restaurant writes 'reserved' on a table. That works only if the waiter, the kitchen and the parking know about it too. A sign alone feeds nobody.",
+    pic: { h: 235, n: { n: [60, 115, "Slice number"], r: [255, 35, "Radio share", "h"], t: [255, 90, "Transport"], c: [255, 145, "SMF, UPF"], m: [255, 200, "Measurement"] }, l: [["n", "r"], ["n", "t"], ["n", "c"], ["n", "m"]] },
+    body: "<p>The slice number (<b>S-NSSAI</b>) has a type (<b>SST</b>: 1 broadband, 2 low delay, 3 many devices) and an optional detail (<b>SD</b>). It only selects. The promise is built in four places:</p><ul><li><b>Radio</b>: a minimum and a maximum share for the slice. 20% of a cell with 600 Mbps is 120 Mbps, for all its users together</li><li><b>Transport</b>: its own class or path</li><li><b>Core</b>: shared or own SMF and UPF</li><li><b>Measurement</b>: reports for each slice, or you can't prove anything</li></ul>",
+    fail: "The contract says 200 Mbps everywhere. At the edge of the cell the same radio share gives perhaps 20. A share isn't a speed.",
+    arch: "Sell what you can measure: places, busy hours, share of successful minutes. Write down where the promise doesn't count.",
+    note: "The number selects. Radio share, path, core and measurement make the promise." }
+] },
+{ ph: 2, t: "Security: one secret, many keys", s: "What is protected, by which key, against whom", flow: "locks", parts: [
+  { t: "The family tree of keys", scene: "A hotel has one master key in a safe. From it come floor keys, and from those come room keys. If a room key is lost, you change one door, not the hotel.",
+    pic: { h: 295, n: { k: [170, 25, "K: SIM and UDM", "h"], a: [170, 80, "KAUSF: home"], s: [170, 135, "KSEAF"], m: [170, 190, "KAMF"], n: [75, 260, "NAS keys"], g: [265, 260, "KgNB: radio"] }, l: [["k", "a"], ["a", "s"], ["s", "m"], ["m", "n"], ["m", "g"]] },
+    body: "<table><tr><th>Key</th><th>Lives in</th><th>Protects</th></tr><tr><td>K</td><td>SIM, UDM side</td><td>Everything below. It never travels</td></tr><tr><td>K<sub>AUSF</sub></td><td>Phone, home network</td><td>Messages from the home network to its phone, at home or roaming</td></tr><tr><td>K<sub>SEAF</sub>, K<sub>AMF</sub></td><td>Serving network</td><td>The next keys</td></tr><tr><td>NAS keys</td><td>Phone, AMF</td><td>Messages between phone and AMF</td></tr><tr><td>K<sub>gNB</sub></td><td>Phone, gNB</td><td>Radio control and customer data</td></tr></table><p>You can calculate downwards, never upwards. A stolen gNB key doesn't open the AMF. The phone calculates the same tree by itself, so no key goes over the air.</p>",
+    note: "Keys go only down the tree. The phone and the network build the same tree separately." },
+  { t: "Sealing the name: SUCI", scene: "You send a card to a doctor in a closed envelope. On the outside is only the hospital and the department. The postman can deliver it without knowing who is ill.",
+    pic: { h: 170, n: { p: [50, 85, "Phone"], f: [170, 25, "Fake cell"], u: [290, 85, "UDM", "h"] }, l: [["p", "u", "sealed"], ["p", "f"]] },
+    body: "<p>In 4G a fake cell could ask: who are you? And the phone gave its IMSI. In 5G the phone seals the personal part with the home network's <b>public key</b>. The result is the SUCI:</p><table><tr><th>Open</th><th>Sealed</th></tr><tr><td>Country and network, routing indicator, method, key number</td><td>The customer's own number</td></tr></table><p>The <b>routing indicator</b> helps to find the right UDM. The phone makes a new SUCI each time, so two of them can't be compared. Only the UDM side has the private key.</p>",
+    fail: "The method can be the <b>null scheme</b>: a SUCI with nothing sealed. Check what your SIM cards really use.",
+    arch: "SUCI helps only on 5G with a 5G core. If the phone moves to 4G, the old weakness is back. Say this openly when somebody sells it as complete protection.",
+    note: "The network part stays open, the personal part is sealed. On 4G it isn't." },
+  { t: "Switching the protection on", scene: "Two people agree on a secret language. First they repeat aloud which languages both can speak. So nobody in the middle can whisper: they know only the weakest one.",
+    pic: { h: 170, n: { p: [50, 85, "Phone"], g: [180, 135, "gNB"], a: [290, 45, "AMF", "h"] }, l: [["p", "a", "1 NAS"], ["p", "g", "2 radio"]] },
+    body: "<ol><li><b>NAS Security Mode</b>: the AMF chooses the methods and sends back the list that it got from the phone. The phone compares it with its own list</li><li><b>AS Security Mode</b>: the gNB chooses the methods for the radio. It doesn't send the list back</li></ol><table><tr><th>Number</th><th>Encryption</th><th>Method</th></tr><tr><td>0</td><td>NEA0</td><td>None</td></tr><tr><td>1</td><td>NEA1</td><td>SNOW 3G</td></tr><tr><td>2</td><td>NEA2</td><td>AES</td></tr><tr><td>3</td><td>NEA3</td><td>ZUC</td></tr></table><p>There are two kinds of protection: <b>encryption</b> (nobody can read) and <b>integrity</b> (nobody can change). For customer data, 5G can do both. The SMF says for each session: required, preferred or not needed.</p>",
+    fail: "NEA0 at the top of the list in the AMF or gNB: everything works, and nothing is encrypted. No alarm will tell you.",
+    note: "Encryption hides, integrity protects against changes. Check which methods are first in your lists." },
+  { t: "New cell, new key", scene: "You move from one hotel to the next. You don't take the old room key with you. And the first hotel shouldn't be able to open your new room.",
+    pic: { h: 170, n: { a: [170, 35, "AMF: fresh value", "h"], o: [65, 125, "Old gNB"], n: [275, 125, "New gNB"] }, l: [["a", "n"], ["o", "n", "Xn"]] },
+    body: "<p>At a handover to another gNB the radio key changes. There are two ways to make it:</p><ul><li><b>From the old key</b> (horizontal): quick, but the old gNB can calculate the new key</li><li><b>From a fresh value</b> (vertical): the AMF gives a value called <b>NH</b>, which gNBs can't calculate</li></ul><p>In an Xn handover the old gNB makes the key for the new one. After it, the AMF gives the new gNB a fresh NH for the <b>next</b> move. So an old gNB loses the thread after two moves.</p><p>A counter (<b>NCC</b>) tells the phone which value to use.</p>",
+    fail: "The counter differs between phone and gNB: the handover looks good on the radio, and then the first protected message is rubbish.",
+    note: "Each gNB has its own key. A fresh value from the AMF shuts the old gNB out." },
+  { t: "Guards inside the core", scene: "In an office building the front door is guarded. But a visitor who is already inside can walk everywhere, if no room asks: do you have an appointment here?",
+    pic: { h: 170, n: { a: [60, 45, "SMF"], b: [280, 45, "PCF", "h"], n: [170, 130, "NRF: token"] }, l: [["a", "b", "TLS"], ["n", "a"], ["n", "b"]] },
+    body: "<table><tr><th>Path</th><th>Protection</th></tr><tr><td>Between core functions</td><td>TLS with certificates on both sides</td></tr><tr><td>May this function ask?</td><td>Token from the NRF (OAuth 2.0)</td></tr><tr><td>N2, N3, F1 to the sites</td><td>Usually IPsec, through a security gateway</td></tr><tr><td>To partners</td><td>SEPP</td></tr></table><p>Inside the token: who asks (<code>sub</code>), whom (<code>aud</code>), for which service (<code>scope</code>), until when (<code>exp</code>). The receiver checks the NRF's signature, then <code>aud</code>, <code>scope</code> and <code>exp</code>. It can check <code>sub</code> only if the caller also sends a signed proof of who it is.</p>",
+    fail: "N3 without IPsec on a rented line: the customer's data was encrypted on the radio, and now it travels openly. The radio key ends at the gNB.",
+    arch: "Ask in each design: where does this protection end, and who sits there? The end of one tunnel is the best place for an attacker.",
+    note: "TLS says who you are. The token says what you may do. The radio key ends at the gNB." },
+  { t: "Which lock stops which thief?", scene: "A good door doesn't help if the window is open. A security plan starts with the question: who wants to come in, and how?",
+    pic: { h: 170, n: { t: [170, 85, "Which attack?", "h"], a: [65, 30, "On the air"], b: [280, 30, "In the core"], c: [65, 140, "At the border"], d: [280, 140, "At the shop"] }, l: [["t", "a"], ["t", "b"], ["t", "c"], ["t", "d"]] },
+    body: "<table><tr><th>Attack</th><th>What helps</th></tr><tr><td>Fake cell collects names</td><td>SUCI</td></tr><tr><td>Fake network answers</td><td>AUTN: the SIM checks the network</td></tr><tr><td>Partner claims a roamer who isn't there</td><td>The home AUSF sees the real answer (RES*)</td></tr><tr><td>Hacked function asks for everything</td><td>Tokens, narrow rights, logs</td></tr><tr><td>Message changed between operators</td><td>SEPP: TLS or PRINS</td></tr><tr><td>Phone pushed down to 2G</td><td>Not solved by 5G. Switch 2G off where you can</td></tr><tr><td>SIM swap in the shop</td><td>Not solved by 5G. A better process</td></tr></table>",
+    arch: "The last two lines are the most expensive in real life. In a security chapter of a proposal, say what the standard doesn't solve.",
+    note: "Name the attack first, then the lock. And name the attacks that 5G doesn't stop." }
+] },
+{ ph: 2, t: "5G radio for core people", s: "Bands, slots, beams and delay, without mathematics", flow: "air", parts: [
+  { t: "Far, or fast?", scene: "A drum is heard in the next village. A whistle is clear, but only on this street. Radio is the same: deep tones go far, high tones carry more detail.",
+    pic: { h: 235, n: { a: [70, 45, "700 MHz: far"], b: [170, 115, "3.5 GHz: balance", "h"], c: [262, 185, "26 GHz: fast"] }, l: [["a", "b"], ["b", "c"]] },
+    body: "<table><tr><th>Band</th><th>Typical width</th><th>Good for</th></tr><tr><td>Low, 700 MHz (n28)</td><td>10 MHz</td><td>Villages, inside buildings</td></tr><tr><td>Middle, 3.5 GHz (n78)</td><td>100 MHz</td><td>Cities, most of the 5G speed</td></tr><tr><td>High, 26 GHz (n258)</td><td>400 to 800 MHz</td><td>Stadiums, FWA with a view to the site</td></tr></table><p>The width of the band is the main reason for speed. Ten times the width gives roughly ten times the capacity. High bands hardly go through walls or leaves.</p>",
+    fail: "The map says 5G everywhere, but in the village it's 10 MHz at 700. The sign on the phone is the same, the speed isn't.",
+    note: "Ask first: which band, and how wide? The 5G sign alone tells you nothing about speed." },
+  { t: "Slots: the clock of the radio", scene: "Buses leave every 30 minutes, or every 5. The number of seats per hour can be the same. But with a bus every 5 minutes you wait less.",
+    pic: { h: 170, n: { a: [55, 85, "Down"], b: [115, 85, "Down"], c: [175, 85, "Down"], d: [235, 85, "Switch"], e: [295, 85, "Up", "h"] }, l: [["a", "b"], ["b", "c"], ["c", "d"], ["d", "e"]] },
+    body: "<table><tr><th>Spacing</th><th>One slot</th><th>Where</th></tr><tr><td>15 kHz</td><td>1 ms</td><td>Low bands, as in 4G</td></tr><tr><td>30 kHz</td><td>0.5 ms</td><td>3.5 GHz</td></tr><tr><td>120 kHz</td><td>0.125 ms</td><td>26 GHz</td></tr></table><p>In the middle and high bands, down and up share the same frequency and take turns (<b>TDD</b>). A usual pattern is three slots down, one to switch, one up: 2.5 ms at 30 kHz. So upload gets only a little more than a fifth of the time.</p><p>All operators in an area should use the same rhythm. Otherwise one shouts while the neighbour listens.</p>",
+    fail: "A customer wants to upload from 50 cameras. The download number in the brochure doesn't help. Calculate the uplink.",
+    note: "Short slots shorten the wait. With TDD, upload is the small part. Always ask for it separately." },
+  { t: "From bars to megabits", scene: "At a party you hear a friend well, because the friend is close, or because the room is quiet. If everyone shouts, close isn't enough.",
+    pic: { h: 170, n: { r: [65, 45, "RSRP: strong?"], s: [65, 125, "SINR: clean?"], m: [195, 85, "Bits per step", "h"], t: [297, 85, "Speed"] }, l: [["r", "m"], ["s", "m"], ["m", "t"]] },
+    body: "<ul><li><b>RSRP</b>: how strong. The bars show mostly this</li><li><b>SINR</b>: how clean, compared with noise and neighbours. The speed follows this</li></ul><p>The phone reports the quality, and the gNB chooses how many bits it dares to send, and on how many <b>layers</b> at the same time.</p><p>The best case for 100 MHz at 3.5 GHz: 273 blocks, 4 layers, 256QAM and about three quarters of the time down give about <b>1.7 Gbps for one phone alone in the cell</b>. With many antennas a cell can serve several phones at once and reach more in total. Real cells with normal users often stay far below the best case, and all users share it.</p>",
+    fail: "Full bars and slow: many users, or a dirty signal. Ask for SINR and for the use of the cell in that hour.",
+    arch: "Never plan with the best case. Ask the radio team for the average of a busy cell, and use it in your sums.",
+    note: "RSRP is strength, SINR is quality. Speed follows quality, and the cell is shared." },
+  { t: "Beams: a torch, not a lamp", scene: "A lamp lights the whole room a little. A torch lights one person well. If you move, somebody has to turn the torch after you.",
+    pic: { h: 235, n: { g: [170, 40, "Antenna", "h"], a: [60, 170, "Phone 1"], b: [170, 195, "Phone 2"], c: [280, 170, "Home router"] }, l: [["g", "a", "beam"], ["g", "b"], ["g", "c", "beam"]] },
+    body: "<p>With many small antennas (<b>massive MIMO</b>, for example 64) the gNB sends the energy where the phone is. This gives:</p><ul><li>Better signal at the edge of the cell</li><li>Several phones at the <b>same time on the same frequency</b>, if they are in different directions</li></ul><p>The cell sends its hello signal (<b>SSB</b>) in several directions, one after the other. The phone answers in the direction that it heard best. While you move, the gNB changes the beam. The core doesn't notice.</p>",
+    fail: "All users in one tower block, one above the other, seen from afar: one direction, few beams, little gain.",
+    arch: "FWA fits well: the home router doesn't move and has a better antenna. But it also uses the cell for hours. Limit the number of homes per cell.",
+    note: "Beams bring energy to one place and use the frequency twice. The core never sees them." },
+  { t: "Where the milliseconds go", scene: "In a meeting you may speak only when the leader calls you. First you raise your hand, then you wait, then you speak. The speaking itself is the shortest part.",
+    pic: { h: 235, n: { a: [70, 40, "Raise hand"], b: [255, 40, "Get a turn"], c: [255, 115, "Send", "h"], d: [255, 190, "Repeat if lost"], e: [70, 190, "Core and server"] }, l: [["a", "b"], ["b", "c"], ["c", "d"], ["d", "e"]] },
+    body: "<p>For one uplink packet at 3.5 GHz, roughly:</p><table><tr><th>Step</th><th>Time</th></tr><tr><td>Wait to raise the hand</td><td>1 to 5 ms</td></tr><tr><td>Get a turn and wait for the slot</td><td>2 to 5 ms</td></tr><tr><td>Send</td><td>0.5 ms</td></tr><tr><td>Repeat, if it was lost</td><td>+2 to 5 ms</td></tr><tr><td>1,000 km of fibre, there and back</td><td>10 ms</td></tr></table><p>To save battery, the phone also sleeps between packets (<b>DRX</b>). That can add tens of milliseconds to the first packet down.</p>",
+    fail: "Average 12 ms, but every hundredth packet 40: that is repeats and sleep, not the core.",
+    arch: "For low delay, combine: a turn reserved in advance, no sleep, a near UPF. Each costs something: capacity, battery or sites.",
+    note: "Most of the radio delay is waiting, not sending. Ask for the slowest 1%, not for the average." },
+  { t: "Cut into pieces, and shared", scene: "Four families build one house. They must decide: do we share only the walls, or also the kitchen? Both work, but the agreement is different.",
+    pic: { h: 170, n: { r: [40, 60, "RU"], d: [130, 60, "DU"], c: [220, 60, "CU"], k: [305, 60, "Core", "h"], x: [130, 135, "RU to DU: about 20 km at most"] }, l: [["r", "d"], ["d", "c", "F1"], ["c", "k", "N2, N3"]] },
+    body: "<ul><li><b>RU</b>: antenna and radio. <b>DU</b>: the fast work. <b>CU</b>: the slower work, for many sites</li><li><b>Open RAN</b>: the pieces can come from different suppliers. More choice, and more testing</li></ul><table><tr><th>Sharing</th><th>What is shared</th></tr><tr><td>Passive</td><td>Tower, power</td></tr><tr><td>MORAN</td><td>Radio equipment. Each operator uses its own frequency</td></tr><tr><td>MOCN</td><td>Radio and frequency. Each has its own core</td></tr></table><p>With MOCN the cell broadcasts several operators, and the gNB sends each phone to the right core.</p>",
+    arch: "Five questions for the radio team: Which band and width? What is the average in a busy cell? What is the upload? What is the slowest 1% of delay? What happens to our slice when the cell is full?",
+    note: "RU, DU, CU: the closer to the antenna, the less delay is allowed. In MOCN the radio is shared, the core isn't." }
+] });
+Object.assign(FLOWS, {
+fields: { t: "One session, field by field", s: "What to read in each message, from start to end", n: ["AMF", "SMF", "PCF", "CHF", "UPF"], st: [
+  [0, 1, "Create SM context", "N11", "Read: supi, dnn, sNssai, pduSessionId. The phone's own letter to the SMF is attached.", "The slice has an SD on one side and none on the other: the SMF refuses."],
+  [1, 0, "201 Created", "N11", "Read the Location header: the address of this session in the SMF. Later messages carry only this."],
+  [1, 2, "POST sm-policies", "N7", "Read: supi, dnn, ratType, subsSessAmbr, and notificationUri: where the PCF may call back.", "The notificationUri can't be reached: later changes never arrive."],
+  [2, 1, "201 + decision", "N7", "Read: sessRules, pccRules, qosDecs, chgDecs, policyCtrlReqTriggers. Check that each name in a rule exists.", "A rule points to QoS data that isn't in the answer."],
+  [1, 3, "POST chargingdata", "N40", "Read: multipleUnitUsage with ratingGroup and requestedUnit. The sequence number starts here."],
+  [3, 1, "201 + grantedUnit", "N40", "Read multipleUnitInformation, for each rating group: resultCode, grantedUnit, volumeQuotaThreshold, validityTime.", "One rating group is refused, although HTTP says success."],
+  [1, 4, "PFCP Establish", "N4", "Read: PDR with precedence, FAR, QER, URR with threshold and quota."],
+  [4, 1, "PFCP Accepted", "N4", "Read: cause, and the UPF's TEID and address for the uplink."],
+  [1, 0, "N1 N2 transfer", "N11", "Two parcels: for the phone the IP address and QoS rules, for the gNB the tunnel and QoS profile. The gNB's own tunnel address comes back through the AMF, and the SMF gives it to the UPF."],
+  [4, 1, "PFCP Report", "N4", "Read: which URR, how much volume, and why it reports: threshold reached."],
+  [1, 3, "POST …/update", "N40", "Read: usedUnitContainer, the new request, and a sequence number that is one higher.", "The same number twice must not be charged twice."],
+  [3, 1, "200 + new grant", "N40", "New units. If finalUnitIndication is there, these are the last ones."],
+  [1, 4, "PFCP Modify", "N4", "The new quota goes into the same URR."],
+  [2, 1, "POST …/update", "N7", "The PCF calls the notificationUri with changed rules. This was the RAR in Gx."],
+  [1, 2, "200 or 204", "N7", "204: the SMF accepts. With 200, read the body: it can report that a rule failed. Neither means that the gNB and the phone have the change already."],
+  [1, 2, "POST …/delete", "N7", "The session has ended. Usage can be reported one last time."],
+  [1, 3, "POST …/release", "N40", "The last used units. The CHF gives back what was reserved.", "This message is lost: money stays reserved."] ] },
+lane: { t: "An app gets its own lane", s: "From a URSP rule to a packet with a QFI", n: ["App", "Phone", "gNB", "AMF", "SMF", "PCF", "UPF"], st: [
+  [5, 3, "URSP rules", "N15", "The PCF writes the map: this app, this slice, this DNN."],
+  [3, 1, "URSP rules", "NAS", "The AMF carries them to the phone without reading them."],
+  [1, 3, "Rules stored", "NAS", "The phone confirms.", "The phone doesn't support this kind of rule and ignores it."],
+  [3, 5, "Rules stored", "N15", "Now the PCF knows that the phone has them."],
+  [0, 1, "Open connection", "in the phone", "The user starts the app. It asks for a connection, and knows nothing about slices."],
+  [1, 1, "Match a rule", "in the phone", "Lowest precedence first. The rule names a slice and a DNN, and no open session fits.", "A general rule with a lower number wins: the app lands on the normal internet."],
+  [1, 3, "Session request", "NAS", "With the DNN and slice from the rule."],
+  [3, 4, "Create session", "N11", "The AMF chooses an SMF for this slice."],
+  [4, 5, "Create policy", "N7", "Which quality for this session?"],
+  [5, 4, "PCC rules + QoS", "N7", "5QI, ARP, limits and price."],
+  [4, 6, "PDR + QER", "N4", "The UPF learns to sort and limit the downlink."],
+  [4, 2, "QoS profile", "N2", "Through the AMF: QFI, 5QI and ARP for the gNB, with the UPF tunnel."],
+  [2, 1, "DRB + QoS rule", "radio", "The gNB builds a lane. In the same message the phone gets its QoS rules from the SMF.", "The gNB puts the flow into the common lane: right number, no effect."],
+  [2, 4, "gNB tunnel", "N2 and N11", "Accepted flows, and the address for the downlink."],
+  [4, 6, "gNB tunnel", "N4", "Now the UPF can send down."],
+  [1, 1, "Packet gets a QFI", "in the phone", "The QoS rule sorts the app's packet into its flow."],
+  [1, 2, "Uplink on the DRB", "radio", "The gNB gives this lane its turns, as the 5QI asks."],
+  [2, 6, "QFI in GTP-U", "N3", "The flow number travels in the header, so the UPF can check it."] ] },
+locks: { t: "From a sealed name to encrypted data", s: "Each key and each check, in order", n: ["Phone", "gNB", "AMF", "AUSF", "UDM", "SMF"], st: [
+  [0, 2, "SUCI", "NAS", "The name is sealed with the home network's public key.", "The key number on the SIM isn't known at home: nobody can open it."],
+  [2, 3, "SUCI + network", "N12", "The AMF adds the name of the serving network. It will be mixed into the keys."],
+  [3, 4, "Make a challenge", "N13", "The AUSF checks that this AMF may use this network name, and asks for a challenge."],
+  [4, 4, "Open, then make", "in the UDM", "Open the SUCI, find the customer, choose the method, and make the challenge from K."],
+  [4, 3, "Vector + SUPI", "N13", "RAND, AUTN, the expected answer and KAUSF. K itself stays."],
+  [3, 2, "RAND, AUTN, HXRES*", "N12", "The AMF gets only a hash of the expected answer, not the answer."],
+  [2, 0, "RAND + AUTN", "NAS", "The challenge for the SIM, and the proof of the network."],
+  [0, 0, "Check the network", "in the SIM", "AUTN right and the counter fresh? Only then does the SIM answer.", "The counter is too old: the SIM asks for a resync."],
+  [0, 2, "RES*", "NAS", "The phone's answer. The AMF hashes it and compares."],
+  [2, 3, "RES*", "N12", "The home network checks the answer itself. A partner can't pretend."],
+  [3, 2, "SUPI + KSEAF", "N12", "Only now does the serving network learn the real name, and get a key."],
+  [2, 2, "Make KAMF", "in the AMF", "From KSEAF and the SUPI. If phone and AMF had different names, the keys would differ."],
+  [2, 0, "NAS Security Mode", "NAS", "Chosen methods, and the phone's own list repeated.", "The list was changed on the way: the phone refuses."],
+  [0, 2, "NAS Mode Complete", "NAS", "The first encrypted message. It carries the full registration request again."],
+  [2, 1, "KgNB", "N2", "The gNB gets the radio key for this phone."],
+  [1, 0, "AS Security Mode", "radio", "The gNB chooses the methods for the radio."],
+  [0, 1, "AS Mode Complete", "radio", "From now on the radio control messages are protected."],
+  [5, 1, "Data protection?", "N2", "Through the AMF: encryption and integrity for this session: required, preferred or not needed.", "Integrity is required, but the gNB can't do it: no session."],
+  [1, 0, "Safe data lane", "radio", "The customer's data now travels encrypted, up to the gNB."] ] },
+air: { t: "The first contact on the air", s: "From silence to the first packet, seen by the radio", n: ["Phone", "DU", "CU", "AMF"], st: [
+  [1, 0, "SSB: hello", "radio", "In several directions, one after the other. The phone notes the best one."],
+  [1, 0, "SIB1: house rules", "radio", "Operator, area, and how to knock."],
+  [0, 1, "Preamble: knock", "radio", "A short signal without a name. Two phones can choose the same one by chance.", "The phone is farther away than the cell was planned for: nobody hears the knock."],
+  [1, 0, "Come in", "radio", "The DU says how early the phone must send (timing) and gives it a first turn."],
+  [0, 1, "RRC Setup Request", "radio", "I want to connect, and why: data, call or emergency."],
+  [1, 2, "Request to the CU", "F1", "The DU passes it on. The CU decides about control links."],
+  [2, 1, "Setup to the DU", "F1", "The CU accepts and sends the setup message."],
+  [1, 0, "RRC Setup", "radio", "If two phones knocked together, this message says who has won."],
+  [0, 2, "Setup Complete", "RRC", "It already carries the first message for the core."],
+  [2, 3, "Initial UE Message", "N2", "Now the core hears of the phone for the first time."],
+  [3, 2, "Context + session", "N2", "After login: keys, QoS flows and the UPF tunnel.", "The cell is full: a guaranteed flow is refused here."],
+  [2, 1, "Build the lanes", "F1", "The CU asks the DU for radio lanes (DRB)."],
+  [2, 0, "RRC Reconfig", "RRC", "The phone learns its lanes and measurement rules."],
+  [0, 1, "Raise the hand", "radio", "A scheduling request: I have something to send."],
+  [1, 0, "Your turn", "radio", "A grant: these blocks, this slot, this many bits."],
+  [0, 1, "Data", "radio", "The phone sends in exactly this slot."],
+  [1, 0, "Once more, please", "radio", "The DU couldn't read it. This happens often and is planned."],
+  [0, 1, "Same data again", "radio", "The DU adds both tries together, and now it can read it."],
+  [1, 2, "Data to the CU", "F1", "The CU puts it in order, decrypts it, and sends it to the UPF."] ] }
+});
+QUIZ.push([
+  ["In Diameter you follow the Session-Id. What do you follow on N7?", "The resource address", "The TEID of the uplink tunnel", "The NGAP ID of the phone", "The SEID of the SMF", "The PCF creates the resource and gives its address. Later messages use it."],
+  ["Who reads the DNN in a new session request first?", "The AMF", "The gNB", "The UPF", "The CHF", "It stands on the envelope, because the AMF needs it to choose an SMF."],
+  ["Which message brings the gNB's downlink address?", "The setup response on N2", "The setup request on N2", "The policy decision on N7", "The registration on N8", "The request carries the UPF's address, the response the gNB's."],
+  ["A PCC rule on N7 has no 5QI in it. Is that an error?", "No, it points to a QoS entry by name", "Yes, the SMF must refuse the session", "No, the UPF chooses the 5QI by itself", "Yes, the 5QI must be sent on N40", "refQosData names an entry in qosDecs. Check that it exists."],
+  ["HTTP 200 on N40, but one service stops. Where do you look?", "resultCode of that rating group", "Location header of the answer", "Certificate of the CHF", "Session-AMBR on N7", "Each rating group has its own result inside the answer."],
+  ["In which order do you read the rules on N4?", "PDR, then its FAR, QER, URR", "URR, then QER, FAR, PDR", "FAR, then the PDR behind it", "Any order gives the same result", "The PDR finds the packet and points to the others."]
+], [
+  ["Who decides which slice an app uses?", "The phone, with URSP rules", "The gNB, with the 5QI", "The UPF, with a PDR", "The app, with its own setting", "The PCF writes the rules, the phone applies them."],
+  ["Between which points does the delay of a 5QI count?", "Phone and UPF", "Phone and gNB", "gNB and UPF", "Phone and web server", "Nobody promises anything about the internet behind the UPF."],
+  ["Who decides which flows share a radio lane?", "The gNB", "The PCF", "The SMF", "The phone", "The core names the flow, the gNB maps it to a DRB."],
+  ["Two sessions with 100 Mbps each, UE-AMBR 150. What is possible together?", "150 Mbps", "200 Mbps", "100 Mbps", "350 Mbps", "UE-AMBR counts the non-GBR flows of all sessions."],
+  ["What does reflective QoS save?", "NAS messages with rules", "Radio lanes for voice calls", "Charging requests to the CHF", "Slices in the subscription", "The phone copies the flow of the downlink packet."],
+  ["A slice gets 20% of a cell. What can you promise from that alone?", "A share, not a fixed speed", "120 Mbps for each phone", "A delay below 10 ms", "The same speed everywhere", "The speed depends on signal quality and on the users of the slice."]
+], [
+  ["Which key never leaves the SIM and the home network's vault?", "K", "KAMF", "KgNB", "KSEAF", "All others are calculated from it, step by step."],
+  ["Which part of the SUCI can everybody read?", "Country and network", "The customer's number", "The phone's model", "The name of the plan", "The network part must be open, or nobody could deliver it."],
+  ["Why does the AMF send the phone's own security list back?", "To show if it was changed", "To save space on the radio", "To choose a UPF by it", "To count the phone's sessions", "An attacker could have removed the strong methods."],
+  ["Where does the encryption of the radio end?", "At the gNB", "At the AMF", "At the UPF", "At the web server", "Behind it, N3 needs its own protection, usually IPsec."],
+  ["What does an OAuth token say in the core?", "Who may use which service", "Which key the radio should use now", "How much quota is left", "Where the phone is", "TLS proves who you are. The token says what you may do."],
+  ["Which attack is NOT solved by 5G security?", "A SIM swap with a false ID in a shop", "Collecting IMSIs with a fake cell on 5G", "A partner who invents a roamer's login", "Changing a message between two operators", "That is a process problem. No key helps."]
+], [
+  ["What is the main reason for high speed in the middle band?", "Its width, for example 100 MHz", "Its better way through walls", "Its shorter way to the core", "Its smaller number of users", "More width means more room for data."],
+  ["The phone shows full bars and is slow. Which value do you ask for?", "SINR and cell load", "The IMSI and the TAC", "The TEID and the QFI", "The slice number", "Bars show strength. Speed follows quality and load."],
+  ["Why is upload slower on 3.5 GHz?", "It gets fewer slots", "It travels over a longer fibre", "It has no encryption keys", "It isn't allowed on a slice", "With TDD both directions take turns, and download gets most of them."],
+  ["What does the core notice when the gNB changes the beam?", "Nothing", "A new TEID", "A handover", "A new session", "Beams are the gNB's own business."],
+  ["Where does most of the radio delay come from?", "Waiting for a turn", "Speed of the radio wave", "Encryption in the gNB", "Length of the antenna cable", "Asking, waiting and repeating take longer than sending."],
+  ["Two operators share radio and frequency, but not the core. What is it called?", "MOCN", "MORAN", "MIMO", "Roaming", "In MORAN each operator keeps its own frequency."]
+]);
+WORDS.push(...`NEA / NIA|5G methods for encryption (NEA) and integrity (NIA). Number 0 means none.
+KgNB|Radio key of one phone in one gNB. Changes when the phone moves to another gNB.
+Routing indicator|Open part of the SUCI. Helps to find the right UDM.
+Null scheme|A SUCI method that seals nothing.
+SST / SD|The two parts of a slice number: type and optional detail.
+GFBR / MFBR|Guaranteed and maximum bit rate of one GBR flow.
+UE-AMBR|Limit for all non-GBR flows of one phone. The gNB watches it.
+Reflective QoS|The phone answers in the same flow in which the packet came.
+RSRP|Strength of the cell's signal. The bars show mostly this.
+SINR|How clean the signal is. Speed follows it.
+TDD|Down and up share one frequency and take turns.
+SSB|The cell's hello signal, sent in several directions.
+Massive MIMO|Many small antennas that form beams for single phones.
+HARQ|Quick repeat on the radio. Both tries are added together.
+DRX|The phone sleeps between packets to save battery.
+MOCN / MORAN|Radio sharing with a common frequency (MOCN) or separate ones (MORAN).
+RU|Radio unit: the part at the antenna.`.split("\n").map(l => l.split("|")));
+
 // Build the flow: why each message can't come earlier, one line per step of the same flow in FLOWS.
 const NEED = Object.fromEntries(Object.entries({
 attach: `This is the first message.
@@ -1955,9 +2216,93 @@ The visited SMF doesn't know the gNB's tunnel address yet.
 The phone has no session to send data on yet.
 The visited UPF hasn't received this packet yet.`
 }).map(([k, t]) => [k, t.split("\n")]));
+Object.assign(NEED, {
+ "fields": [
+  "The SMF doesn't know this session before the AMF tells it.",
+  "The SMF answers only when it was asked to create something.",
+  "The SMF needs the session's data before it can ask for a policy.",
+  "The PCF decides only when it is asked.",
+  "The rating group comes from the PCF's decision.",
+  "The CHF grants units only when they are requested.",
+  "The SMF needs the rules and the quota before it can program the UPF.",
+  "The UPF confirms only what it has received.",
+  "The SMF needs the UPF's tunnel address to put into the parcel for the gNB.",
+  "The UPF can count only when packets flow.",
+  "The SMF learns about the used volume from the UPF.",
+  "New units come only after a new request.",
+  "The SMF has no new quota to pass on yet.",
+  "The PCF changes rules only for a session that it has already decided about.",
+  "The SMF hasn't received the change yet.",
+  "The policy ends only when the session ends.",
+  "The last usage is known only at the end."
+ ],
+ "lane": [
+  "This is the start: the PCF writes the rules.",
+  "The AMF can carry only what it got from the PCF.",
+  "The phone confirms only what it has received.",
+  "The AMF passes the phone's confirmation on.",
+  "The app needs nothing from the network first. In this story the rules are already stored.",
+  "The phone looks for a rule only when an app wants a connection.",
+  "The rule must first name the slice and the DNN.",
+  "The AMF hasn't received a session request yet.",
+  "The SMF doesn't know this session yet.",
+  "The PCF answers only when it is asked.",
+  "The SMF needs the rules before it can program the UPF.",
+  "The gNB needs the QoS and the UPF tunnel, which the SMF has only now.",
+  "The gNB must know the flows before it can build a lane.",
+  "The gNB answers after it has set up the lane.",
+  "The SMF needs the gNB's address first.",
+  "The phone needs its QoS rules before it can sort packets.",
+  "The packet needs its flow before it can go into a lane.",
+  "The gNB can send on only what came over the radio."
+ ],
+ "locks": [
+  "This is the start: the phone says who it is, in a sealed form.",
+  "The AMF needs the SUCI first.",
+  "The AUSF is asked by the AMF, not by the phone.",
+  "The UDM hasn't received the sealed name yet.",
+  "The challenge must be made before it can be sent.",
+  "The AUSF needs the vector from the UDM.",
+  "The AMF has no challenge yet.",
+  "The SIM can check only what it has received.",
+  "The SIM answers only after it trusts the network.",
+  "The AMF needs the phone's answer first.",
+  "The AUSF gives the name and the key only after a right answer.",
+  "KAMF is made from KSEAF and the SUPI.",
+  "NAS protection needs the keys from KAMF.",
+  "The phone answers the command that it got.",
+  "The AMF gives the radio key only after NAS security is on.",
+  "The gNB needs KgNB first.",
+  "The phone answers the gNB's command.",
+  "Here the session comes later. It can also come together with KgNB. Only the data lane must wait for radio security.",
+  "The gNB must first know which protection the session needs."
+ ],
+ "air": [
+  "This is the start: the phone only listens.",
+  "The phone must find the cell before it can read the details.",
+  "The phone learns from SIB1 how to knock.",
+  "The DU answers only when it has heard a knock.",
+  "The phone needs its first turn and the timing.",
+  "The DU has nothing to pass on yet.",
+  "The CU hasn't heard of the request yet.",
+  "The DU needs the CU's setup message.",
+  "The phone needs the control link first.",
+  "The first core message comes inside Setup Complete.",
+  "The core answers only after it knows the phone.",
+  "The CU doesn't know the flows yet.",
+  "The lanes must be ready in the DU before the phone uses them.",
+  "The phone needs a lane before it asks to send data.",
+  "Here the DU gives a turn because it was asked. It can also reserve turns in advance.",
+  "Without a grant the phone may not send.",
+  "The DU asks for a repeat only after a bad try.",
+  "The phone repeats only when it is asked to.",
+  "The DU must first be able to read the data."
+ ]
+});
+
 // Steps that may happen in either order, or that repeat. They are never offered against each other.
-const EITHER = { wake: [[1, 2], [7, 9], [8, 9]], boost: [[6, 8], [6, 9], [6, 10], [6, 11], [6, 12], [7, 8], [7, 9], [7, 10], [7, 11], [7, 12], [7, 13], [9, 10], [9, 11]], e2e: [[16, 17], [16, 18], [16, 19], [16, 20], [16, 21], [16, 22], [21, 24], [22, 24], [23, 24]], hand5: [[4, 5], [5, 6], [5, 7], [10, 11], [10, 12], [10, 13]], roam5: [[10, 11], [13, 15], [13, 16], [14, 15], [14, 16]], shared: [[0, 1], [0, 2], ...[4, 5, 6].flatMap(a => [7, 8, 9, 10].map(b => [a, b])), [7, 10], [8, 10], [9, 10]], failover: [[3, 5], [4, 5], [5, 8], [6, 8], [7, 8], [5, 9], [6, 9], [7, 9], [8, 9]], cutover: [[0, 2], [1, 2], [2, 3]], plug: [[1, 3], [2, 3], [5, 6], [6, 7], [6, 8], [6, 9], [6, 10]], fault: [[2, 4], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8], [5, 9], [10, 11]], order: [[5, 6], [5, 7], [5, 8], [5, 9], [10, 11]], unpaid: [[0, 1], ...[1, 2, 3, 4, 5, 6].map(i => [i, 7])], attach: [[10, 11]], volte: [[2, 3], [3, 4, 5], [5, 6]], fupa: [[4, 5]], fupb: [[9, 10]], ftth: [[6, 7], [7, 8]], disc: [[0, 1], [1, 2, 3, 5], [4, 5]], reg5: [[11, 12]], pdu5: [[5, 6, 7, 8]], fallback: [[4, 5]] };
-const REPEATS = { wake: [0, 4, 5], hand5: [0], failover: [0, 1, 3], shared: [0, 1, 2], remote: [2, 3, 4, 5], fupb: [4, 5], disc: [2] };
+const EITHER = { locks: [[14, 17], [15, 17], [16, 17]], fields: [[1, 2], [1, 3], [9, 13], [9, 14], [10, 13], [11, 13], [12, 13], [10, 14], [11, 14], [12, 14], [15, 16]], lane: [[2, 4], [3, 4], [3, 5], [13, 15], [13, 16], [13, 17], [14, 15], [14, 16], [14, 17]], wake: [[1, 2], [7, 9], [8, 9]], boost: [[6, 8], [6, 9], [6, 10], [6, 11], [6, 12], [7, 8], [7, 9], [7, 10], [7, 11], [7, 12], [7, 13], [9, 10], [9, 11]], e2e: [[16, 17], [16, 18], [16, 19], [16, 20], [16, 21], [16, 22], [21, 24], [22, 24], [23, 24]], hand5: [[4, 5], [5, 6], [5, 7], [10, 11], [10, 12], [10, 13]], roam5: [[10, 11], [13, 15], [13, 16], [14, 15], [14, 16]], shared: [[0, 1], [0, 2], ...[4, 5, 6].flatMap(a => [7, 8, 9, 10].map(b => [a, b])), [7, 10], [8, 10], [9, 10]], failover: [[3, 5], [4, 5], [5, 8], [6, 8], [7, 8], [5, 9], [6, 9], [7, 9], [8, 9]], cutover: [[0, 2], [1, 2], [2, 3]], plug: [[1, 3], [2, 3], [5, 6], [6, 7], [6, 8], [6, 9], [6, 10]], fault: [[2, 4], [3, 4], [4, 5], [5, 6], [5, 7], [5, 8], [5, 9], [10, 11]], order: [[5, 6], [5, 7], [5, 8], [5, 9], [10, 11]], unpaid: [[0, 1], ...[1, 2, 3, 4, 5, 6].map(i => [i, 7])], attach: [[10, 11]], volte: [[2, 3], [3, 4, 5], [5, 6]], fupa: [[4, 5]], fupb: [[9, 10]], ftth: [[6, 7], [7, 8]], disc: [[0, 1], [1, 2, 3, 5], [4, 5]], reg5: [[11, 12]], pdu5: [[5, 6, 7, 8]], fallback: [[4, 5]] };
+const REPEATS = { air: [0, 13, 14], wake: [0, 4, 5], hand5: [0], failover: [0, 1, 3], shared: [0, 1, 2], remote: [2, 3, 4, 5], fupb: [4, 5], disc: [2] };
 
 // Design desk. d: decisions [question, [[choice, 2 strongest / 1 workable / 0 risky, what follows]...]].
 // later: what happens afterwards, decided by the choice in decision `by`: [strongest, workable, risky]. ask: a hard question, a model answer and points to tick.
@@ -2349,7 +2694,46 @@ const TRACES = [
   why: "The network sends the address of the test server. That server answers politely, but it has no orders for real customers.",
   q: ["The routers are sent to the test management server", "The routers have a fault in their WiFi software", "The customers typed the WiFi name wrongly"],
   fix: "Correct option 43. Then bring the lost routers back: let the test server send them the new address. A restart alone may not help, because the old address still answers. A factory reset does. Check after each delivery that the first ten routers appear.",
-  code: "0 BOOTSTRAP: first contact with this server. An ACS that has nothing to say ends the session with 204." }
+  code: "0 BOOTSTRAP: first contact with this server. An ACS that has nothing to say ends the session with 204." },
+{ g: "Inside 5G", t: "201 Created, and still slow video", les: 24, say: "A new plan has a special video speed. The session starts well, but video gets the normal 20 Mbps, not the promised 100. The PCF team says: we sent the rule.", key: 1, tr: [
+  ["12:00:00.000", "SMF", "PCF", "POST …/sm-policies", "dnn: internet, subsSessAmbr: 200 Mbps", "The SMF asks for the policy of a new session. Normal."],
+  ["12:00:00.018", "PCF", "SMF", "201 Created", "pccRules: normal → q5, video → q7. qosDecs: q5, q8", ""],
+  ["12:00:00.031", "SMF", "PCF", "POST …/update", "ruleReports: video, ruleStatus: INACTIVE", "The SMF reports that it can't use this rule. Good to know, but why?"],
+  ["12:00:00.040", "SMF", "UPF", "PFCP Establish", "PDR for all traffic, QER 20 Mbps", "The SMF installs what it can: the normal rule only."]],
+  why: "The video rule points to the QoS entry q7, but the answer contains only q5 and q8. So the rule can't be used.",
+  q: ["The rule points to QoS data that wasn't sent", "The UPF doesn't support special video speeds", "The customer's session limit is set too low"],
+  fix: "Correct the name in the PCF's configuration of the new plan. Then add an automatic check before each release: every name in a rule must exist in the lists. And watch the rule reports from the SMF.",
+  code: "201 means: a policy was created. It doesn't mean that each rule works. Check refQosData, refChgData and refTcData against the lists." },
+{ t: "The motorway that nobody uses", les: 25, say: "A company pays for its own slice for a drawing app. The slice is empty, and the engineers say that the app is as slow as before.", key: 1, tr: [
+  ["08:30:00.000", "AMF", "Phone", "Registration Accept", "Allowed: slice 1, slice 1-0000A1", "The phone may use both slices, the normal one and the company's."],
+  ["08:30:00.300", "PCF", "Phone", "URSP rules (via AMF)", "10: all traffic → slice 1. 20: drawing app → slice 1-0000A1", ""],
+  ["08:30:00.420", "Phone", "PCF", "Rules stored (via AMF)", "", "The phone has understood and saved the rules."],
+  ["08:41:10.000", "Phone", "AMF", "Session request", "DNN internet, slice 1", "The first app starts, and the phone opens the normal session."],
+  ["08:45:02.000", "Phone", "UPF", "Drawing app data", "In the session on slice 1", "The app uses the normal session. The phone does what its rules say."]],
+  why: "The rule for all traffic has number 10, so it's tried before number 20. It fits everything, and the special rule is never reached.",
+  q: ["The general rule is tried before the special one", "The company's slice isn't allowed in this area", "The gNB has no radio share for this slice"],
+  fix: "Give the special rule the lower number and the general rule the highest. Then test with one phone: open the app, and look at which session its traffic uses. Do it before the customer pays the first bill.",
+  code: "URSP: the lowest precedence number is tried first. The rule that fits everything must be the last one." },
+{ t: "Safer, and suddenly offline", les: 26, say: "A bank asked for more protection. Since the change, its tablets get no session at some older sites. At newer sites they work.", key: 2, tr: [
+  ["09:10:00.000", "Tablet", "AMF", "Session request", "DNN bank", "The tablet asks for its session. It's registered already."],
+  ["09:10:00.060", "SMF", "gNB", "Resource Setup Request (via AMF)", "Encryption: required. Integrity: required", "The new security policy for this customer."],
+  ["09:10:00.095", "gNB", "SMF", "Resource Setup Response (via AMF)", "Failed: up-integrity-protection-not-possible", ""],
+  ["09:10:00.120", "SMF", "UPF", "PFCP Delete", "", "The SMF cleans up, because there is no radio part."],
+  ["09:10:00.130", "SMF", "Tablet", "Session refused (via AMF)", "", "The tablet learns only that it doesn't work."]],
+  why: "The policy demands integrity protection for the data. The older gNBs can't do it, so they must refuse.",
+  q: ["Older sites can't protect data against changes", "The tablets have SIM cards with a wrong key", "The bank's DNN is missing in the SMF"],
+  fix: "Ask the radio team which sites and which speeds support it, and plan the update. Until then, agree with the bank: preferred in place of required, and protection inside the bank's own app. Write down who accepted this risk.",
+  code: "Required means: no protection, no session. Preferred means: use it where possible. Know your sites before you write required." },
+{ t: "Good signal, closed door", les: 27, say: "In a village 9 km from the site, phones show a usable signal but never connect. Three kilometres from the site, everything works.", key: 1, tr: [
+  ["07:00:00.000", "gNB", "Phone", "SSB and SIB1", "RSRP −104 dBm, not barred", "The phone hears the cell and may enter. The signal is weak but usable."],
+  ["07:00:00.000", "gNB", "gNB", "Cell settings", "Random access planned for up to 5 km", ""],
+  ["07:00:00.200", "Phone", "gNB", "Preamble, try 1", "", "The phone knocks. Nobody answers."],
+  ["07:00:00.240", "Phone", "gNB", "Preamble, try 2, more power", "", "It knocks louder. Still no answer. A weak uplink could look the same, so check the cell settings too."],
+  ["07:00:00.900", "Phone", "Phone", "Random access failed", "", "The phone gives up and starts again later. The AMF has seen nothing."]],
+  why: "The cell expects knocks only from phones up to 5 km away. From 9 km the knock arrives too late, and the gNB doesn't recognise it.",
+  q: ["The village is outside the planned random access range", "The AMF refuses phones from this village's area", "The phones in the village don't support this band"],
+  fix: "Ask the radio team to plan the random access for the real distance, or to serve the village from another site. Then compare the setting with the coverage map for all sites in the country.",
+  code: "Hearing isn't being heard. A strong downlink says nothing about the uplink or about timing." }
 ];
 
 // Node expert: one advanced page per node. k = saved progress key, never change it. keeps: what it remembers. talks: [interface, with, what for].
@@ -2705,12 +3089,12 @@ const PLAN = [
 ["Test: 4G without notes", ["n-dra", "n-wlc", "c3", "lab7", [60, "Exit test: explain power-on to the first data packet aloud, in five minutes, without notes. Record yourself and listen once."], [30, "Repeat the questions and flows that you missed in lessons 1 to 4."]]],
 ["A core made of services", ["l5", "n-nrf", "m1", "t11", "t12", "lab8", [30, "Write one paragraph for a manager: why do the nodes talk HTTP now?"]]],
 ["Joining a 5G network", ["l6", "n-gnb", "m5", "lab10", [30, "Draw the 5G registration beside the 4G attach. Circle three differences."]]],
-["The nodes that carry you", ["l19", "n-amf", "n-upf", "m3", [120, "Lab: capture a registration in your own 5G core. Find the AMF, the AUSF and the UDM in it."]]],
+["The nodes that carry you", ["l19", "n-amf", "n-upf", "m3", [120, "Lab: capture a registration in your own 5G core. Find the AMF, the AUSF and the UDM in it."], "l27", "t31"]],
 ["The nodes that know and decide", ["l20", "n-udm", "n-ausf", "t13", "c10", [60, "Lab: give the simulated phone a wrong key. Find the message that shows it."]]],
 ["PCRF becomes PCF", ["l7", "n-smf", "n-pcf", "m2", "m4", "t18", [90, "Deliverable: one page that compares Gx with N7. Use your own words and one table."]]],
-["One phone, end to end", ["l21", "m6", "t14", "t17", "c8", [90, "Lab: follow one IP address from the session set-up to the first ping."]]],
-["Moving and sleeping", ["l22", "n-nssf", "t16", "t19", "c9", [60, "Lab: stop the SMF, then start it again. Write down what the phone notices."]]],
-["Errors and roaming", ["l23", "n-bsf", "n-sepp", "t15", "t20", "c11", [60, "Make your own card: ten cause numbers and codes, and the first thing to check for each."]]],
+["One phone, end to end", ["l21", "m6", "t14", "t17", "c8", [90, "Lab: follow one IP address from the session set-up to the first ping."], "l24", "t28"]],
+["Moving and sleeping", ["l22", "n-nssf", "t16", "t19", "c9", [60, "Lab: stop the SMF, then start it again. Write down what the phone notices."], "l25", "t29"]],
+["Errors and roaming", ["l23", "n-bsf", "n-sepp", "t15", "t20", "c11", [60, "Make your own card: ten cause numbers and codes, and the first thing to check for each."], "l26", "t30"]],
 ["Test: from 4G to 5G", ["l8", "c5", "c7", [90, "Exit test: write a migration design from 4G to 5G on two pages: order of steps, voice, way back, risks."], [30, "Defend it aloud against three questions that a CTO would ask."]]],
 ["Where the rupee lives", ["l9", "n-chf", [60, "Take your own mobile plan. Write its limits, prices and exceptions as rules for a charging system."], [60, "Work out the quota requests per second for 20 lakh users. Change the chunk size twice and compare."]]],
 ["From usage to a paid bill", ["l10", "n-tas", [60, "Follow one 10-minute call from the network to the line on the bill. Name each system."], [60, "List five places where usage can be lost, and one check for each."]]],
