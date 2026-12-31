@@ -3079,45 +3079,271 @@ const MATCH = [
   ["Cancel Location", "Deregistration notification", "The phone is somewhere else now. Forget it."]]]
 ];
 
+// ---------- Presales ----------
+// Discovery meetings. q: [question, what it uncovers (0 problem, 1 people, 2 price, 3 pressure, 4 proof, -1 weak question), the customer's answer, why it worked or not]. need: [right, wrong, wrong].
+const FIVE = [["Problem", "what really hurts, behind the request"], ["People", "who decides, who pays, who can stop it"], ["Price", "what the problem costs today, and what money there is"], ["Pressure", "the date, the rule or the old system that limits you"], ["Proof", "how everyone will see that it worked"]];
+const MEET = [
+{ t: "Our WiFi is bad", who: "Rohan, IT head of a hotel group", says: "Our WiFi is bad. We want new access points in all 12 hotels. Send me a price.",
+  q: [
+  ["What does a guest see when it goes wrong?", 0, "They see full bars, but the login page doesn't open, or the code never comes. Once they're in, it's fine.", "You asked for a scene, not for an opinion. Now you know that weak signal probably isn't the problem."],
+  ["Who else has to agree before you can sign?", 1, "Our finance head, for anything above 20 lakh. And the front office manager. She gets all the complaints.", "You found the person with the money, and an ally with the pain."],
+  ["What does it cost you when guests complain?", 2, "Two companies moved their conferences to another hotel. That was about 40 lakh last year.", "Now your price will be compared with 40 lakh, not with zero."],
+  ["Is there a date that you must meet?", 3, "Yes. The wedding season starts in November. After that nobody may touch the hotels.", "A date like this decides what goes into step one."],
+  ["How will you know in six months that it was worth it?", 4, "Fewer than five login complaints a week in each hotel. Today it's about thirty.", "This is a number that you can put into the proposal and measure."],
+  ["Do you want WiFi 6 or WiFi 7?", -1, "Whatever is newest. You're the expert. Just send me both prices.", "You talked about your product before you knew the problem."],
+  ["Are you unhappy with your present supplier?", -1, "They're all right. I don't want to talk about them.", "It asks the customer to speak badly about someone. That closes the door."],
+  ["May I show you our cloud platform? It takes 20 minutes.", -1, "Perhaps another time. I have a meeting soon.", "A demo before the need is a lecture. You used your time and learned nothing."],
+  ["Is good WiFi important for your guests?", -1, "Of course it is.", "Everyone says yes. A question with only one possible answer teaches you nothing."]],
+  need: ["Guests must get online at the first try, before November", "All rooms in all hotels need a much stronger WiFi signal", "The group needs the newest WiFi standard"],
+  why: "Full bars and no login point to the portal, the SMS code or the login server. New access points alone would cost a lot, and the complaints would stay.",
+  next: "Offer a check of the login path in one hotel: portal, SMS, RADIUS and address pool. Fix that first, and price access points only where a measurement shows that they are needed." },
+{ t: "We need a 5G core by March", who: "Nisha, CEO of a small internet provider", says: "We need our own 5G core by March. Everyone has one. What does it cost?",
+  q: [
+  ["What will you do in April that you can't do today?", 0, "Win the port. Their tender asks for 5G inside the terminal, and we have nothing to show.", "The word April turned a wish into a real project: one customer, one site."],
+  ["Who will run it after it goes live?", 1, "We have six engineers. They know fibre and routers. Nobody has run a mobile core.", "The people decide what kind of solution can survive. Six fibre engineers can't run a core alone."],
+  ["What is the port project worth to you?", 2, "About 3 crore over three years. My investor will add 1 crore, but not more.", "You have the value and the limit. A core for lakhs of users doesn't fit into this."],
+  ["What must be in place before the core can be used?", 3, "Hm. The spectrum. We've asked for it, but we have no answer yet.", "This is the biggest risk in the project, and it isn't technical."],
+  ["What does the port want to see at the end of the test?", 4, "Ten cranes with video, for one full shift, without a stop.", "Now you know the test that decides everything."],
+  ["How many lakh subscribers do you plan for?", -1, "I don't know. Ten? Put ten in the offer.", "You put a number into her mouth. The offer would now be far too large."],
+  ["Would you like SA or NSA?", -1, "Which one is cheaper?", "Too early, and in your language. She can't answer it, so she asks for the price."],
+  ["Did you know that our core has 40 references?", -1, "That's nice.", "That was an advertisement with a question mark."],
+  ["You surely want voice as well, don't you?", -1, "If it's included, yes.", "A leading question adds things that nobody needs, and somebody will have to pay for them."]],
+  need: ["A small private 5G network that wins one port", "A national 5G core for ten lakh customers", "A cheaper way to connect homes without fibre"],
+  why: "Everything points to one site and one customer. A small private network, perhaps run by you as a service, fits the money and the team.",
+  next: "Write to her today: spectrum first. Then offer a small core for the port with your operation included, and a ten-crane test as the first milestone." },
+{ t: "Replace our PCRF", who: "Farhan, network head of a mobile operator", says: "Our PCRF is old and slow. I want to replace it this year.",
+  q: [
+  ["What happened the last time it was too slow?", 0, "Marketing wanted a weekend plan. We needed four months. They were furious.", "He said slow, and you thought of milliseconds. He meant months."],
+  ["Who works on a new plan before it goes live?", 1, "Marketing, IT for the CRM, my team, then testing. IT has only two people for it.", "You found the whole chain, and the narrow place in it."],
+  ["What did those four months cost?", 2, "The other operator launched first. Marketing says that we lost 60,000 customers.", "Now there's a business reason, and marketing may help to pay."],
+  ["What can't be changed this year?", 3, "The CRM. It's being replaced next year, and it is frozen until then.", "You learned the wall before you ran into it."],
+  ["What would be a good time for a new plan?", 4, "Two weeks, from the idea to the shop.", "Two weeks against four months: that is the headline of your proposal."],
+  ["How many transactions per second does it handle?", -1, "Around 2,000. It can do 6,000.", "A fair question later. Today it only shows that the box itself isn't slow, and he didn't notice."],
+  ["Have you thought about moving to a PCF?", -1, "Yes, all the suppliers tell me that.", "You sound like all the others."],
+  ["Your PCRF is really out of date, isn't it?", -1, "It isn't that old.", "He may call it old himself. When you do it, you criticise something that he once chose."],
+  ["Shall I send you our data sheet?", -1, "Send it.", "It sounds like progress. It's the polite end of a conversation."]],
+  need: ["New plans must reach the shop in two weeks", "The policy server must answer twice as fast", "All old network parts must go this year"],
+  why: "He never spoke of slow answers. The four months were lost between the teams: CRM changes, settings and tests. A new PCRF alone would still need nearly four months.",
+  next: "Draw the way of the last plan with him, with days on each step. Then offer plan templates and automatic tests now, and the change to a PCF together with the new CRM." },
+{ t: "The login server is too small", who: "Deepa, operations head of a fibre provider", says: "Our AAA is too small. Give me a price for double the size.",
+  q: [
+  ["When exactly is it too small?", 0, "After a power cut. A whole town comes back at once, and then nobody gets in for an hour.", "The word when is stronger than why. On normal days the server is fine."],
+  ["Who notices first when it happens?", 1, "The call centre. Then the director calls me. He promised the state government 99.9%.", "A promise to the government: this has attention at the top."],
+  ["What does one such hour cost you?", 2, "Around 8,000 calls, and a penalty of 5 lakh for each hour in the government offices.", "A penalty per hour is easy to compare with your price."],
+  ["What have you tried already?", 3, "We bought a bigger server in May. It didn't help. The customer database is on an old machine that we may not touch until the audit in August.", "You won't offer what has already failed, and you know which part is locked."],
+  ["How fast should a town be back online?", 4, "Everyone within ten minutes. Then I can sleep.", "Ten minutes and the size of a town: from this you can calculate logins per second."],
+  ["How many cores does your server have?", -1, "I'd have to ask someone. 32, I think.", "You accepted her solution, a bigger box, and started to measure it."],
+  ["Do you want our standard or our premium edition?", -1, "What's the difference?", "Now you explain your price list, and she still has her problem."],
+  ["Isn't it time to move to the cloud?", -1, "Our auditor would never allow that.", "Your idea, not her need. And now there's a no in the room."],
+  ["You have a backup server, of course?", -1, "Of course.", "She heard a criticism and defended herself. You still don't know if it was ever tested."]],
+  need: ["A whole town must be back online in ten minutes", "The login server needs twice as many cores", "The customer data must move to the cloud by August"],
+  why: "The load comes in one wave. When answers are late, the BNGs ask again, and the wave grows. A bigger login server doesn't help if the database behind it is the narrow place.",
+  next: "Measure one wave: logins per second, answer time of the database, repeated requests. Then slow the wave at the BNG, keep a copy of the customer data close to the AAA, and test with a whole town." },
+{ t: "Unlimited WiFi for students", who: "Professor Iyer, registrar of a university", says: "We want free, unlimited WiFi for all 15,000 students. The students' union promised it.",
+  q: [
+  ["Why is this on your table just now?", 0, "The police came. Someone sent threats from our network, and we couldn't say who. We all use one password.", "The union was the story for the outside. This is the reason that keeps him awake."],
+  ["Who else will have an opinion about this?", 1, "The hostel wardens, the data protection officer and the union. The vice-chancellor signs.", "Four groups. If you leave out one, it will speak at the last meeting."],
+  ["Is there money for it already?", 2, "60 lakh from a government grant. It covers equipment, but no yearly fees.", "This changes the shape of your offer. A service with a monthly fee wouldn't fit the grant."],
+  ["What must you be able to answer when the police come again?", 4, "Who had this address at this time. In one day, not in three weeks.", "A test case in his own words. You can show it in a demo."],
+  ["By when does it have to work?", 3, "Before the new students arrive in July. And during exams nobody may work in the hostels.", "Two dates: the end, and a time when you can't work."],
+  ["How many Mbps should each student get?", -1, "Unlimited! That's what the union said.", "You asked for a technical number from a man who has a legal problem."],
+  ["Do you have a firewall?", -1, "I believe so. Ask the computer centre.", "Right question, wrong person. Take it to the computer centre."],
+  ["Would you like to be the first smart campus in the state?", -1, "Is there a brochure?", "Big words bring you away from the problem."],
+  ["Unlimited is impossible. May I explain why?", -1, "Then perhaps we should ask someone else.", "You may be right, but you argued before you understood."]],
+  need: ["The university must know who was online, and when", "Each student needs at least 50 Mbps in the hostel", "The university wants to be known as a smart campus"],
+  why: "One shared password means that nobody can be identified. The union gave the topic its name, but the visit of the police gave it a date and a budget.",
+  next: "Offer personal logins with 802.1X, logs that link person, device, address and time (with NAT, also the public address and port), and clear rules for how long they're kept. Set a fair-use speed, and let the union present it." },
+{ t: "We want our own core", who: "Tara, founder of a virtual operator", says: "We rent everything from our host operator. We want our own core, like the big ones.",
+  q: [
+  ["What did you want to do last month, and couldn't?", 0, "A plan for delivery riders: 1 GB on each working day, and no charge on days off. The host said: maybe in autumn.", "One real example is worth more than ten wishes."],
+  ["Who at the host operator has to agree?", 1, "Their wholesale head. He likes us, but his network team says no to everything.", "In this project your hardest customer sits at another company."],
+  ["What does the present way cost you for each customer?", 2, "42 rupees a month, and I earn 9. I have 3 crore for this, not 30.", "Now you can calculate how many customers are needed before it pays."],
+  ["What does your contract with the host allow?", 3, "Our own charging and our own SIM, yes. Our own radio, never. It ends in 18 months.", "The contract draws your architecture before you do."],
+  ["If this works, what is different in a year?", 4, "I launch a plan in a week, and I see usage today, not in tomorrow's file.", "Two results that you can test, and neither one is called core."],
+  ["Full MVNO or light MVNO?", -1, "Which one do the big ones have?", "Right topic, wrong moment. First what she needs, then what it's called."],
+  ["Did you compare suppliers already?", -1, "Yes, we're talking to three.", "Good to know, but now you're thinking about them, not about her."],
+  ["Would you rather have it in the cloud?", -1, "Probably. Is it cheaper?", "Any answer to this would be a guess."],
+  ["Our core can do everything. Where shall we start?", -1, "With the price, please.", "Everything is the same as nothing. The only thing left to discuss is the price."]],
+  need: ["Own plans in a week, and usage in real time", "A full core with its own radio network", "A cheaper contract with another host"],
+  why: "Both results come from her own charging system and control over policy. She may also need her own gateway for it. The radio stays with the host.",
+  next: "Start with charging and policy. Check that the contract also allows your own policy server or gateway, and ask the host how the traffic or the charging messages will reach them. Show the riders' plan in a test. Add more parts of the core only when the numbers pay for it." }
+];
+
+// RFP desk. facts: what the product team has confirmed. c: [clause, answer (0 comply, 1 partly, 2 don't comply, 3 ask first), why, how to write it].
+const REPLY = ["Comply", "Partly comply", "Don't comply", "Ask first"];
+const RFP = [
+{ t: "Login server for a fibre provider", who: "300,000 homes, three cities", les: 4, facts: ["RADIUS login and accounting, for PPPoE and IPoE", "Tested up to 3,000 requests a second on one pair of servers", "Speed change during a session (CoA), tested with two BNG brands", "Accounting records for 12 months in the standard edition. More needs extra storage", "No TACACS+, and it isn't planned"],
+  c: [
+  ["The system shall support RADIUS authentication and accounting for PPPoE and IPoE.", 0, "It's confirmed, with nothing open. Then a short, clear yes is best.", "Comply. RADIUS authentication and accounting are supported for PPPoE and IPoE. See the product description, chapter 3."],
+  ["The system shall change the speed of an active session on BNGs of any brand, now or in the future.", 1, "The words <b>any brand</b> are the trap. You've tested two brands. A plain yes would promise work with equipment that you've never seen.", "Partly comply. Speed change with CoA is supported and tested with brands A and B. Other brands will be tested in the project, once their models are named."],
+  ["The system shall provide TACACS+ for logins to the provider's own routers.", 2, "It doesn't exist and isn't planned. A clear no with a way out costs you a few points. A false yes can cost you the contract.", "Don't comply. TACACS+ isn't part of this product. We suggest a separate tool for router logins and can name suitable ones."],
+  ["The system shall handle all customers returning after a power failure.", 3, "In which time? 300,000 homes in 30 minutes is about 170 logins a second. In 2 minutes it's 2,500, and with accounting about 5,000 requests. That is above your tested limit.", "Question to the customer: within how many minutes must all customers be back online, and how many of them can lose power at the same time?"],
+  ["The standard edition shall keep accounting records for 24 months, at no extra cost.", 1, "It's possible, but not in the standard edition and not for free. Say what is included and what costs extra, or you will pay for the disks.", "Partly comply. The standard edition keeps 12 months. 24 months is possible with extra storage, shown as a separate line in the price list."]] },
+{ t: "Policy control for a mobile operator", who: "50 lakh customers, 4G and 5G", les: 7, facts: ["Gx, Rx and Sy for 4G, N7 and N28 for 5G, in the release now on sale", "Lower speed after a volume limit, up to five steps", "Fixes and small updates are in the support contract. New main releases have a price", "Two sites. After the loss of a site, changes of the last minute can be missing", "Answer time in the lab: 95% within 20 ms at 5,000 requests a second"],
+  c: [
+  ["The system shall support the Gx interface as in 3GPP TS 29.212.", 0, "Confirmed. Name the 3GPP release, because the standard has many versions.", "Comply. Gx is supported as in TS 29.212. The release and the list of supported AVPs are in the attached interface document."],
+  ["Updates and all future 3GPP releases shall be included at no extra cost.", 1, "Nobody knows what future releases contain. But the contract does include something, so say exactly what.", "Partly comply. Fixes and updates of the offered release are included in support. New main releases are offered at the price in the attached list."],
+  ["No session information shall be lost when a whole site fails.", 2, "The word <b>no</b> makes it absolute, and your own fact says that a minute can be missing. Offer a number that you can prove.", "Don't comply as written. After the loss of a whole site, changes of up to the last 60 seconds can be missing. Sessions opened or changed in that minute may have to be set up again. We will show this in the acceptance test."],
+  ["The system shall respond quickly, also under high load.", 3, "Quickly and high can't be tested. If you don't ask for numbers now, someone will choose them on the day of the test.", "Question to the customer: which answer time, for what share of requests, at how many requests a second, and measured at which point?"],
+  ["The system shall reduce the speed after a customer has used the agreed volume.", 0, "Confirmed, up to five steps. Add who counts the volume, because that is where projects argue later.", "Comply. Up to five steps are supported. Volume is counted by the gateway or by the charging system. The choice is made in the design phase."]] },
+{ t: "Private 5G for a car plant", who: "One plant, 2,000 devices at the start", les: 8, facts: ["Complete SA core with a local UPF, on three servers in the plant", "All functions run in the plant and need no outside link", "Tested up to 5,000 devices", "No voice service in the product, and no partner for it yet", "You offer only the core. The tender doesn't say who delivers the radio"],
+  c: [
+  ["The solution shall include a standalone 5G core with a local UPF in the plant.", 0, "This is exactly your product. Keep the answer short.", "Comply. The core and the UPF run on three servers in the plant. Production data doesn't leave the site."],
+  ["Radio coverage in the plant shall be 100%.", 3, "You don't offer the radio, and the tender doesn't say who does. And 100% of what: floor, height, cars, lifts? First find out who is responsible.", "Question to the customer: is radio planning part of this lot? If so, which areas, at which height and with which signal level will be measured?"],
+  ["The solution shall allow voice calls to the public phone network.", 2, "Not in the product, and no partner. Don't hope to find one after you've signed.", "Don't comply. Voice isn't part of this offer. The data network can carry the plant's existing internet phone system, if there is one."],
+  ["The solution shall support 2,000 devices, growing to 8,000 in three years.", 1, "Today's number is no problem. 8,000 is above what was tested. Say both.", "Partly comply. 2,000 devices are supported now, and up to 5,000 have been tested. For 8,000 we plan an extension in year two, with a load test before it goes live."],
+  ["Production shall continue when the plant's internet line is cut.", 0, "All functions are local. This is your strongest point, so give the proof as well.", "Comply. All core functions run in the plant. In the acceptance test we unplug the internet line while the devices work. Services outside the plant can't be reached during that time."]] },
+{ t: "Guest WiFi for a group of malls", who: "Eight malls, 200,000 visitors a day", les: 4, facts: ["Login page with phone number and one-time code, in Hindi, English and two more languages", "Logs show which device had which address at what time, for 12 months", "Visited websites aren't recorded", "Works with controllers from three named brands", "Your promise is 99.9% for your own platform, not for lines from others"],
+  c: [
+  ["Visitors shall log in with a phone number and a one-time code.", 0, "Confirmed. Mention who pays for the SMS. With 200,000 visitors a day this is real money.", "Comply. The code is sent by SMS. The SMS contract and its cost are with the customer, as shown in the price list."],
+  ["The system shall record all websites visited by each guest, for five years.", 2, "The product doesn't do it. And it touches privacy law, so the customer should ask for legal advice before anyone builds it.", "Don't comply. The platform records login, device, address and time for 12 months, but no websites. We suggest that the customer's legal team checks what must be kept and what may be kept."],
+  ["The platform and the internet line shall each be available 99.9% of the time.", 1, "You can promise only what you control. The line belongs to someone else.", "Partly comply. 99.9% a month applies to our platform. The internet line is under the contract with its provider. We suggest two lines from two providers, and we report the availability of both."],
+  ["The solution shall work with the access points that are already installed.", 3, "The tender doesn't name them. Three brands work, and the others are a risk.", "Question to the customer: please name brand, model, software version and number of access points and controllers for each mall."],
+  ["The login page shall be available in Hindi and English.", 0, "Confirmed. A simple yes is allowed too. Not every line hides a trap.", "Comply. Hindi and English are included, and two more languages can be switched on."]] },
+{ t: "Charging and billing for a virtual operator", who: "8 lakh customers, prepaid and postpaid", les: 12, facts: ["Online charging for data, voice and SMS", "Bill run tested: 10 lakh customers in 6 hours", "TM Forum APIs for the catalog (TMF620) and orders (TMF622). Not certified", "Moving old data is a separate project, priced after a look at the data", "Your company signs contracts only with a limit on liability"],
+  c: [
+  ["The system shall charge prepaid data, voice and SMS in real time.", 0, "This is the heart of your product. Say yes, and name the interfaces.", "Comply. Data, voice and SMS are charged online. The supported interfaces to the network are listed in the attached table."],
+  ["The system shall be fully compliant with TM Forum Open APIs.", 1, "There are dozens of them. <b>Fully</b> would mean all. You have two, and no certificate.", "Partly comply. TMF620 and TMF622 are supported, in the versions listed in the attachment. They aren't certified. Other APIs can be added after we agree on the use case."],
+  ["The bidder shall move all data from the old system at a fixed price.", 3, "How much data, how clean, how many years? A fixed price without a look at the data is a bet.", "Question to the customer: how many customers, products and years of history, in which format? May we see a sample with personal data removed? We then give a fixed price."],
+  ["The bidder accepts unlimited liability for lost revenue.", 2, "This is not for you to decide. One night without charging could cost more than the whole contract. Take it to your legal team at once.", "Don't comply. Our offer contains a limit on liability, as in the attached terms. We're ready to discuss the amount."],
+  ["The bill run for 8 lakh customers shall finish within 8 hours.", 0, "The test was larger and faster. Give the test as proof, with its conditions.", "Comply. In our test, 10 lakh bills took 6 hours on the offered hardware, with an average of one page for each bill. The test report is attached."]] }
+];
+
+// Sizing calculator. in: [id, label, start value, unit, hint, max (optional)]. out(v) returns [label, value, unit, formula in words, h = the number to quote (optional)].
+const pc = x => x / 100, SIZE = [
+{ k: "aaa", t: "Login server for homes", s: "RADIUS requests, reconnect wave, storage", in: [
+  ["homes", "Homes", 300000, "", "All active customers"],
+  ["on", "Online in the busy hour", 80, "%", "Always-on routers: 80 to 95", 100],
+  ["int", "Usage report every", 15, "minutes", "The interim accounting interval in the BNG"],
+  ["len", "Average session length", 24, "hours", "Some providers cut sessions once a day"],
+  ["cut", "Homes hit by one outage", 30, "%", "The largest BNG or town", 100],
+  ["back", "They must be back within", 5, "minutes", "Ask the customer. This number decides most"],
+  ["mb", "Busy-hour traffic per online home", 2.5, "Mbps", "An average, not the speed of the plan"],
+  ["rec", "Size of one accounting record", 500, "bytes", "Measure it when you can"],
+  ["mon", "Keep records for", 12, "months", "Check the law and the contract"],
+  ["head", "Headroom", 30, "%", "For growth and surprises"]],
+  out: v => { const s = v.homes * pc(v.on), i = s / (v.int * 60), l = s / (v.len * 3600), c = s * pc(v.cut) / (v.back * 60), storm = c * 2 + i * (1 - pc(v.cut)), n = i + l * 3, top = Math.max(n, storm); return [
+    ["Sessions online", s, "", "homes × share online"],
+    ["Usage reports", i, "a second", "sessions ÷ interval in seconds"],
+    ["Normal load", n, "requests a second", "usage reports + 3 for each new session (login, start, stop)"],
+    ["Logins after an outage", c, "a second", "sessions × share hit ÷ time to be back, if they come evenly"],
+    ["Load after an outage", storm, "requests a second", "logins × 2 (login and start) + reports of the others"],
+    ["Plan the server for", top * (1 + pc(v.head)), "requests a second", "the higher of the two loads + headroom", "h"],
+    ["Session licences", s * (1 + pc(v.head)), "", "sessions + headroom, if the licence counts sessions"],
+    ["Internet traffic", s * v.mb / 1000 * (1 + pc(v.head)), "Gbps", "sessions × Mbps ÷ 1,000 + headroom"],
+    ["Storage for records", (i + l * 2) * 86400 * v.mon * 30 * v.rec / 1e12, "TB", "reports, starts and stops a day × days × size. One copy, without indexes"]]; },
+  tip: "The time to be back decides the size. Routers restart together, so the first minute can be several times higher. Repeated requests come on top: if the server answers late, the BNG asks again. If the wave is too high, ask if the BNG can let homes in more slowly." },
+{ k: "core", t: "Mobile core: policy and charging", s: "Sessions, policy and quota requests, throughput", in: [
+  ["subs", "Subscribers", 2000000, "", "Active SIM cards"],
+  ["on", "Attached in the busy hour", 80, "%", "Phones that are on and registered", 100],
+  ["ses", "Data sessions for each phone", 2, "", "Internet and voice (IMS) make 2"],
+  ["st", "New sessions for each phone in the busy hour", 1, "", "Phones that switch on, lose coverage or reconnect"],
+  ["ch", "Policy changes for each phone in the busy hour", 0.5, "", "New speed, new radio type, limit reached"],
+  ["call", "Voice calls for each phone in the busy hour", 0.5, "", "VoLTE calls. Each one asks the policy server about four times"],
+  ["gb", "Data for each subscriber", 20, "GB a month", "Take it from the operator's own report"],
+  ["bh", "Share of the day in the busy hour", 8, "%", "Often 6 to 10", 100],
+  ["q", "Quota chunk", 200, "MB", "Smaller chunks: more requests, less risk"],
+  ["onl", "Data that is charged online", 100, "%", "Lower if part of it is charged only by records", 100],
+  ["head", "Headroom", 40, "%", "For growth, and for the evening of a big match"]],
+  out: v => { const a = v.subs * pc(v.on), st = a * v.st / 3600, ch = a * v.ch / 3600, g = v.subs * v.gb / 30 * pc(v.bh), p = st * 2 + ch + a * v.call * 4 / 3600, q = g * 1000 * pc(v.onl) / v.q / 3600, c = q + st * 2 * pc(v.onl), H = 1 + pc(v.head); return [
+    ["Data sessions", a * v.ses, "", "subscribers × attached × sessions"],
+    ["New sessions", st, "a second", "attached phones × new sessions ÷ 3,600"],
+    ["Policy requests", p, "a second", "start and end of each session + changes (Gx or N7) + 4 for each voice call"],
+    ["Data in the busy hour", g / 1000, "TB", "subscribers × GB a month ÷ 30 × share of the busy hour"],
+    ["Quota renewals", q, "a second", "MB in the busy hour ÷ chunk ÷ 3,600"],
+    ["Plan the PCRF or PCF for", p * H, "requests a second", "policy requests + headroom", "h"],
+    ["Plan the OCS or CHF for", c * H, "requests a second", "quota renewals + start and end of online sessions + headroom", "h"],
+    ["Plan the PGW or UPF for", g * 8 / 3600 * H, "Gbps", "GB in the busy hour × 8 ÷ 3,600 + headroom", "h"],
+    ["Session licences", a * v.ses * H, "", "sessions + headroom, if the licence counts sessions"]]; },
+  tip: "Quotas also expire by time, and each service can have its own, so real quota requests can be several times higher: ask for both. Charging for calls and SMS, and Sy, aren't included. One request with its answer counts as one. Some suppliers count both, so ask before you compare. For two sites, each one must be able to carry everything alone." },
+{ k: "wifi", t: "WiFi for a venue", s: "Access points, internet line, addresses, logins", in: [
+  ["ppl", "People at the busiest time", 8000, "", "At the same moment, not in one day"],
+  ["use", "They use the WiFi", 60, "%", "Free and easy to join: higher", 100],
+  ["dev", "Devices for each user", 1.2, "", "Hotels and offices: 2 to 3"],
+  ["ap", "Devices for each access point", 50, "", "Take it from the supplier's planning guide"],
+  ["m2", "Area", 20000, "m²", "Only where people really are"],
+  ["cov", "Area for each access point", 150, "m²", "Less with thick walls. A site survey decides"],
+  ["act", "Active at the same moment", 20, "%", "The others are only connected", 100],
+  ["mb", "Speed for each active device", 3, "Mbps", "Video needs about 3 to 5"],
+  ["turn", "New visitors during one lease", 100, "%", "Two groups during one address lease: 100"],
+  ["arr", "Half of them arrive within", 30, "minutes", "For the login server and the SMS"],
+  ["head", "Headroom", 20, "%", "For events and broken devices"]],
+  out: v => { const d = v.ppl * pc(v.use) * v.dev, a = d / v.ap, b = v.m2 / v.cov, H = 1 + pc(v.head); return [
+    ["Connected devices", d, "", "people × share × devices"],
+    ["Access points by devices", Math.ceil(a), "", "devices ÷ devices for each access point"],
+    ["Access points by area", Math.ceil(b), "", "area ÷ area for each access point"],
+    ["Plan access points", Math.ceil(Math.max(Math.ceil(a), Math.ceil(b)) * H), "", "the higher of the two + headroom", "h"],
+    ["Plan the internet line for", d * pc(v.act) * v.mb / 1000 * H, "Gbps", "devices × active × Mbps ÷ 1,000 + headroom", "h"],
+    ["IP addresses", d * (1 + pc(v.turn)) * H, "", "devices, now and new during one lease, + headroom"],
+    ["Logins when people arrive", d / 2 / (v.arr * 60), "a second", "half of the devices ÷ arrival time. Each login makes several RADIUS requests"]]; },
+  tip: "If the area decides, you have a coverage job. If the devices decide, you have a capacity job: smaller cells and more channels. Never promise the number of access points without a site survey." }
+];
+const OBJ = [
+["Money", "Price, discount, open source, cloud", [
+  ["Finance head", "Your competitor is 30% cheaper.", "They don't know why you're more expensive. Or they know, and they want to see if you believe in your price.", "A fair point. May I ask what is included in their price? Often the second site, the move of the data and five years of support aren't. Let's put both offers next to each other over five years. If theirs is still cheaper for the same content, then the question is what an hour without service costs you. You told me 5 lakh.", ["Asked what is included before defending", "Compared five years, not only the first price", "Used the customer's own number"], "Attacking the competitor, or giving a discount in the first minute."],
+  ["Purchasing manager", "Give me 20% off, and I sign today.", "It's their job to ask. They also test if your first price was honest.", "I'd like to sign today too. The price fits this content. If the budget is fixed, we can change the content: start with one site, or pay for the third module next year. Which one would hurt you least? If I simply took 20% off, you'd ask what else in my offer isn't true.", ["Stayed friendly and didn't say yes at once", "Changed content or timing in return for price", "Protected trust in the offer"], "A discount without anything in return. It teaches the customer to ask again."],
+  ["IT head", "Why not open source? It's free.", "They have good engineers and don't want to depend on a supplier.", "For a lab or a small network it can be the right choice, and I'd say so. The licence is free, the work isn't. Who repairs it at 2 am, who tests each update, who proves to the auditor that it's safe? If you have three people for that, let's compare the cost honestly. If not, that work is what you'd pay us for.", ["Admitted where open source is right", "Named the work: repair, tests, proof", "Offered an honest comparison"], "Saying that open source is unsafe or not serious. Large networks use it."],
+  ["CEO", "In the cloud it would be cheaper, wouldn't it?", "They've heard it from others. They want a simple answer to a question that isn't simple.", "Sometimes. The cloud is cheap when the load goes up and down, or when you start small. A core must be there day and night, and carrying the traffic out costs money too. So I'd put the test system and the reports in the cloud, and keep the traffic close to your customers. I can show you both sums on one page.", ["Said when it is true and when it isn't", "Named running time and traffic as the reasons", "Offered a mixed solution"], "A yes to please, or a no from habit."]]],
+["Trust", "Size, references, honesty, failure", [
+  ["CTO", "You're a small company. What if you close next year?", "They were asked this by their board. They need an answer that they can repeat.", "I'd ask that too. Three things protect you: the interfaces are standard, so another system can take our place. Your data can be exported at any time in an open format. And the source code can be placed with a neutral third party, who gives it to you if we stop. Being small also has a good side: you'll know the people who wrote it.", ["Took the worry seriously", "Named a way out: standards, export, code deposit", "Gave a sentence for the board"], "Being offended, or answering only with your company history."],
+  ["Network head", "Your rival has 100 customers. You have eight.", "They're afraid to be the one who chose the unknown name.", "That's right. Ask how many of the 100 are like you: your size, fibre and mobile together. Two of our eight are, and you can call them without me in the room. And let's do a test on your own network for four weeks, with the three cases that worry you most. If one fails, you've lost four weeks, not two years.", ["Agreed with the fact", "Offered customers that are similar, and free to talk", "Offered a test with clear cases"], "Making your number larger than it is. One phone call ends it."],
+  ["Tender manager", "You wrote partly comply six times. The other bidder complies with everything.", "They have a table with points, and they must explain your red fields to others.", "I know that it costs us points. Each of the six has a sentence that says what works today and what doesn't. Please ask the other bidder for a live demo of these six lines. If they can show all of them, they've earned the points. If not, you've just found your six problems before signing, and not after.", ["Stood by the honest answers", "Offered a fair test for both bidders", "Showed the use for the customer"], "Changing partly to fully on the same evening."],
+  ["Operations head", "What happens when it fails at 8 pm?", "They've stood there at 8 pm before. They want to know if you have too.", "It will fail one day, so let's plan it. If one server stops, the other takes over, and customers don't notice. If a whole site stops, sessions whose gateway is in the other site continue, and the rest log in again there, new ones within a minute. We test it with you before go-live, in the evening, by switching it off. And here is the number of the engineer on duty, not of a mailbox.", ["Admitted that it can fail", "Explained what customers feel in each case", "Offered to prove it by switching it off"], "Saying that it never fails."]]],
+["Timing", "Do we need it, now, from you, this fast?", [
+  ["CTO", "Why do we need 5G SA now? Our customers are happy.", "They've paid for many promises about 5G. They want a reason that they can count.", "Perhaps you don't need it everywhere. SA pays when you want to sell something that NSA can't do well: a slice for a company, home internet with its own rules, or a private network. Do you have a customer for one of these? If yes, start small for that one. If no, let's prepare the core and the SIM cards, and wait. I'd rather come back in a year than sell you an empty network.", ["Allowed the answer no", "Linked SA to a product that somebody buys", "Offered a small start"], "Promising speed. It comes mostly from spectrum and radio, not from SA alone."],
+  ["Network head", "Our PCRF works. Why should we change it?", "A change means nights, risk and blame. If nothing changes, nobody is blamed.", "If it does everything you need until 2030, keep it. Three questions show that: Until when is it supported? How long does a new plan take? Can it serve 5G SA sessions, or will you run two policy systems with two sets of rules? If the answers are good, I'll go home. If not, let's plan it now, while it isn't urgent. A change in a hurry is the risky one.", ["Respected a system that works", "Asked questions in place of making claims", "Explained the cost of waiting too long"], "Calling the old system old. Someone in the room chose it."],
+  ["IT director", "We can build this ourselves.", "They're proud of their team, often with good reason. They want control.", "You probably can. The question is whether you want to maintain it for ten years. The first version is about a third of the work. After that come new 3GPP versions, new phones, audits, and the two people who know it leave. My suggestion: you build what makes you different, for example the plans and the app. We deliver the part that is the same for every operator, with open interfaces.", ["Respected the team", "Talked about ten years, not about version one", "Divided the work: different and common"], "Doubting that they can do it."],
+  ["Project head", "Can you finish it in six weeks?", "There's a date behind it: a launch, a contract, a promise by the boss.", "What happens in six weeks? If it's the launch, then let's see what must be ready on that day. In six weeks we can have one city with two plans and a manual report. The full system takes five months, mostly for moving data and tests. I could say yes today, and in week five we'd both have a bad day. Shall we plan the first step so that it fits your date?", ["Asked what is behind the date", "Offered a smaller first step for that date", "Gave the honest time for the rest"], "Yes, and then hope."]]]
+];
+WORDS.push(...`RFI / RFP / RFQ|Three requests to suppliers: for information, for a full proposal, for a price only.
+Compliance matrix|Table with every tender line and your answer: comply, partly, or don't comply.
+Discovery|First meetings, in which you ask and listen before you offer anything.
+PoC|Proof of concept. A small test with the customer's own cases and a clear end.
+Scope of work|What you will do, what you won't, and what the customer must provide.
+TCO|Total cost of ownership: buying, running, growing and leaving, usually over five years.
+Bill of materials|List of everything in the offer: licences, servers, services.
+Interim accounting|Regular usage report during a session, sent by the BNG or WiFi controller.
+Escrow|Source code is kept by a neutral third party, in case the supplier stops.`.split("\n").map(l => l.split("|")));
+
 // Weekly plan: 36 weeks from 4 January 2027. [title, items]. Items: "l1" lesson, "n-mme" node page, "t1" trace, "c1" customer, "m1" match round, "lab3" lab steps up to 3, or [minutes, "own task"].
 // Own tasks are saved by position (plan/week-item): add new ones at the end of a week, never reorder.
 const PLAN = [
 ["Power-on to IP address", ["l1", "n-mme", "n-hss", "t1", "t2", "lab3", [30, "Draw the 4G attach on paper from memory. Then compare it with the flow and mark what you forgot."]]],
 ["Lanes on the road", ["l2", "n-sgw", "n-pgw", "t6", "lab5", [30, "Write in five lines: when does a phone need a second bearer, and who decides?"]]],
 ["Policy and money", ["l3", "n-pcrf", "n-ocs", "t3", "t4", "t5", "c1", [30, "Think of one real policy fault from your work. Write it as a trace: what was asked, what came back, which line gave it away. Leave out customer names."]]],
-["WiFi, fibre and FWA", ["l4", "n-aaa", "n-epdg", "t7", "t8", "t9", "t10", "c2", [30, "Draw one home with fibre, WiFi and mobile. Mark who checks the identity on each path."]]],
-["Test: 4G without notes", ["n-dra", "n-wlc", "c3", "lab7", [60, "Exit test: explain power-on to the first data packet aloud, in five minutes, without notes. Record yourself and listen once."], [30, "Repeat the questions and flows that you missed in lessons 1 to 4."]]],
+["WiFi, fibre and FWA", ["l4", "n-aaa", "n-epdg", "t7", "t8", "t9", "t10", "c2", [30, "Draw one home with fibre, WiFi and mobile. Mark who checks the identity on each path."], "v1", "r4"]],
+["Test: 4G without notes", ["n-dra", "n-wlc", "c3", "lab7", [60, "Exit test: explain power-on to the first data packet aloud, in five minutes, without notes. Record yourself and listen once."], [30, "Repeat the questions and flows that you missed in lessons 1 to 4."], "v4", "r1"]],
 ["A core made of services", ["l5", "n-nrf", "m1", "t11", "t12", "lab8", [30, "Write one paragraph for a manager: why do the nodes talk HTTP now?"]]],
 ["Joining a 5G network", ["l6", "n-gnb", "m5", "lab10", [30, "Draw the 5G registration beside the 4G attach. Circle three differences."]]],
 ["The nodes that carry you", ["l19", "n-amf", "n-upf", "m3", [120, "Lab: capture a registration in your own 5G core. Find the AMF, the AUSF and the UDM in it."], "l27", "t31"]],
 ["The nodes that know and decide", ["l20", "n-udm", "n-ausf", "t13", "c10", [60, "Lab: give the simulated phone a wrong key. Find the message that shows it."]]],
-["PCRF becomes PCF", ["l7", "n-smf", "n-pcf", "m2", "m4", "t18", [90, "Deliverable: one page that compares Gx with N7. Use your own words and one table."]]],
+["PCRF becomes PCF", ["l7", "n-smf", "n-pcf", "m2", "m4", "t18", [90, "Deliverable: one page that compares Gx with N7. Use your own words and one table."], "v3", "r2"]],
 ["One phone, end to end", ["l21", "m6", "t14", "t17", "c8", [90, "Lab: follow one IP address from the session set-up to the first ping."], "l24", "t28"]],
 ["Moving and sleeping", ["l22", "n-nssf", "t16", "t19", "c9", [60, "Lab: stop the SMF, then start it again. Write down what the phone notices."], "l25", "t29"]],
 ["Errors and roaming", ["l23", "n-bsf", "n-sepp", "t15", "t20", "c11", [60, "Make your own card: ten cause numbers and codes, and the first thing to check for each."], "l26", "t30"]],
-["Test: from 4G to 5G", ["l8", "c5", "c7", [90, "Exit test: write a migration design from 4G to 5G on two pages: order of steps, voice, way back, risks."], [30, "Defend it aloud against three questions that a CTO would ask."]]],
-["Where the rupee lives", ["l9", "n-chf", [60, "Take your own mobile plan. Write its limits, prices and exceptions as rules for a charging system."], [60, "Work out the quota requests per second for 20 lakh users. Change the chunk size twice and compare."]]],
+["Test: from 4G to 5G", ["l8", "c5", "c7", [90, "Exit test: write a migration design from 4G to 5G on two pages: order of steps, voice, way back, risks."], [30, "Defend it aloud against three questions that a CTO would ask."], "v2", "r3"]],
+["Where the rupee lives", ["l9", "n-chf", [60, "Take your own mobile plan. Write its limits, prices and exceptions as rules for a charging system."], [60, "Work out the quota requests per second for 20 lakh users. Change the chunk size twice and compare."], "v6"]],
 ["From usage to a paid bill", ["l10", "n-tas", [60, "Follow one 10-minute call from the network to the line on the bill. Name each system."], [60, "List five places where usage can be lost, and one check for each."]]],
 ["From a click to a connection", ["l11", "n-pcscf", "t21", [60, "Order something online and note each status that you see. Which telecom system would send it?"], [60, "Draw the order for a new fibre line, with the step that fails most often."]]],
-["The whole BSS map", ["l12", "n-scscf", "t22", [60, "Put the TM Forum API numbers that you know on your order drawing."], [60, "Explain BSS and OSS to a friend in two minutes, without short names."]]],
+["The whole BSS map", ["l12", "n-scscf", "t22", [60, "Put the TM Forum API numbers that you know on your order drawing."], [60, "Explain BSS and OSS to a friend in two minutes, without short names."], "r5"]],
 ["Order to cash, part 1", [[120, "Deliverable: choose one real product, for example fibre with a family SIM. Write its offer, price and rules."], [60, "Draw the order: from the shop to each network system."], [60, "Repeat what you missed in lessons 9 and 10."]]],
 ["Order to cash, part 2", [[120, "Continue: usage, rating, bill and payment for your product. Mark each interface."], [60, "Add three failures, and who notices each one first."], [60, "Repeat what you missed in lessons 11 and 12."]]],
 ["Order to cash, part 3", [[90, "Finish: put the design on four pages, with one drawing and a list of open questions."], [60, "Read it as the finance director. Write down three hard questions."], [60, "Answer them, and change the design where they are right."]]],
 ["Voice, one more time", ["t23", "t24", [60, "Draw a VoLTE call and a WiFi call side by side. Which nodes are the same?"], [60, "Read the P-CSCF, S-CSCF and TAS pages again. Answer all nine questions aloud."], [90, "Lab: open a sample SIP call from the Wireshark website. Follow it from INVITE to BYE, and find where the codec is agreed."]]],
 ["Test: a new tariff", [[90, "Exit test: a product manager wants free music at night. List each system that must change, and why."], [60, "Write the test cases: five that must work and five that must fail."], [60, "Play Break it until no node is left."]]],
-["Knowing the network", ["l13", "n-olt", "n-ont", "c4", "t25", [60, "Do the light calculation for a home 12 km away, with a 1:32 splitter (about 17 dB)."]]],
+["Knowing the network", ["l13", "n-olt", "n-ont", "c4", "t25", [60, "Do the light calculation for a home 12 km away, with a 1:32 splitter (about 17 dB)."], "v5"]],
 ["Watching the network", ["l14", "n-bng", "t26", [60, "Choose ten numbers for one screen in the operations room. Say who acts on each."], [60, "Write one alarm rule that would have found a real fault earlier."]]],
 ["From complaint to cause", ["l15", "n-acs", "t27", [60, "Write the questions that care should ask for slow internet, in the right order."], [60, "Draw how one complaint finds its cause in fibre, router or core."]]],
 ["Fibre activation design", [[120, "Deliverable: fibre activation from the order to the first web page, with each system and each check."], [90, "Add what happens when the ONT is wrong, the port is full or the customer isn't at home."], [30, "Repeat what you missed in lessons 13 to 15."]]],
 ["Test: one failed activation", [[90, "Exit test: the customer paid, the light is green, nothing works. Follow it through BSS, OSS and network."], [90, "Finish your fibre design and explain it aloud in ten minutes."], [60, "Repeat all trace cases that you didn't solve at the first try."]]],
 ["One customer, many networks", ["l16", "c6", [90, "Capstone 1: describe the customer. Fibre, FWA, mobile and WiFi, one identity, one policy, one bill. Write the ten most important needs."], [30, "Write what you will not do."]]],
-["Sizing and surviving", ["l17", "c12", [120, "Capstone 2: the numbers. Customers, sessions, messages per second, storage. Show each sum."]]],
-["From a request to a proposal", ["l18", [120, "Capstone 3: draw the high-level architecture on one page. Each box has one job."], [45, "Write three decisions, each with the option that you refused, and why."]]],
+["Sizing and surviving", ["l17", "c12", [120, "Capstone 2: the numbers. Customers, sessions, messages per second, storage. Show each sum."], [20, "Check your capstone numbers with the sizing calculator (Practice, Presales). Explain each difference."]]],
+["From a request to a proposal", ["l18", [120, "Capstone 3: draw the high-level architecture on one page. Each box has one job."], [45, "Write three decisions, each with the option that you refused, and why."], "o1"]],
 ["Interfaces and failure", [[120, "Capstone 4: list each interface, with owner, protocol and what happens when it fails."], [90, "Add two sites, the way back, and the order of recovery after a power cut."], [30, "Play all six match rounds without a mistake."]]],
-["Security and cost", [[90, "Capstone 5: identity, borders, certificates, personal data. Who can see what?"], [90, "Cost drivers: what grows with customers, with traffic, and with nothing?"], [60, "Build or buy: choose for three systems, and give the reason."]]],
+["Security and cost", [[90, "Capstone 5: identity, borders, certificates, personal data. Who can see what?"], [90, "Cost drivers: what grows with customers, with traffic, and with nothing?"], [60, "Build or buy: choose for three systems, and give the reason."], "o2"]],
 ["Rollout and demo", [[120, "Capstone 6: a rollout in four steps, each with a test and a way back."], [120, "Lab: show one part of your design in your own core, for example a policy change."]]],
-["The presentation", [[120, "Capstone 7: ten slides. First the problem, last the decision that you need."], [60, "Present aloud to an empty room, 15 minutes. Cut what you didn't need."], [60, "Prepare for ten hard questions."]]],
+["The presentation", [[120, "Capstone 7: ten slides. First the problem, last the decision that you need."], [60, "Present aloud to an empty room, 15 minutes. Cut what you didn't need."], [60, "Prepare for ten hard questions."], "o3"]],
 ["Final test: two listeners", [[60, "Present it as if to a CTO: risk, architecture, cost."], [60, "Present it as if to a product head: customers, time, price."], [60, "Answer the baseline questions from January again and compare."], [60, "Write your next goal: which role, which gap, which date."]]]
 ];
 
-if (typeof module !== "undefined") module.exports = { LESSONS, FLOWS, BREAK, QUIZ, WORDS, PHASES, LAB, NEED, EITHER, REPEATS, DESK, TRACES, NODES, MATCH, PLAN };
+if (typeof module !== "undefined") module.exports = { LESSONS, FLOWS, BREAK, QUIZ, WORDS, PHASES, LAB, NEED, EITHER, REPEATS, DESK, TRACES, NODES, MATCH, PLAN, FIVE, MEET, REPLY, RFP, SIZE, OBJ };
