@@ -2277,7 +2277,79 @@ const TRACES = [
     ["00:00:20.070", "Our SEPP", "AMF", "504 Gateway Timeout", "Home network not reached", "The AMF hears only that the home network can't be reached."]],
   why: "Our SEPP refuses the connection, because the partner's certificate ended at midnight.",
   q: ["The partner's certificate has expired", "The visitors have no roaming contract", "Our AMF is overloaded after midnight"],
-  fix: "Call the partner and ask for a new certificate. Don't switch the check off to make it work. Then put every partner's end date in the monitoring, with an alarm 30 days before.", code: "A fault that starts exactly at midnight: think of certificates, licences and scheduled jobs. An expired certificate can also show up later, at the next new connection." }
+  fix: "Call the partner and ask for a new certificate. Don't switch the check off to make it work. Then put every partner's end date in the monitoring, with an alarm 30 days before.", code: "A fault that starts exactly at midnight: think of certificates, licences and scheduled jobs. An expired certificate can also show up later, at the next new connection." },
+{ g: "Voice, WiFi and fibre faults", t: "She moved to us, and her friends can't call her", les: 3, say: "A customer brought her old number to us last week. She can call everyone. But when our own customers call her, they hear: this number doesn't exist.", key: 1, tr: [
+  ["11:02:10.000", "Caller's phone", "S-CSCF", "INVITE", "To: +91 … 43210", "One of our customers calls her."],
+  ["11:02:10.030", "Number database", "S-CSCF", "ENUM answer", "+91 … 43210 → sip: …@old-operator", ""],
+  ["11:02:10.045", "S-CSCF", "Border to old operator", "INVITE", "sip: …@old-operator", "The voice system follows the answer that it got."],
+  ["11:02:10.210", "Old operator", "S-CSCF", "404 Not Found", "", "The old operator is right: she isn't there any more."],
+  ["11:02:10.230", "S-CSCF", "Caller's phone", "404 Not Found", "", "The caller hears that the number doesn't exist."]],
+  why: "The number database still says that she belongs to the old operator. So the call leaves our network and is refused there.",
+  q: ["The number database wasn't updated after the move", "Her phone isn't registered in our voice system", "The caller has a block on calls to other networks"],
+  fix: "Correct the entry for this number. Then check all numbers that arrived in the same days, because one failed job rarely hits only one customer. Add a test call to the porting process.",
+  code: "404 Not Found is an honest answer from the one who was asked. First check if the right one was asked." },
+{ t: "New SIM, fast data, no voice", les: 3, say: "A customer got a replacement SIM. Data works at once, but the phone can't make VoLTE calls.", key: 2, tr: [
+  ["09:15:01.000", "Phone", "P-CSCF", "REGISTER", "Private ID: new IMSI. Public ID from the SIM's voice part (ISIM): +91 … 77120", "The phone wants to join the voice system."],
+  ["09:15:01.020", "I-CSCF", "HSS", "UAR (Cx)", "User-Name: new IMSI. Public-Identity: +91 … 77120", "May this user register with this number?"],
+  ["09:15:01.032", "HSS", "I-CSCF", "UAA (Cx)", "Experimental-Result-Code 5002", ""],
+  ["09:15:01.040", "I-CSCF", "P-CSCF", "403 Forbidden", "", "The voice system refuses, because of the answer before."],
+  ["09:15:01.050", "P-CSCF", "Phone", "403 Forbidden", "", "The phone shows no VoLTE sign."]],
+  why: "On Cx, 5002 means: this user and this number don't belong together. The voice part of the HSS still links the number to the old SIM.",
+  q: ["The number is still linked to the old SIM for voice", "The voice system lost the session of this phone", "The new SIM has the wrong secret key"],
+  fix: "Correct the link between number and SIM in the voice part of the HSS. Then look at the SIM swap process: it created the new SIM in the voice part, but didn't move the number to it.",
+  code: "The same number can have two meanings. 5002 as Result-Code: unknown session. 5002 as Experimental-Result-Code on Cx: identities don't match. Always read which AVP carries it. 5001 on Cx: the user or number isn't known at all." },
+{ t: "WiFi calling, but not on the new plan", les: 4, say: "Customers on a new plan can't use WiFi calling. With the old plan it works on the same phone and the same WiFi.", key: 3, tr: [
+  ["20:10:00.000", "Phone", "ePDG", "IKE_SA_INIT", "UDP 500", "The phone finds the ePDG and opens the door. The WiFi lets it pass."],
+  ["20:10:00.120", "Phone", "ePDG", "IKE_AUTH", "User: IMSI@…, APN ims", "The phone says who it is and what it wants."],
+  ["20:10:00.140", "AAA", "HSS", "MAR (SWx)", "Vectors for this user, access: WLAN", "The AAA asks for a challenge."],
+  ["20:10:00.155", "HSS", "AAA", "MAA (SWx)", "Experimental-Result-Code 5450", ""],
+  ["20:10:00.165", "AAA", "ePDG", "DEA (SWm)", "Not allowed", "The AAA passes the refusal on."],
+  ["20:10:00.180", "ePDG", "Phone", "IKE_AUTH", "Notify: access not allowed", "The phone gives up and stays on LTE."]],
+  why: "5450 means that this user has no subscription for non-3GPP access. The new plan doesn't contain the WiFi permission.",
+  q: ["The new plan has no permission for WiFi access", "The home router blocks the tunnel of the phone", "The certificate of the ePDG has expired"],
+  fix: "Add the permission to the profile of the new plan, and correct the customers who already have it. Then add WiFi calling to the test list for each new plan.",
+  code: "5450: no subscription for non-3GPP access. 5451: no subscription for this APN. The HSS sends 5450 before the login. The AAA sends 5451 after it." },
+{ t: "The call that ends at the front door", les: 4, say: "People talk over home WiFi and walk out to the street. The phone changes to LTE, and the call ends each time.", key: 2, tr: [
+  ["18:30:00.000", "ePDG", "PGW-A", "Create Session (S2b)", "APN ims. PGW-A answers with address 10.20.1.5", "The call starts over WiFi. The voice session is on PGW-A."],
+  ["18:41:12.000", "Phone", "MME", "Attach Request", "Type: handover, APN ims", "The phone is on the street. It says: I already have this session, please move it."],
+  ["18:41:12.040", "HSS", "MME", "ULA (S6a)", "APN ims: no PGW stored", ""],
+  ["18:41:12.060", "MME", "Phone", "Attach Reject", "ESM cause 54: PDN connection does not exist", "The MME doesn't know where the session is, so it can't move it."],
+  ["18:41:13.000", "Phone", "MME", "Attach Request", "Type: initial, APN ims", "The phone starts a new session, with a new address. The old call is lost."]],
+  why: "The phone asked for a move, but the HSS doesn't know which PGW has the session. Somebody should have stored it when the WiFi session started.",
+  q: ["The PGW of the WiFi session wasn't stored in the HSS", "LTE has no free capacity for a voice bearer", "The phone doesn't support a move to LTE"],
+  fix: "Follow the way of this information: PGW to AAA over S6b, AAA to HSS over SWx. Find the step that is missing or refused. Then test the walk from WiFi to LTE after each change.",
+  code: "Handover between WiFi and LTE needs a shared memory: the PGW identity in the HSS. Type handover means: don't make a new one, find mine. If the phone is already on LTE, the HSS sends the PGW to the MME in an IDR." },
+{ t: "Green light, no internet", les: 4, say: "A new home is connected. The ONT shows a green light, but the router never gets online. The neighbour on the same splitter is fine.", key: 3, tr: [
+  ["15:00:00.000", "ONT", "OLT", "State O5", "Received light −20 dBm", "The fibre is good, and the ONT is in operation."],
+  ["15:00:20.000", "Neighbour's router", "BNG", "PADI, seen after the OLT", "VLAN 210", "The neighbour looks for a BNG. This is how it should look."],
+  ["15:00:20.004", "BNG", "Neighbour's router", "PADO", "VLAN 210", "The BNG answers the neighbour."],
+  ["15:00:31.000", "New router", "BNG", "PADI, seen after the OLT", "VLAN 120", ""],
+  ["15:00:36.000", "New router", "BNG", "PADI again", "No answer", "The router repeats. The BNG never hears it."]],
+  why: "The new home's packets leave the OLT with VLAN 120, but the internet service for this area uses 210. So they never reach the BNG.",
+  q: ["The OLT puts the new home into the wrong VLAN", "The router has a wrong user name or password", "The fibre to the new home is too weak"],
+  fix: "Correct the service profile of this ONT. Then compare the profile with the order: was it typed by hand, or is the template wrong? A wrong template will hit the next homes too.",
+  code: "PADI without PADO: nobody heard the call, or the BNG heard it and can't serve it. Check the VLAN first, then the BNG's limits and service name. A wrong password can only show up later, when the BNG has answered." },
+{ t: "Accepted, and thrown out again", les: 4, say: "Since 7 pm, homes that restart their router can't come back. Homes that stay connected have no problem. The AAA team says: we accept everybody.", key: 3, tr: [
+  ["19:20:05.000", "BNG", "AAA", "Access-Request", "User home-5521", "The home wants to come back."],
+  ["19:20:05.020", "AAA", "BNG", "Access-Accept", "Framed-Pool: homes-2, 200 Mbps", "The password is right. The AAA team isn't lying."],
+  ["19:20:05.060", "Router", "BNG", "IPCP Configure-Request", "Address 0.0.0.0", "The router asks: please give me an address."],
+  ["19:20:05.070", "BNG", "Router", "LCP Terminate-Request", "No free address in homes-2", ""],
+  ["19:20:35.000", "BNG", "AAA", "Access-Request", "User home-5521", "The router tries again after 30 seconds, and so on."]],
+  why: "The login is fine. The BNG ends the session because the address pool is empty.",
+  q: ["The address pool on the BNG is used up", "The AAA sends a wrong speed profile", "The routers have an old password"],
+  fix: "Add addresses to the pool now. Then find out why it filled up: growth, or old sessions that never ended? Put an alarm at 80% use, because an empty pool gives no warning.",
+  code: "Access-Accept means: you may. It doesn't mean: you are online. Look for the address and the Accounting-Start." },
+{ t: "The routers that nobody configures", les: 15, say: "Routers from the last delivery work, but the WiFi name on the sticker never becomes the name that the customer ordered. The care team doesn't see these routers.", key: 1, tr: [
+  ["10:00:00.000", "Router", "BNG", "DHCP Discover", "New router, first start", "The router asks for an address, and for its management server."],
+  ["10:00:00.030", "BNG", "Router", "DHCP Ack", "Address 100.64.8.20. Option 43: https://acs-test.example", ""],
+  ["10:00:04.000", "Router", "acs-test.example", "Inform", "Event: 0 BOOTSTRAP", "The router reports for the first time. It's polite and correct."],
+  ["10:00:04.200", "acs-test.example", "Router", "InformResponse", "", "The server says: thank you, I've heard you."],
+  ["10:00:04.300", "Router", "acs-test.example", "Empty POST", "", "The router asks: do you have something for me?"],
+  ["10:00:04.400", "acs-test.example", "Router", "204 No Content", "", "Nothing to do. The session ends without any setting."]],
+  why: "The network sends the address of the test server. That server answers politely, but it has no orders for real customers.",
+  q: ["The routers are sent to the test management server", "The routers have a fault in their WiFi software", "The customers typed the WiFi name wrongly"],
+  fix: "Correct option 43. Then bring the lost routers back: let the test server send them the new address. A restart alone may not help, because the old address still answers. A factory reset does. Check after each delivery that the first ten routers appear.",
+  code: "0 BOOTSTRAP: first contact with this server. An ACS that has nothing to say ends the session with 204." }
 ];
 
 // Node expert: one advanced page per node. k = saved progress key, never change it. keeps: what it remembers. talks: [interface, with, what for].
@@ -2623,4 +2695,45 @@ const MATCH = [
   ["Cancel Location", "Deregistration notification", "The phone is somewhere else now. Forget it."]]]
 ];
 
-if (typeof module !== "undefined") module.exports = { LESSONS, FLOWS, BREAK, QUIZ, WORDS, PHASES, LAB, NEED, EITHER, REPEATS, DESK, TRACES, NODES, MATCH };
+// Weekly plan: 36 weeks from 4 January 2027. [title, items]. Items: "l1" lesson, "n-mme" node page, "t1" trace, "c1" customer, "m1" match round, "lab3" lab steps up to 3, or [minutes, "own task"].
+// Own tasks are saved by position (plan/week-item): add new ones at the end of a week, never reorder.
+const PLAN = [
+["Power-on to IP address", ["l1", "n-mme", "n-hss", "t1", "t2", "lab3", [30, "Draw the 4G attach on paper from memory. Then compare it with the flow and mark what you forgot."]]],
+["Lanes on the road", ["l2", "n-sgw", "n-pgw", "t6", "lab5", [30, "Write in five lines: when does a phone need a second bearer, and who decides?"]]],
+["Policy and money", ["l3", "n-pcrf", "n-ocs", "t3", "t4", "t5", "c1", [30, "Think of one real policy fault from your work. Write it as a trace: what was asked, what came back, which line gave it away. Leave out customer names."]]],
+["WiFi, fibre and FWA", ["l4", "n-aaa", "n-epdg", "t7", "t8", "t9", "t10", "c2", [30, "Draw one home with fibre, WiFi and mobile. Mark who checks the identity on each path."]]],
+["Test: 4G without notes", ["n-dra", "n-wlc", "c3", "lab7", [60, "Exit test: explain power-on to the first data packet aloud, in five minutes, without notes. Record yourself and listen once."], [30, "Repeat the questions and flows that you missed in lessons 1 to 4."]]],
+["A core made of services", ["l5", "n-nrf", "m1", "t11", "t12", "lab8", [30, "Write one paragraph for a manager: why do the nodes talk HTTP now?"]]],
+["Joining a 5G network", ["l6", "n-gnb", "m5", "lab10", [30, "Draw the 5G registration beside the 4G attach. Circle three differences."]]],
+["The nodes that carry you", ["l19", "n-amf", "n-upf", "m3", [120, "Lab: capture a registration in your own 5G core. Find the AMF, the AUSF and the UDM in it."]]],
+["The nodes that know and decide", ["l20", "n-udm", "n-ausf", "t13", "c10", [60, "Lab: give the simulated phone a wrong key. Find the message that shows it."]]],
+["PCRF becomes PCF", ["l7", "n-smf", "n-pcf", "m2", "m4", "t18", [90, "Deliverable: one page that compares Gx with N7. Use your own words and one table."]]],
+["One phone, end to end", ["l21", "m6", "t14", "t17", "c8", [90, "Lab: follow one IP address from the session set-up to the first ping."]]],
+["Moving and sleeping", ["l22", "n-nssf", "t16", "t19", "c9", [60, "Lab: stop the SMF, then start it again. Write down what the phone notices."]]],
+["Errors and roaming", ["l23", "n-bsf", "n-sepp", "t15", "t20", "c11", [60, "Make your own card: ten cause numbers and codes, and the first thing to check for each."]]],
+["Test: from 4G to 5G", ["l8", "c5", "c7", [90, "Exit test: write a migration design from 4G to 5G on two pages: order of steps, voice, way back, risks."], [30, "Defend it aloud against three questions that a CTO would ask."]]],
+["Where the rupee lives", ["l9", "n-chf", [60, "Take your own mobile plan. Write its limits, prices and exceptions as rules for a charging system."], [60, "Work out the quota requests per second for 20 lakh users. Change the chunk size twice and compare."]]],
+["From usage to a paid bill", ["l10", "n-tas", [60, "Follow one 10-minute call from the network to the line on the bill. Name each system."], [60, "List five places where usage can be lost, and one check for each."]]],
+["From a click to a connection", ["l11", "n-pcscf", "t21", [60, "Order something online and note each status that you see. Which telecom system would send it?"], [60, "Draw the order for a new fibre line, with the step that fails most often."]]],
+["The whole BSS map", ["l12", "n-scscf", "t22", [60, "Put the TM Forum API numbers that you know on your order drawing."], [60, "Explain BSS and OSS to a friend in two minutes, without short names."]]],
+["Order to cash, part 1", [[120, "Deliverable: choose one real product, for example fibre with a family SIM. Write its offer, price and rules."], [60, "Draw the order: from the shop to each network system."], [60, "Repeat what you missed in lessons 9 and 10."]]],
+["Order to cash, part 2", [[120, "Continue: usage, rating, bill and payment for your product. Mark each interface."], [60, "Add three failures, and who notices each one first."], [60, "Repeat what you missed in lessons 11 and 12."]]],
+["Order to cash, part 3", [[90, "Finish: put the design on four pages, with one drawing and a list of open questions."], [60, "Read it as the finance director. Write down three hard questions."], [60, "Answer them, and change the design where they are right."]]],
+["Voice, one more time", ["t23", "t24", [60, "Draw a VoLTE call and a WiFi call side by side. Which nodes are the same?"], [60, "Read the P-CSCF, S-CSCF and TAS pages again. Answer all nine questions aloud."], [90, "Lab: open a sample SIP call from the Wireshark website. Follow it from INVITE to BYE, and find where the codec is agreed."]]],
+["Test: a new tariff", [[90, "Exit test: a product manager wants free music at night. List each system that must change, and why."], [60, "Write the test cases: five that must work and five that must fail."], [60, "Play Break it until no node is left."]]],
+["Knowing the network", ["l13", "n-olt", "n-ont", "c4", "t25", [60, "Do the light calculation for a home 12 km away, with a 1:32 splitter (about 17 dB)."]]],
+["Watching the network", ["l14", "n-bng", "t26", [60, "Choose ten numbers for one screen in the operations room. Say who acts on each."], [60, "Write one alarm rule that would have found a real fault earlier."]]],
+["From complaint to cause", ["l15", "n-acs", "t27", [60, "Write the questions that care should ask for slow internet, in the right order."], [60, "Draw how one complaint finds its cause in fibre, router or core."]]],
+["Fibre activation design", [[120, "Deliverable: fibre activation from the order to the first web page, with each system and each check."], [90, "Add what happens when the ONT is wrong, the port is full or the customer isn't at home."], [30, "Repeat what you missed in lessons 13 to 15."]]],
+["Test: one failed activation", [[90, "Exit test: the customer paid, the light is green, nothing works. Follow it through BSS, OSS and network."], [90, "Finish your fibre design and explain it aloud in ten minutes."], [60, "Repeat all trace cases that you didn't solve at the first try."]]],
+["One customer, many networks", ["l16", "c6", [90, "Capstone 1: describe the customer. Fibre, FWA, mobile and WiFi, one identity, one policy, one bill. Write the ten most important needs."], [30, "Write what you will not do."]]],
+["Sizing and surviving", ["l17", "c12", [120, "Capstone 2: the numbers. Customers, sessions, messages per second, storage. Show each sum."]]],
+["From a request to a proposal", ["l18", [120, "Capstone 3: draw the high-level architecture on one page. Each box has one job."], [45, "Write three decisions, each with the option that you refused, and why."]]],
+["Interfaces and failure", [[120, "Capstone 4: list each interface, with owner, protocol and what happens when it fails."], [90, "Add two sites, the way back, and the order of recovery after a power cut."], [30, "Play all six match rounds without a mistake."]]],
+["Security and cost", [[90, "Capstone 5: identity, borders, certificates, personal data. Who can see what?"], [90, "Cost drivers: what grows with customers, with traffic, and with nothing?"], [60, "Build or buy: choose for three systems, and give the reason."]]],
+["Rollout and demo", [[120, "Capstone 6: a rollout in four steps, each with a test and a way back."], [120, "Lab: show one part of your design in your own core, for example a policy change."]]],
+["The presentation", [[120, "Capstone 7: ten slides. First the problem, last the decision that you need."], [60, "Present aloud to an empty room, 15 minutes. Cut what you didn't need."], [60, "Prepare for ten hard questions."]]],
+["Final test: two listeners", [[60, "Present it as if to a CTO: risk, architecture, cost."], [60, "Present it as if to a product head: customers, time, price."], [60, "Answer the baseline questions from January again and compare."], [60, "Write your next goal: which role, which gap, which date."]]]
+];
+
+if (typeof module !== "undefined") module.exports = { LESSONS, FLOWS, BREAK, QUIZ, WORDS, PHASES, LAB, NEED, EITHER, REPEATS, DESK, TRACES, NODES, MATCH, PLAN };
